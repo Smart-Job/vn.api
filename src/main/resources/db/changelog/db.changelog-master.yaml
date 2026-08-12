@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0001-init
+      author: smart-job
+      changes:
+        - sql:
+            sql: SELECT 1
