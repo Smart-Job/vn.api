@@ -49,6 +49,15 @@ DB_USERNAME=postgres
 DB_PASSWORD=123456
 
 JPA_SHOW_SQL=false
+
+JWT_SECRET=smart-job-local-development-secret-key-must-be-at-least-32-bytes
+JWT_ACCESS_TOKEN_EXPIRATION_MS=900000
+JWT_REFRESH_TOKEN_EXPIRATION_MS=604800000
+
+ADMIN_SEED_ENABLED=true
+ADMIN_EMAIL=admin@smartjob.local
+ADMIN_PASSWORD=admin123456
+ADMIN_FULL_NAME=Smart Job Admin
 ```
 
 File `.env` chỉ dùng cho máy local và không đẩy lên Git.
@@ -84,4 +93,58 @@ Swagger UI:
 
 ```text
 http://localhost:8080/swagger-ui.html
+```
+
+## Auth endpoints
+
+Public:
+
+```text
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/refresh-token
+```
+
+Protected:
+
+```text
+GET  /api/v1/auth/me
+POST /api/v1/auth/logout
+POST /api/v1/auth/change-password
+```
+
+Khi gọi protected API, gửi header:
+
+```text
+Authorization: Bearer <accessToken>
+```
+
+## Role & Permission
+
+Khi app khởi động, hệ thống sẽ seed danh sách quyền mặc định vào bảng `permissions`.
+Nếu bật `ADMIN_SEED_ENABLED=true`, tài khoản admin mặc định sẽ được tạo và tự gán vai trò `Super Admin`.
+
+Endpoint quản trị:
+
+```text
+GET    /api/v1/admin/permissions
+GET    /api/v1/admin/permissions/{id}
+
+GET    /api/v1/admin/roles
+GET    /api/v1/admin/roles/{id}
+POST   /api/v1/admin/roles
+PUT    /api/v1/admin/roles/{id}
+DELETE /api/v1/admin/roles/{id}
+
+POST   /api/v1/admin/roles/{roleId}/permissions
+DELETE /api/v1/admin/roles/{roleId}/permissions
+
+POST   /api/v1/admin/users/{userId}/roles
+DELETE /api/v1/admin/users/{userId}/roles/{roleId}
+```
+
+Controller sẽ check quyền bằng `@PreAuthorize("hasAuthority('permission_name')")`, ví dụ:
+
+```java
+@PreAuthorize("hasAuthority('role_read')")
 ```

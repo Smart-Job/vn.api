@@ -1,12 +1,26 @@
 package org.backend;
 
+import lombok.RequiredArgsConstructor;
+import org.backend.permission.PermissionSeedingJob;
+import org.backend.user.service.UserService;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class SmartJobApplication {
+@RequiredArgsConstructor
+public class SmartJobApplication implements CommandLineRunner {
+
+    private final PermissionSeedingJob permissionSeedingJob;
+    private final UserService userService;
 
     public static void main(String[] args) {
         SpringApplication.run(SmartJobApplication.class, args);
+    }
+
+    @Override
+    public void run(String... args) {
+        permissionSeedingJob.seedPermissions();
+        userService.seedAdminAccount();
     }
 }

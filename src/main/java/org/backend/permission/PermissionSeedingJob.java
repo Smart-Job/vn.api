@@ -1,0 +1,51 @@
+package org.backend.permission;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.backend.permission.entity.Permission;
+import org.backend.permission.permissions.AppPermission;
+import org.backend.permission.permissions.PermissionPermission;
+import org.backend.permission.permissions.UserPermission;
+import org.backend.permission.repository.PermissionRepository;
+import org.backend.role.permissions.RolePermission;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.stream.Stream;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PermissionSeedingJob {
+
+    private final PermissionRepository permissionRepository;
+
+    @Transactional
+    public void seedPermissions() {
+        for (AppPermission permission : getAllPermissions()) {
+            createPermissionIfMissing(permission.getValue());
+        }
+    }
+
+    private void createPermissionIfMissing(String name) {
+        if (permissionRepository.existsByName(name)) {
+            return;
+        }
+
+        permissionRepository.save(Permission.builder()
+                .name(name)
+                .description(name)
+                .build());
+        log.info("Permission created: {}", name);
+    }
+
+    private AppPermission[] getAllPermissions() {
+        return Stream.of(
+                        Arrays.stream(UserPermission.values()),
+                        Arrays.stream(RolePermission.values()),
+                        Arrays.stream(PermissionPermission.values()))
+                .flatMap(stream -> stream)
+                .toArray(AppPermission[]::new);
+    }
+}

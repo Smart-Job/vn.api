@@ -1,0 +1,199 @@
+package org.backend.auth.service.impl;
+
+import org.backend.auth.dto.request.ChangePasswordRequest;
+import org.backend.auth.dto.request.LoginRequest;
+import org.backend.auth.dto.request.RefreshTokenRequest;
+import org.backend.auth.dto.request.RegisterRequest;
+import org.backend.auth.dto.response.AuthResponse;
+import org.backend.auth.dto.response.CurrentUserResponse;
+import org.backend.auth.entity.RefreshToken;
+import org.backend.auth.repository.RefreshTokenRepository;
+import org.backend.auth.service.AuthService;
+import org.backend.common.exception.BadRequestException;
+import org.backend.common.exception.ConflictException;
+import org.backend.common.exception.ErrorMessage;
+import org.backend.common.exception.UnauthorizedException;
+import org.backend.common.security.CurrentUserPrincipal;
+import org.backend.common.security.JwtService;
+import org.backend.user.entity.User;
+import org.backend.user.enums.UserRole;
+import org.backend.user.repository.UserRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+
+    public AuthServiceImpl(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService) {
+        this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        validatePasswordConfirmation(request.getPassword(), request.getConfirmPassword());
+
+        String email = normalizeEmail(request.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ConflictException(ErrorMessage.EMAIL_ALREADY_EXISTS);
+        }
+
+        User user = User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(request.getPassword()))
+                .fullName(request.getFullName().trim())
+                .role(UserRole.JOB_SEEKER)
+                .active(true)
+                .build();
+        userRepository.save(user);
+
+        return issueAuthResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.INVALID_USERNAME_OR_PASSWORD));
+
+        if (!user.isActive()) {
+            throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new UnauthorizedException(ErrorMessage.INVALID_USERNAME_OR_PASSWORD);
+        }
+
+        user.setLastLoginAt(Instant.now());
+        userRepository.save(user);
+
+        return issueAuthResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse refreshToken(RefreshTokenRequest request) {
+        Long userId = jwtService.getRefreshTokenUserId(request.getRefreshToken());
+        RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(hashToken(request.getRefreshToken()))
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.REFRESH_TOKEN_EXPIRED));
+
+        if (!refreshToken.isActive()
+                || !refreshToken.getUser().isActive()
+                || !refreshToken.getUser().getId().equals(userId)) {
+            throw new UnauthorizedException(ErrorMessage.REFRESH_TOKEN_EXPIRED);
+        }
+
+        refreshToken.revoke();
+        refreshTokenRepository.save(refreshToken);
+
+        return issueAuthResponse(refreshToken.getUser());
+    }
+
+    @Override
+    @Transactional
+    public void logout() {
+        refreshTokenRepository.deleteByUser(getRequiredCurrentUser());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CurrentUserResponse getCurrentUser() {
+        return CurrentUserResponse.from(getRequiredCurrentUserWithRolesAndPermissions());
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(ChangePasswordRequest request) {
+        validatePasswordConfirmation(request.getNewPassword(), request.getConfirmPassword());
+
+        User user = getRequiredCurrentUser();
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new BadRequestException(ErrorMessage.CURRENT_PASSWORD_INVALID);
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+        refreshTokenRepository.deleteByUser(user);
+    }
+
+    private AuthResponse issueAuthResponse(User user) {
+        String accessToken = jwtService.generateAccessToken(user);
+        String refreshToken = jwtService.generateRefreshToken(user);
+
+        refreshTokenRepository.save(RefreshToken.builder()
+                .tokenHash(hashToken(refreshToken))
+                .user(user)
+                .expiresAt(jwtService.getRefreshTokenExpiresAt())
+                .build());
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .user(CurrentUserResponse.from(getUserWithRolesAndPermissions(user.getId())))
+                .build();
+    }
+
+    private User getRequiredCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
+            throw new UnauthorizedException(ErrorMessage.UNAUTHORIZED);
+        }
+
+        return userRepository.findById(principal.id())
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.UNAUTHORIZED));
+    }
+
+    private User getRequiredCurrentUserWithRolesAndPermissions() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
+            throw new UnauthorizedException(ErrorMessage.UNAUTHORIZED);
+        }
+
+        return getUserWithRolesAndPermissions(principal.id());
+    }
+
+    private User getUserWithRolesAndPermissions(Long userId) {
+        return userRepository.findByIdWithRolesAndPermissions(userId)
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.UNAUTHORIZED));
+    }
+
+    private void validatePasswordConfirmation(String password, String confirmPassword) {
+        if (!password.equals(confirmPassword)) {
+            throw new BadRequestException(ErrorMessage.PASSWORD_NOT_MATCH);
+        }
+    }
+
+    private String hashToken(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Cannot hash refresh token", exception);
+        }
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
+    }
+}
