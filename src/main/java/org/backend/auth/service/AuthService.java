@@ -15,6 +15,8 @@ public interface AuthService {
 
     AuthResponse refreshToken(RefreshTokenRequest request);
 
+    void verifyEmail(String token);
+
     void logout();
 
     CurrentUserResponse getCurrentUser();

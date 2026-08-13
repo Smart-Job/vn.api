@@ -40,6 +40,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh-token").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/auth/verify-email").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

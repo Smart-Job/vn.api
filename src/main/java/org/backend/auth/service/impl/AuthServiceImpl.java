@@ -8,6 +8,7 @@ import org.backend.auth.dto.response.AuthResponse;
 import org.backend.auth.dto.response.CurrentUserResponse;
 import org.backend.auth.entity.RefreshToken;
 import org.backend.auth.repository.RefreshTokenRepository;
+import org.backend.auth.service.EmailVerificationService;
 import org.backend.auth.service.AuthService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
@@ -36,16 +37,19 @@ public class AuthServiceImpl implements AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthServiceImpl(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            EmailVerificationService emailVerificationService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Override
@@ -64,10 +68,14 @@ public class AuthServiceImpl implements AuthService {
                 .fullName(request.getFullName().trim())
                 .role(UserRole.JOB_SEEKER)
                 .active(true)
+                .emailVerified(false)
                 .build();
         userRepository.save(user);
+        emailVerificationService.sendVerificationEmail(user);
 
-        return issueAuthResponse(user);
+        return AuthResponse.builder()
+                .user(CurrentUserResponse.from(user))
+                .build();
     }
 
     @Override
@@ -78,6 +86,10 @@ public class AuthServiceImpl implements AuthService {
 
         if (!user.isActive()) {
             throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+        }
+
+        if (!user.isEmailVerified()) {
+            throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập");
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -99,6 +111,7 @@ public class AuthServiceImpl implements AuthService {
 
         if (!refreshToken.isActive()
                 || !refreshToken.getUser().isActive()
+                || !refreshToken.getUser().isEmailVerified()
                 || !refreshToken.getUser().getId().equals(userId)) {
             throw new UnauthorizedException(ErrorMessage.REFRESH_TOKEN_EXPIRED);
         }
@@ -107,6 +120,12 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.save(refreshToken);
 
         return issueAuthResponse(refreshToken.getUser());
+    }
+
+    @Override
+    @Transactional
+    public void verifyEmail(String token) {
+        emailVerificationService.verifyEmail(token);
     }
 
     @Override

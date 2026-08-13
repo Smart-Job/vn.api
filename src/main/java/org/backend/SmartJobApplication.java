@@ -1,6 +1,7 @@
 package org.backend;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.notification.email.service.EmailTemplateService;
 import org.backend.permission.PermissionSeedingJob;
 import org.backend.user.service.UserService;
 import org.springframework.boot.CommandLineRunner;
@@ -12,6 +13,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class SmartJobApplication implements CommandLineRunner {
 
     private final PermissionSeedingJob permissionSeedingJob;
+    private final EmailTemplateService emailTemplateService;
     private final UserService userService;
 
     public static void main(String[] args) {
@@ -21,6 +23,7 @@ public class SmartJobApplication implements CommandLineRunner {
     @Override
     public void run(String... args) {
         permissionSeedingJob.seedPermissions();
+        emailTemplateService.seedEmailTemplates();
         userService.seedAdminAccount();
     }
 }

@@ -152,6 +152,32 @@
           ]
         },
         {
+          "name": "Verify Email",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email?token={{emailVerificationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{emailVerificationToken}}"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Me",
           "request": {
             "method": "GET",

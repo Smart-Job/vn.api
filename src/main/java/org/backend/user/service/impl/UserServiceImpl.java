@@ -62,6 +62,7 @@ public class UserServiceImpl implements UserService {
                 .fullName(fullName)
                 .role(UserRole.ADMIN)
                 .active(true)
+                .emailVerified(true)
                 .roles(new HashSet<>(List.of(superAdminRole)))
                 .build();
 

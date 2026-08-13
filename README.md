@@ -58,6 +58,21 @@ ADMIN_SEED_ENABLED=true
 ADMIN_EMAIL=admin@smartjob.local
 ADMIN_PASSWORD=admin123456
 ADMIN_FULL_NAME=Smart Job Admin
+
+MAIL_ENABLED=false
+MAIL_FROM=noreply@smartjob.local
+MAIL_FROM_NAME=Smart Job
+MAIL_SUPPORT_EMAIL=support@smartjob.local
+MAIL_PLATFORM_NAME=Smart Job
+EMAIL_VERIFICATION_URL=http://localhost:8081/api/v1/auth/verify-email
+EMAIL_VERIFICATION_EXPIRATION_MS=900000
+
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_SMTP_AUTH=true
+MAIL_SMTP_STARTTLS_ENABLE=true
 ```
 
 File `.env` chỉ dùng cho máy local và không đẩy lên Git.
@@ -103,6 +118,7 @@ Public:
 POST /api/v1/auth/register
 POST /api/v1/auth/login
 POST /api/v1/auth/refresh-token
+GET  /api/v1/auth/verify-email?token=<token>
 ```
 
 Protected:
@@ -118,6 +134,28 @@ Khi gọi protected API, gửi header:
 ```text
 Authorization: Bearer <accessToken>
 ```
+
+## Email Verification
+
+Khi đăng ký tài khoản mới, hệ thống sẽ tạo email verification token và gửi link xác thực email.
+Token xác thực email hết hạn sau 15 phút.
+
+Khi `MAIL_ENABLED=false`, hệ thống không gửi email thật mà log nội dung email ra console để test local.
+Copy token trong link verify rồi gọi:
+
+```text
+GET /api/v1/auth/verify-email?token=<token>
+```
+
+User chưa xác thực email sẽ không đăng nhập được.
+
+Template email được lưu trong database tại bảng:
+
+```text
+email_templates
+```
+
+Khi app khởi động, hệ thống tự seed template mặc định `EMAIL_VERIFICATION` nếu chưa tồn tại.
 
 ## Role & Permission
 

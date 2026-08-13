@@ -58,6 +58,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
             }
 
+            if (!user.isEmailVerified()) {
+                throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập");
+            }
+
             CurrentUserPrincipal principal = CurrentUserPrincipal.from(user);
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     principal,

@@ -40,6 +40,10 @@ public class User extends SoftDeleteEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
     private Instant lastLoginAt;
 
     @Builder.Default

@@ -19,6 +19,7 @@ public class CurrentUserResponse {
     private Set<String> roleNames;
     private Set<String> permissions;
     private boolean active;
+    private boolean emailVerified;
 
     public static CurrentUserResponse from(User user) {
         Set<String> roleNames = user.getRoles() == null
@@ -42,6 +43,7 @@ public class CurrentUserResponse {
                 .roleNames(roleNames)
                 .permissions(permissions)
                 .active(user.isActive())
+                .emailVerified(user.isEmailVerified())
                 .build();
     }
 }
