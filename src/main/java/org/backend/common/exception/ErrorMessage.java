@@ -19,6 +19,7 @@ public enum ErrorMessage {
     INVALID_USERNAME_OR_PASSWORD("Tên đăng nhập hoặc mật khẩu không đúng"),
     ACCOUNT_INACTIVE("Tài khoản đã bị khóa hoặc chưa được kích hoạt"),
     INVALID_TOKEN("Token không hợp lệ"),
+    INVALID_GOOGLE_TOKEN("Token Google không hợp lệ"),
     REFRESH_TOKEN_EXPIRED("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"),
     PASSWORD_NOT_MATCH("Mật khẩu xác nhận không khớp"),
     CURRENT_PASSWORD_INVALID("Mật khẩu hiện tại không đúng"),

@@ -1,6 +1,7 @@
 package org.backend.auth.service;
 
 import org.backend.auth.dto.request.ChangePasswordRequest;
+import org.backend.auth.dto.request.GoogleLoginRequest;
 import org.backend.auth.dto.request.LoginRequest;
 import org.backend.auth.dto.request.RefreshTokenRequest;
 import org.backend.auth.dto.request.RegisterRequest;
@@ -12,6 +13,8 @@ public interface AuthService {
     AuthResponse register(RegisterRequest request);
 
     AuthResponse login(LoginRequest request);
+
+    AuthResponse loginWithGoogle(GoogleLoginRequest request);
 
     AuthResponse refreshToken(RefreshTokenRequest request);
 

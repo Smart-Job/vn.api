@@ -9,3 +9,5 @@ databaseChangeLog:
       file: db/changelog/changes/0004-create-email-verification-tokens.yaml
   - include:
       file: db/changelog/changes/0005-create-email-templates.yaml
+  - include:
+      file: db/changelog/changes/0006-create-user-auth-providers.yaml

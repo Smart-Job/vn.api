@@ -1,15 +1,21 @@
 package org.backend.auth.service.impl;
 
+import org.backend.auth.dto.GoogleUserInfo;
 import org.backend.auth.dto.request.ChangePasswordRequest;
+import org.backend.auth.dto.request.GoogleLoginRequest;
 import org.backend.auth.dto.request.LoginRequest;
 import org.backend.auth.dto.request.RefreshTokenRequest;
 import org.backend.auth.dto.request.RegisterRequest;
 import org.backend.auth.dto.response.AuthResponse;
 import org.backend.auth.dto.response.CurrentUserResponse;
+import org.backend.auth.entity.AuthProvider;
 import org.backend.auth.entity.RefreshToken;
+import org.backend.auth.entity.UserAuthProvider;
 import org.backend.auth.repository.RefreshTokenRepository;
+import org.backend.auth.repository.UserAuthProviderRepository;
 import org.backend.auth.service.EmailVerificationService;
 import org.backend.auth.service.AuthService;
+import org.backend.auth.service.GoogleIdentityService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
@@ -38,18 +44,24 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailVerificationService emailVerificationService;
+    private final GoogleIdentityService googleIdentityService;
+    private final UserAuthProviderRepository userAuthProviderRepository;
 
     public AuthServiceImpl(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            EmailVerificationService emailVerificationService) {
+            EmailVerificationService emailVerificationService,
+            GoogleIdentityService googleIdentityService,
+            UserAuthProviderRepository userAuthProviderRepository) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailVerificationService = emailVerificationService;
+        this.googleIdentityService = googleIdentityService;
+        this.userAuthProviderRepository = userAuthProviderRepository;
     }
 
     @Override
@@ -71,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
                 .emailVerified(false)
                 .build();
         userRepository.save(user);
+        linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
         emailVerificationService.sendVerificationEmail(user);
 
         return AuthResponse.builder()
@@ -92,10 +105,37 @@ public class AuthServiceImpl implements AuthService {
             throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập");
         }
 
+        if (user.getPassword() == null) {
+            throw new UnauthorizedException("Tài khoản này đang đăng nhập bằng Google. Vui lòng đặt mật khẩu trước khi đăng nhập bằng email");
+        }
+
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new UnauthorizedException(ErrorMessage.INVALID_USERNAME_OR_PASSWORD);
         }
 
+        user.setLastLoginAt(Instant.now());
+        userRepository.save(user);
+
+        return issueAuthResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
+        GoogleUserInfo googleUser = googleIdentityService.verifyIdToken(request.getIdToken());
+
+        User user = userAuthProviderRepository
+                .findByProviderAndProviderUserId(AuthProvider.GOOGLE, googleUser.getSubject())
+                .map(UserAuthProvider::getUser)
+                .orElseGet(() -> findOrCreateUserAndLinkGoogle(googleUser));
+
+        if (!user.isActive()) {
+            throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+        }
+
+        if (!user.isEmailVerified()) {
+            user.setEmailVerified(true);
+        }
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
 
@@ -170,6 +210,38 @@ public class AuthServiceImpl implements AuthService {
                 .refreshToken(refreshToken)
                 .user(CurrentUserResponse.from(getUserWithRolesAndPermissions(user.getId())))
                 .build();
+    }
+
+    private User findOrCreateUserAndLinkGoogle(GoogleUserInfo googleUser) {
+        User user = userRepository.findByEmailIgnoreCase(googleUser.getEmail())
+                .orElseGet(() -> createGoogleUser(googleUser));
+
+        linkAuthProvider(user, AuthProvider.GOOGLE, googleUser.getSubject(), googleUser.getEmail());
+        return user;
+    }
+
+    private User createGoogleUser(GoogleUserInfo googleUser) {
+        return userRepository.save(User.builder()
+                .email(googleUser.getEmail())
+                .password(null)
+                .fullName(googleUser.getFullName().trim())
+                .role(UserRole.JOB_SEEKER)
+                .active(true)
+                .emailVerified(true)
+                .build());
+    }
+
+    private void linkAuthProvider(User user, AuthProvider provider, String providerUserId, String email) {
+        if (userAuthProviderRepository.existsByUserIdAndProvider(user.getId(), provider)) {
+            return;
+        }
+
+        userAuthProviderRepository.save(UserAuthProvider.builder()
+                .user(user)
+                .provider(provider)
+                .providerUserId(providerUserId)
+                .email(email)
+                .build());
     }
 
     private User getRequiredCurrentUser() {

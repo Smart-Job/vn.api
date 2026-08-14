@@ -26,7 +26,7 @@ public class User extends SoftDeleteEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    @Column(nullable = false, length = 120)
+    @Column(length = 120)
     private String password;
 
     @Column(nullable = false, length = 100)
