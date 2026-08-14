@@ -28,6 +28,22 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final List<String> PUBLIC_PREFIXES = List.of(
+            "/swagger-ui",
+            "/v3/api-docs",
+            "/webjars",
+            "/actuator/health",
+            "/actuator/info"
+    );
+
+    private static final List<String> PUBLIC_AUTH_PATHS = List.of(
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/google",
+            "/api/v1/auth/refresh-token",
+            "/api/v1/auth/verify-email"
+    );
+
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
@@ -36,6 +52,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        String path = request.getServletPath();
+        return PUBLIC_AUTH_PATHS.contains(path)
+                || PUBLIC_PREFIXES.stream().anyMatch(path::startsWith)
+                || "/swagger-ui.html".equals(path);
     }
 
     @Override

@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.auth.dto.request.ChangePasswordRequest;
+import org.backend.auth.dto.request.GoogleLoginRequest;
 import org.backend.auth.dto.request.LoginRequest;
 import org.backend.auth.dto.request.RefreshTokenRequest;
 import org.backend.auth.dto.request.RegisterRequest;
@@ -53,6 +54,18 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(ApiResponse.success(authService.login(request), "Đăng nhập thành công"));
+    }
+
+    @Operation(summary = "Login with Google", description = "Login with Google ID token. If email exists, Google account will be linked to that user.")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Google login successful",
+                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid Google token"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Account is inactive")
+    })
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.loginWithGoogle(request), "Đăng nhập Google thành công"));
     }
 
     @Operation(summary = "Refresh token", description = "Get new access token and refresh token by current refresh token")
