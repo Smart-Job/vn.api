@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "0f2bb52a-7d7f-4f6a-9e37-smart-job-api",
     "name": "Smart Job API",
-    "description": "Local collection for Smart Job backend. Select the Smart Job Local environment before calling APIs.",
+    "description": "Postman collection for Smart Job backend. Select Smart Job Local or Smart Job Production environment before calling APIs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -15,6 +15,18 @@
       }
     ]
   },
+  "variable": [
+    {
+      "key": "serverUrl",
+      "value": "https://api.phhjob.click",
+      "type": "string"
+    },
+    {
+      "key": "baseUrl",
+      "value": "{{serverUrl}}/api/v1",
+      "type": "string"
+    }
+  ],
   "item": [
     {
       "name": "Auth",
@@ -132,6 +144,50 @@
               "path": [
                 "auth",
                 "refresh-token"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  pm.environment.set('accessToken', json.data.accessToken || '');",
+                  "  pm.environment.set('refreshToken', json.data.refreshToken || '');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Google",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "google"
               ]
             }
           },
@@ -511,12 +567,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8081/swagger-ui.html",
-              "protocol": "http",
+              "raw": "{{serverUrl}}/swagger-ui.html",
               "host": [
-                "localhost"
+                "{{serverUrl}}"
               ],
-              "port": "8081",
               "path": [
                 "swagger-ui.html"
               ]
@@ -532,12 +586,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "http://localhost:8081/actuator/health",
-              "protocol": "http",
+              "raw": "{{serverUrl}}/actuator/health",
               "host": [
-                "localhost"
+                "{{serverUrl}}"
               ],
-              "port": "8081",
               "path": [
                 "actuator",
                 "health"
