@@ -2,6 +2,7 @@ package org.backend.role.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.BadRequestException;
+import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.permission.entity.Permission;
@@ -50,7 +51,7 @@ public class RoleServiceImpl implements RoleService {
     public RoleResponse createRole(CreateRoleRequest request) {
         String name = normalizeName(request.getName());
         if (roleRepository.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Vai trò đã tồn tại");
+            throw new ConflictException(ErrorMessage.ROLE_ALREADY_EXISTS);
         }
 
         if (request.isDefaultRole()) {
@@ -74,7 +75,7 @@ public class RoleServiceImpl implements RoleService {
         String name = normalizeName(request.getName());
 
         if (!role.getName().equalsIgnoreCase(name) && roleRepository.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Vai trò đã tồn tại");
+            throw new ConflictException(ErrorMessage.ROLE_ALREADY_EXISTS);
         }
 
         if (request.isDefaultRole() && !role.isDefaultRole()) {
@@ -94,10 +95,10 @@ public class RoleServiceImpl implements RoleService {
     public void deleteRole(Long id) {
         Role role = getRoleWithPermissions(id);
         if (role.isDefaultRole()) {
-            throw new BadRequestException("Không thể xóa vai trò mặc định");
+            throw new BadRequestException(ErrorMessage.ROLE_DEFAULT_DELETE_NOT_ALLOWED);
         }
         if (roleRepository.existsUserByRoleId(id)) {
-            throw new BadRequestException("Vai trò đang được gán cho người dùng");
+            throw new BadRequestException(ErrorMessage.ROLE_ASSIGNED_TO_USER);
         }
         roleRepository.delete(role);
     }
@@ -123,7 +124,7 @@ public class RoleServiceImpl implements RoleService {
     @Transactional
     public void assignRolesToUser(Long userId, Set<Long> roleIds) {
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
         user.getRoles().addAll(new HashSet<>(roleRepository.findAllByIdWithPermissions(roleIds)));
         userRepository.save(user);
     }
@@ -132,16 +133,16 @@ public class RoleServiceImpl implements RoleService {
     @Transactional
     public void removeRoleFromUser(Long userId, Long roleId) {
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
         Role role = roleRepository.findById(roleId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.ROLE_NOT_FOUND));
         user.getRoles().removeIf(existingRole -> existingRole.getId().equals(role.getId()));
         userRepository.save(user);
     }
 
     private Role getRoleWithPermissions(Long id) {
         return roleRepository.findByIdWithPermissions(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vai trò"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.ROLE_NOT_FOUND));
     }
 
     private Set<Permission> findPermissions(Set<Long> permissionIds) {
@@ -150,7 +151,7 @@ public class RoleServiceImpl implements RoleService {
         }
         List<Permission> permissions = permissionRepository.findAllById(permissionIds);
         if (permissions.size() != permissionIds.size()) {
-            throw new ResourceNotFoundException("Không tìm thấy quyền");
+            throw new ResourceNotFoundException(ErrorMessage.PERMISSION_NOT_FOUND);
         }
         return new HashSet<>(permissions);
     }
@@ -159,3 +160,7 @@ public class RoleServiceImpl implements RoleService {
         return name.trim();
     }
 }
+
+
+
+

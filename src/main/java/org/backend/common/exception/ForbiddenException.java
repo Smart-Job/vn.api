@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 public class ForbiddenException extends BaseException {
 
     public ForbiddenException() {
-        super(HttpStatus.FORBIDDEN, ErrorMessage.FORBIDDEN);
+        super(HttpStatus.FORBIDDEN, ErrorMessage.COMMON_FORBIDDEN);
     }
 
     public ForbiddenException(String message) {
@@ -20,3 +20,4 @@ public class ForbiddenException extends BaseException {
         super(HttpStatus.FORBIDDEN, errorMessage, args);
     }
 }
+

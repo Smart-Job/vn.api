@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.backend.common.i18n.ErrorMessageLanguage;
 
 import java.util.List;
 
@@ -24,13 +25,13 @@ public class ApiResponse<T> {
     private boolean success;
 
     public static <T> ApiResponse<T> success(T data) {
-        return success(data, "Thành công");
+        return success(data, "COMMON_SUCCESS");
     }
 
     public static <T> ApiResponse<T> success(T data, String message) {
         return ApiResponse.<T>builder()
                 .data(data)
-                .message(message)
+                .message(resolve(message))
                 .statusCode(200)
                 .success(true)
                 .build();
@@ -38,7 +39,7 @@ public class ApiResponse<T> {
 
     public static ApiResponse<Void> successVoid(String message) {
         return ApiResponse.<Void>builder()
-                .message(message)
+                .message(resolve(message))
                 .statusCode(200)
                 .success(true)
                 .build();
@@ -46,7 +47,7 @@ public class ApiResponse<T> {
 
     public static <T> ApiResponse<T> error(String message, Integer statusCode) {
         return ApiResponse.<T>builder()
-                .message(message)
+                .message(resolve(message))
                 .statusCode(statusCode)
                 .success(false)
                 .build();
@@ -54,7 +55,7 @@ public class ApiResponse<T> {
 
     public static <T> ApiResponse<T> error(String message, Integer statusCode, T data) {
         return ApiResponse.<T>builder()
-                .message(message)
+                .message(resolve(message))
                 .statusCode(statusCode)
                 .data(data)
                 .success(false)
@@ -63,10 +64,15 @@ public class ApiResponse<T> {
 
     public static <T> ApiResponse<T> error(String message, Integer statusCode, List<String> errors) {
         return ApiResponse.<T>builder()
-                .message(message)
+                .message(resolve(message))
                 .statusCode(statusCode)
                 .errors(errors)
                 .success(false)
                 .build();
     }
+
+    private static String resolve(String message) {
+        return ErrorMessageLanguage.resolve(message);
+    }
 }
+

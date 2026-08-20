@@ -38,7 +38,7 @@ public class AdminUserRoleController {
             @PathVariable Long userId,
             @RequestBody Set<Long> roleIds) {
         roleService.assignRolesToUser(userId, roleIds);
-        return ResponseEntity.ok(ApiResponse.successVoid("Gán vai trò cho người dùng thành công"));
+        return ResponseEntity.ok(ApiResponse.successVoid("USER_ASSIGN_ROLE_SUCCESS"));
     }
 
     @Operation(summary = "Remove role from user", description = "Remove a specific role from an internal/admin user")
@@ -54,6 +54,7 @@ public class AdminUserRoleController {
             @PathVariable Long userId,
             @PathVariable Long roleId) {
         roleService.removeRoleFromUser(userId, roleId);
-        return ResponseEntity.ok(ApiResponse.successVoid("Bỏ vai trò khỏi người dùng thành công"));
+        return ResponseEntity.ok(ApiResponse.successVoid("USER_REMOVE_ROLE_SUCCESS"));
     }
 }
+

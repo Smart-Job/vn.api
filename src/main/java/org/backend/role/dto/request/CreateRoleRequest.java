@@ -12,14 +12,16 @@ import java.util.Set;
 @Setter
 public class CreateRoleRequest {
 
-    @NotBlank(message = "Tên vai trò không được để trống")
-    @Size(max = 100, message = "Tên vai trò không được vượt quá 100 ký tự")
+    @NotBlank(message = "ROLE_VALID_NAME_REQUIRED")
+    @Size(max = 100, message = "ROLE_VALID_NAME_MAX_100")
     private String name;
 
-    @Size(max = 255, message = "Mô tả không được vượt quá 255 ký tự")
+    @Size(max = 255, message = "ROLE_VALID_DESCRIPTION_MAX_255")
     private String description;
 
     private boolean defaultRole;
 
     private Set<Long> permissionIds = new HashSet<>();
 }
+
+

@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 public class ResourceNotFoundException extends BaseException {
 
     public ResourceNotFoundException() {
-        super(HttpStatus.NOT_FOUND, ErrorMessage.RESOURCE_NOT_FOUND);
+        super(HttpStatus.NOT_FOUND, ErrorMessage.COMMON_RESOURCE_NOT_FOUND);
     }
 
     public ResourceNotFoundException(String message) {
@@ -20,3 +20,4 @@ public class ResourceNotFoundException extends BaseException {
         super(HttpStatus.NOT_FOUND, errorMessage, args);
     }
 }
+

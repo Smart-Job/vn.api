@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 public class BadRequestException extends BaseException {
 
     public BadRequestException() {
-        super(HttpStatus.BAD_REQUEST, ErrorMessage.BAD_REQUEST);
+        super(HttpStatus.BAD_REQUEST, ErrorMessage.COMMON_BAD_REQUEST);
     }
 
     public BadRequestException(String message) {
@@ -20,3 +20,4 @@ public class BadRequestException extends BaseException {
         super(HttpStatus.BAD_REQUEST, errorMessage, args);
     }
 }
+

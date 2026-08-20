@@ -15,10 +15,10 @@ import lombok.Setter;
 @AllArgsConstructor
 public class LoginRequest {
 
-    @NotBlank(message = "Email không được để trống")
-    @Email(message = "Email không đúng định dạng")
+    @NotBlank(message = "AUTH_VALID_EMAIL_REQUIRED")
+    @Email(message = "AUTH_VALID_EMAIL_FORMAT")
     private String email;
 
-    @NotBlank(message = "Mật khẩu không được để trống")
+    @NotBlank(message = "AUTH_VALID_PASSWORD_REQUIRED")
     private String password;
 }

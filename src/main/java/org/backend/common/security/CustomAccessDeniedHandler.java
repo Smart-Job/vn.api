@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ErrorMessage;
+import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.response.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,6 +20,7 @@ import java.io.IOException;
 public class CustomAccessDeniedHandler implements AccessDeniedHandler {
 
     private final ObjectMapper objectMapper;
+    private final ErrorMessageLanguage errorMessageLanguage;
 
     @Override
     public void handle(
@@ -26,7 +28,7 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
             HttpServletResponse response,
             AccessDeniedException accessDeniedException) throws IOException {
         ApiResponse<Void> body = ApiResponse.error(
-                ErrorMessage.FORBIDDEN.getMessage(),
+                errorMessageLanguage.get(ErrorMessage.COMMON_FORBIDDEN.getMessage()),
                 HttpStatus.FORBIDDEN.value());
 
         response.setStatus(HttpStatus.FORBIDDEN.value());
@@ -35,3 +37,4 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
         response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }
+

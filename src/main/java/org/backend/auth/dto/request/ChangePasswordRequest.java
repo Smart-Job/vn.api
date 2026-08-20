@@ -15,13 +15,15 @@ import lombok.Setter;
 @AllArgsConstructor
 public class ChangePasswordRequest {
 
-    @NotBlank(message = "Mật khẩu hiện tại không được để trống")
+    @NotBlank(message = "AUTH_VALID_CURRENT_PASSWORD_REQUIRED")
     private String currentPassword;
 
-    @NotBlank(message = "Mật khẩu mới không được để trống")
-    @Size(min = 8, max = 50, message = "Mật khẩu mới phải từ 8 đến 50 ký tự")
+    @NotBlank(message = "AUTH_VALID_NEW_PASSWORD_REQUIRED")
+    @Size(min = 8, max = 50, message = "AUTH_VALID_NEW_PASSWORD_SIZE")
     private String newPassword;
 
-    @NotBlank(message = "Mật khẩu xác nhận không được để trống")
+    @NotBlank(message = "AUTH_VALID_CONFIRM_PASSWORD_REQUIRED")
     private String confirmPassword;
 }
+
+

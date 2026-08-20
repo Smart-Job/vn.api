@@ -8,6 +8,8 @@ import lombok.Setter;
 @Setter
 public class GoogleLoginRequest {
 
-    @NotBlank(message = "Google ID token không được để trống")
+    @NotBlank(message = "AUTH_VALID_GOOGLE_ID_TOKEN_REQUIRED")
     private String idToken;
 }
+
+

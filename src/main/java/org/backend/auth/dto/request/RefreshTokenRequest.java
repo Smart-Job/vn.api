@@ -14,6 +14,8 @@ import lombok.Setter;
 @AllArgsConstructor
 public class RefreshTokenRequest {
 
-    @NotBlank(message = "Refresh token không được để trống")
+    @NotBlank(message = "AUTH_VALID_REFRESH_TOKEN_REQUIRED")
     private String refreshToken;
 }
+
+

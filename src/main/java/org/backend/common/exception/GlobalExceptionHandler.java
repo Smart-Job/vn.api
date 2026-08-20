@@ -1,7 +1,9 @@
 package org.backend.common.exception;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.response.ApiResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,18 +20,24 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.lang.reflect.Field;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private final ErrorMessageLanguage errorMessageLanguage;
 
     @ExceptionHandler(BaseException.class)
     public ResponseEntity<Object> handleBaseException(BaseException exception) {
         HttpStatus status = exception.getStatus();
+        String message = resolveExceptionMessage(exception);
 
-        return buildErrorResponse(exception.getMessage(), status);
+        return buildErrorResponse(message, status);
     }
 
     @Override
@@ -38,26 +46,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers,
             HttpStatusCode status,
             WebRequest request) {
-        List<String> errors = new ArrayList<>();
-        exception.getBindingResult().getFieldErrors()
-                .forEach(error -> errors.add(error.getField() + ": " + error.getDefaultMessage()));
-        exception.getBindingResult().getGlobalErrors()
-                .forEach(error -> errors.add(error.getObjectName() + ": " + error.getDefaultMessage()));
+        Map<String, Integer> fieldOrder = getFieldOrder(exception.getBindingResult().getTarget());
+        String message = exception.getBindingResult().getFieldErrors().stream()
+                .min(Comparator.comparingInt(error -> fieldOrder.getOrDefault(error.getField(), Integer.MAX_VALUE)))
+                .map(error -> errorMessageLanguage.get(error.getDefaultMessage()))
+                .orElseGet(() -> exception.getBindingResult().getGlobalErrors().stream()
+                        .findFirst()
+                        .map(error -> errorMessageLanguage.get(error.getDefaultMessage()))
+                        .orElse(errorMessageLanguage.get(ErrorMessage.COMMON_VALIDATION_FAILED.getMessage())));
 
-        return buildErrorResponse(
-                ErrorMessage.VALIDATION_FAILED.getMessage(),
-                HttpStatus.BAD_REQUEST,
-                errors);
+        return buildErrorResponse(message, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolationException(ConstraintViolationException exception) {
-        List<String> errors = exception.getConstraintViolations()
+        String message = exception.getConstraintViolations()
                 .stream()
-                .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
-                .toList();
+                .findFirst()
+                .map(violation -> errorMessageLanguage.get(violation.getMessage()))
+                .orElse(errorMessageLanguage.get(ErrorMessage.COMMON_VALIDATION_FAILED.getMessage()));
 
-        return buildErrorResponse(ErrorMessage.VALIDATION_FAILED.getMessage(), HttpStatus.BAD_REQUEST, errors);
+        return buildErrorResponse(message, HttpStatus.BAD_REQUEST);
     }
 
     @Override
@@ -66,19 +75,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers,
             HttpStatusCode status,
             WebRequest request) {
-        String error = exception.getParameterName() + ": Tham số bắt buộc không được để trống";
+        String error = errorMessageLanguage.get(ErrorMessage.COMMON_REQUIRED_PARAMETER_MISSING.getMessage());
 
-        return buildErrorResponse(
-                ErrorMessage.VALIDATION_FAILED.getMessage(),
-                HttpStatus.BAD_REQUEST,
-                List.of(error));
+        return buildErrorResponse(error, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Object> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException exception) {
-        String error = exception.getName() + ": Giá trị không đúng định dạng";
+        String error = errorMessageLanguage.get(ErrorMessage.COMMON_INVALID_FORMAT.getMessage());
 
-        return buildErrorResponse(ErrorMessage.VALIDATION_FAILED.getMessage(), HttpStatus.BAD_REQUEST, List.of(error));
+        return buildErrorResponse(error, HttpStatus.BAD_REQUEST);
     }
 
     @Override
@@ -88,7 +94,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request) {
         return buildErrorResponse(
-                ErrorMessage.INVALID_REQUEST_BODY.getMessage(),
+                errorMessageLanguage.get(ErrorMessage.COMMON_INVALID_REQUEST_BODY.getMessage()),
                 HttpStatus.BAD_REQUEST);
     }
 
@@ -99,7 +105,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request) {
         return buildErrorResponse(
-                ErrorMessage.METHOD_NOT_ALLOWED.getMessage(),
+                errorMessageLanguage.get(ErrorMessage.COMMON_METHOD_NOT_ALLOWED.getMessage()),
                 HttpStatus.METHOD_NOT_ALLOWED);
     }
 
@@ -110,7 +116,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request) {
         return buildErrorResponse(
-                ErrorMessage.UNSUPPORTED_MEDIA_TYPE.getMessage(),
+                errorMessageLanguage.get(ErrorMessage.COMMON_UNSUPPORTED_MEDIA_TYPE.getMessage()),
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     }
 
@@ -118,16 +124,33 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleException(Exception exception) {
         log.error("Unexpected error", exception);
 
-        return buildErrorResponse(ErrorMessage.INTERNAL_SERVER_ERROR.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+        return buildErrorResponse(
+                errorMessageLanguage.get(ErrorMessage.COMMON_INTERNAL_SERVER_ERROR.getMessage()),
+                HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    private Map<String, Integer> getFieldOrder(Object target) {
+        Map<String, Integer> order = new HashMap<>();
+        if (target == null) {
+            return order;
+        }
+
+        Field[] fields = target.getClass().getDeclaredFields();
+        for (int i = 0; i < fields.length; i++) {
+            order.put(fields[i].getName(), i);
+        }
+        return order;
+    }
+
+    private String resolveExceptionMessage(BaseException exception) {
+        if (exception.getErrorMessage() == null) {
+            return exception.getMessage();
+        }
+        return errorMessageLanguage.get(exception.getErrorMessage().getMessage(), exception.getArgs());
     }
 
     private ResponseEntity<Object> buildErrorResponse(String message, HttpStatus status) {
         return ResponseEntity.status(status)
                 .body(ApiResponse.error(message, status.value()));
-    }
-
-    private ResponseEntity<Object> buildErrorResponse(String message, HttpStatus status, List<String> errors) {
-        return ResponseEntity.status(status)
-                .body(ApiResponse.error(message, status.value(), errors));
     }
 }

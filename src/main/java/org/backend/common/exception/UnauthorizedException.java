@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 public class UnauthorizedException extends BaseException {
 
     public UnauthorizedException() {
-        super(HttpStatus.UNAUTHORIZED, ErrorMessage.UNAUTHORIZED);
+        super(HttpStatus.UNAUTHORIZED, ErrorMessage.COMMON_UNAUTHORIZED);
     }
 
     public UnauthorizedException(String message) {
@@ -20,3 +20,4 @@ public class UnauthorizedException extends BaseException {
         super(HttpStatus.UNAUTHORIZED, errorMessage, args);
     }
 }
+

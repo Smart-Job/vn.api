@@ -41,7 +41,7 @@ public class RoleController {
     @GetMapping
     @PreAuthorize("hasAuthority('role_read')")
     public ResponseEntity<ApiResponse<List<RoleResponse>>> getAllRoles() {
-        return ResponseEntity.ok(ApiResponse.success(roleService.getAllRoles(), "Lấy danh sách vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.getAllRoles(), "ROLE_LIST_SUCCESS"));
     }
 
     @Operation(summary = "Get role by ID", description = "Get a role by ID (Admin only)")
@@ -54,7 +54,7 @@ public class RoleController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('role_read')")
     public ResponseEntity<ApiResponse<RoleResponse>> getRoleById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(roleService.getRoleById(id), "Lấy thông tin vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.getRoleById(id), "ROLE_DETAIL_SUCCESS"));
     }
 
     @Operation(summary = "Create role", description = "Creates a new role with specified permissions. (Admin only)")
@@ -68,7 +68,7 @@ public class RoleController {
     @PostMapping
     @PreAuthorize("hasAuthority('role_create')")
     public ResponseEntity<ApiResponse<RoleResponse>> createRole(@Valid @RequestBody CreateRoleRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(roleService.createRole(request), "Tạo vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.createRole(request), "ROLE_CREATE_SUCCESS"));
     }
 
     @Operation(summary = "Update role", description = "Updates an existing role with new name and/or permissions. (Admin only)")
@@ -84,7 +84,7 @@ public class RoleController {
     public ResponseEntity<ApiResponse<RoleResponse>> updateRole(
             @PathVariable Long id,
             @Valid @RequestBody UpdateRoleRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(roleService.updateRole(id, request), "Cập nhật vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.updateRole(id, request), "ROLE_UPDATE_SUCCESS"));
     }
 
     @Operation(summary = "Delete role", description = "Deletes a role")
@@ -99,7 +99,7 @@ public class RoleController {
     @PreAuthorize("hasAuthority('role_delete')")
     public ResponseEntity<ApiResponse<Void>> deleteRole(@PathVariable Long id) {
         roleService.deleteRole(id);
-        return ResponseEntity.ok(ApiResponse.successVoid("Xóa vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.successVoid("ROLE_DELETE_SUCCESS"));
     }
 
     @Operation(summary = "Assign permissions to Role", description = "Assign a list of permissions to role")
@@ -114,7 +114,7 @@ public class RoleController {
     public ResponseEntity<ApiResponse<RoleResponse>> assignPermissions(
             @PathVariable Long roleId,
             @RequestBody Set<Long> permissionIds) {
-        return ResponseEntity.ok(ApiResponse.success(roleService.assignPermissions(roleId, permissionIds), "Gán quyền cho vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.assignPermissions(roleId, permissionIds), "ROLE_ASSIGN_PERMISSIONS_SUCCESS"));
     }
 
     @Operation(summary = "Remove permissions of Role", description = "Remove a list of permissions of role")
@@ -129,6 +129,8 @@ public class RoleController {
     public ResponseEntity<ApiResponse<RoleResponse>> removePermissions(
             @PathVariable Long roleId,
             @RequestBody Set<Long> permissionIds) {
-        return ResponseEntity.ok(ApiResponse.success(roleService.removePermissions(roleId, permissionIds), "Bỏ quyền khỏi vai trò thành công"));
+        return ResponseEntity.ok(ApiResponse.success(roleService.removePermissions(roleId, permissionIds), "ROLE_REMOVE_PERMISSIONS_SUCCESS"));
     }
 }
+
+

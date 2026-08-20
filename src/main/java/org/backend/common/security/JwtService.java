@@ -63,7 +63,7 @@ public class JwtService {
     public Long getRefreshTokenUserId(String token) {
         Claims claims = parseClaims(token);
         if (!REFRESH_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))) {
-            throw new UnauthorizedException(ErrorMessage.INVALID_TOKEN);
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
         }
         return Long.valueOf(claims.getSubject());
     }
@@ -80,7 +80,7 @@ public class JwtService {
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (Exception exception) {
-            throw new UnauthorizedException(ErrorMessage.INVALID_TOKEN);
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
         }
     }
 
@@ -88,3 +88,4 @@ public class JwtService {
         return Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
     }
 }
+

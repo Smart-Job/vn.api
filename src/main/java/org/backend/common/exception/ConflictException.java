@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 public class ConflictException extends BaseException {
 
     public ConflictException() {
-        super(HttpStatus.CONFLICT, ErrorMessage.CONFLICT);
+        super(HttpStatus.CONFLICT, ErrorMessage.COMMON_CONFLICT);
     }
 
     public ConflictException(String message) {
@@ -20,3 +20,4 @@ public class ConflictException extends BaseException {
         super(HttpStatus.CONFLICT, errorMessage, args);
     }
 }
+

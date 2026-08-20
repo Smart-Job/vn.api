@@ -8,8 +8,10 @@ import org.backend.role.entity.Role;
 import org.backend.role.repository.RoleRepository;
 import org.backend.user.config.AdminSeedProperties;
 import org.backend.user.entity.User;
+import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
+import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,7 @@ public class UserServiceImpl implements UserService {
 
     private final AdminSeedProperties adminSeedProperties;
     private final UserRepository userRepository;
+    private final UserSettingRepository userSettingRepository;
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final PasswordEncoder passwordEncoder;
@@ -48,6 +51,7 @@ public class UserServiceImpl implements UserService {
         if (existingAdmin != null) {
             existingAdmin.getRoles().add(superAdminRole);
             userRepository.save(existingAdmin);
+            createDefaultUserSetting(existingAdmin);
             log.info("Admin account already exists: {}", email);
             return;
         }
@@ -67,7 +71,18 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         userRepository.save(admin);
+        createDefaultUserSetting(admin);
         log.info("Admin account created: {}", email);
+    }
+
+    private void createDefaultUserSetting(User user) {
+        if (userSettingRepository.existsByUserId(user.getId())) {
+            return;
+        }
+
+        userSettingRepository.save(UserSetting.builder()
+                .user(user)
+                .build());
     }
 
     private Role createOrUpdateSuperAdminRole() {

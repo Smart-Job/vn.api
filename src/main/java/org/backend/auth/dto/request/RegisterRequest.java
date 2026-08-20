@@ -16,19 +16,21 @@ import lombok.Setter;
 @AllArgsConstructor
 public class RegisterRequest {
 
-    @NotBlank(message = "Họ và tên không được để trống")
-    @Size(max = 100, message = "Họ và tên không được vượt quá 100 ký tự")
+    @NotBlank(message = "AUTH_VALID_FULL_NAME_REQUIRED")
+    @Size(max = 100, message = "AUTH_VALID_FULL_NAME_MAX_100")
     private String fullName;
 
-    @NotBlank(message = "Email không được để trống")
-    @Email(message = "Email không đúng định dạng")
-    @Size(max = 100, message = "Email không được vượt quá 100 ký tự")
+    @NotBlank(message = "AUTH_VALID_EMAIL_REQUIRED")
+    @Email(message = "AUTH_VALID_EMAIL_FORMAT")
+    @Size(max = 100, message = "AUTH_VALID_EMAIL_MAX_100")
     private String email;
 
-    @NotBlank(message = "Mật khẩu không được để trống")
-    @Size(min = 8, max = 50, message = "Mật khẩu phải từ 8 đến 50 ký tự")
+    @NotBlank(message = "AUTH_VALID_PASSWORD_REQUIRED")
+    @Size(min = 8, max = 50, message = "AUTH_VALID_PASSWORD_SIZE")
     private String password;
 
-    @NotBlank(message = "Mật khẩu xác nhận không được để trống")
+    @NotBlank(message = "AUTH_VALID_CONFIRM_PASSWORD_REQUIRED")
     private String confirmPassword;
 }
+
+

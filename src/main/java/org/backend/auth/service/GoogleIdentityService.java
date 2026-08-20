@@ -40,12 +40,12 @@ public class GoogleIdentityService {
 
             Boolean emailVerified = jwt.getClaim("email_verified");
             if (!Boolean.TRUE.equals(emailVerified)) {
-                throw new BadRequestException("Email Google chưa được xác thực");
+                throw new BadRequestException(ErrorMessage.AUTH_GOOGLE_EMAIL_NOT_VERIFIED);
             }
 
             String email = jwt.getClaimAsString("email");
             if (!StringUtils.hasText(email)) {
-                throw new BadRequestException("Token Google không có email");
+                throw new BadRequestException(ErrorMessage.AUTH_GOOGLE_TOKEN_EMAIL_MISSING);
             }
 
             return GoogleUserInfo.builder()
@@ -57,7 +57,7 @@ public class GoogleIdentityService {
         } catch (BadRequestException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new BadRequestException(ErrorMessage.INVALID_GOOGLE_TOKEN);
+            throw new BadRequestException(ErrorMessage.AUTH_INVALID_GOOGLE_TOKEN);
         }
     }
 
@@ -79,3 +79,6 @@ public class GoogleIdentityService {
         return StringUtils.hasText(value) ? value : defaultValue;
     }
 }
+
+
+

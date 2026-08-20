@@ -8,9 +8,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.backend.common.constant.AppConstant;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.UnauthorizedException;
+import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.response.ApiResponse;
 import org.backend.user.entity.User;
+import org.backend.user.entity.UserSetting;
 import org.backend.user.repository.UserRepository;
+import org.backend.user.repository.UserSettingRepository;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
@@ -27,6 +31,8 @@ import java.util.List;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final String ACCEPT_LANGUAGE = "Accept-Language";
 
     private static final List<String> PUBLIC_PREFIXES = List.of(
             "/swagger-ui",
@@ -46,12 +52,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final UserSettingRepository userSettingRepository;
     private final ObjectMapper objectMapper;
+    private final ErrorMessageLanguage errorMessageLanguage;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, ObjectMapper objectMapper) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            UserSettingRepository userSettingRepository,
+            ObjectMapper objectMapper,
+            ErrorMessageLanguage errorMessageLanguage) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.userSettingRepository = userSettingRepository;
         this.objectMapper = objectMapper;
+        this.errorMessageLanguage = errorMessageLanguage;
     }
 
     @Override
@@ -76,15 +91,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             Long userId = jwtService.getUserId(token);
             User user = userRepository.findByIdWithRolesAndPermissions(userId)
-                    .orElseThrow(() -> new UnauthorizedException(ErrorMessage.INVALID_TOKEN));
+                    .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN));
 
             if (!user.isActive()) {
-                throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+                throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
             }
 
             if (!user.isEmailVerified()) {
-                throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập");
+                throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
             }
+
+            applyUserSettingLocaleIfHeaderMissing(request, user.getId());
 
             CurrentUserPrincipal principal = CurrentUserPrincipal.from(user);
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -95,8 +112,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             filterChain.doFilter(request, response);
         } catch (UnauthorizedException exception) {
-            writeUnauthorizedResponse(response, exception.getMessage());
+            writeUnauthorizedResponse(response, resolveExceptionMessage(exception));
         }
+    }
+
+    private void applyUserSettingLocaleIfHeaderMissing(HttpServletRequest request, Long userId) {
+        if (StringUtils.hasText(request.getHeader(ACCEPT_LANGUAGE))) {
+            return;
+        }
+
+        userSettingRepository.findByUserId(userId)
+                .map(UserSetting::getLanguage)
+                .ifPresent(language -> LocaleContextHolder.setLocale(language.toLocale()));
     }
 
     private String getToken(HttpServletRequest request) {
@@ -126,6 +153,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return authorities;
     }
 
+    private String resolveExceptionMessage(UnauthorizedException exception) {
+        if (exception.getErrorMessage() == null) {
+            return exception.getMessage();
+        }
+        return errorMessageLanguage.get(exception.getErrorMessage().getMessage(), exception.getArgs());
+    }
+
     private void writeUnauthorizedResponse(HttpServletResponse response, String message) throws IOException {
         ApiResponse<Void> body = ApiResponse.error(message, HttpStatus.UNAUTHORIZED.value());
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -134,3 +168,4 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }
+

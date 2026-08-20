@@ -33,7 +33,7 @@ public class PermissionController {
     @GetMapping
     @PreAuthorize("hasAuthority('permission_read')")
     public ResponseEntity<ApiResponse<List<PermissionResponse>>> getAllPermissions() {
-        return ResponseEntity.ok(ApiResponse.success(permissionService.getAllPermissions(), "Lấy danh sách quyền thành công"));
+        return ResponseEntity.ok(ApiResponse.success(permissionService.getAllPermissions(), "PERMISSION_LIST_SUCCESS"));
     }
 
     @Operation(summary = "Get permission by ID", description = "Get a permission by ID")
@@ -46,6 +46,8 @@ public class PermissionController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('permission_read')")
     public ResponseEntity<ApiResponse<PermissionResponse>> getPermissionById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(permissionService.getPermissionById(id), "Lấy thông tin quyền thành công"));
+        return ResponseEntity.ok(ApiResponse.success(permissionService.getPermissionById(id), "PERMISSION_DETAIL_SUCCESS"));
     }
 }
+
+

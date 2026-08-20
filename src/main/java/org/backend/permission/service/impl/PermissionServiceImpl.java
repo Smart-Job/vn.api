@@ -2,6 +2,7 @@ package org.backend.permission.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.exception.ErrorMessage;
 import org.backend.permission.dto.response.PermissionResponse;
 import org.backend.permission.entity.Permission;
 import org.backend.permission.repository.PermissionRepository;
@@ -30,7 +31,10 @@ public class PermissionServiceImpl implements PermissionService {
     @Transactional(readOnly = true)
     public PermissionResponse getPermissionById(Long id) {
         Permission permission = permissionRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy quyền"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.PERMISSION_NOT_FOUND));
         return PermissionResponse.from(permission);
     }
 }
+
+
+

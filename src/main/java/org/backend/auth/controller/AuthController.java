@@ -41,7 +41,7 @@ public class AuthController {
     })
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.register(request), "Đăng ký thành công"));
+        return ResponseEntity.ok(ApiResponse.success(authService.register(request), "AUTH_REGISTER_SUCCESS"));
     }
 
     @Operation(summary = "Login", description = "Login with email and password")
@@ -53,7 +53,7 @@ public class AuthController {
     })
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.login(request), "Đăng nhập thành công"));
+        return ResponseEntity.ok(ApiResponse.success(authService.login(request), "AUTH_LOGIN_SUCCESS"));
     }
 
     @Operation(summary = "Login with Google", description = "Login with Google ID token. If email exists, Google account will be linked to that user.")
@@ -65,7 +65,7 @@ public class AuthController {
     })
     @PostMapping("/google")
     public ResponseEntity<ApiResponse<AuthResponse>> loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.loginWithGoogle(request), "Đăng nhập Google thành công"));
+        return ResponseEntity.ok(ApiResponse.success(authService.loginWithGoogle(request), "AUTH_GOOGLE_LOGIN_SUCCESS"));
     }
 
     @Operation(summary = "Refresh token", description = "Get new access token and refresh token by current refresh token")
@@ -77,7 +77,7 @@ public class AuthController {
     })
     @PostMapping("/refresh-token")
     public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.refreshToken(request), "Làm mới token thành công"));
+        return ResponseEntity.ok(ApiResponse.success(authService.refreshToken(request), "AUTH_REFRESH_TOKEN_SUCCESS"));
     }
 
     @Operation(summary = "Verify email", description = "Verify registered user's email by verification token")
@@ -88,7 +88,7 @@ public class AuthController {
     @GetMapping("/verify-email")
     public ResponseEntity<ApiResponse<Boolean>> verifyEmail(@RequestParam String token) {
         authService.verifyEmail(token);
-        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "Xác thực email thành công"));
+        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "AUTH_VERIFY_EMAIL_SUCCESS"));
     }
 
     @Operation(summary = "Logout", description = "Logout current session")
@@ -99,7 +99,7 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Boolean>> logout() {
         authService.logout();
-        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "Đăng xuất thành công"));
+        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "AUTH_LOGOUT_SUCCESS"));
     }
 
     @Operation(summary = "Get current user", description = "Get current authenticated user profile with roles and permissions")
@@ -110,7 +110,7 @@ public class AuthController {
     })
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<CurrentUserResponse>> getCurrentUser() {
-        return ResponseEntity.ok(ApiResponse.success(authService.getCurrentUser(), "Lấy thông tin người dùng thành công"));
+        return ResponseEntity.ok(ApiResponse.success(authService.getCurrentUser(), "AUTH_CURRENT_USER_SUCCESS"));
     }
 
     @Operation(summary = "Change password", description = "Change current user's password")
@@ -122,6 +122,8 @@ public class AuthController {
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Boolean>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(request);
-        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "Đổi mật khẩu thành công"));
+        return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "AUTH_CHANGE_PASSWORD_SUCCESS"));
     }
 }
+
+

@@ -13,8 +13,8 @@ import org.backend.auth.entity.RefreshToken;
 import org.backend.auth.entity.UserAuthProvider;
 import org.backend.auth.repository.RefreshTokenRepository;
 import org.backend.auth.repository.UserAuthProviderRepository;
-import org.backend.auth.service.EmailVerificationService;
 import org.backend.auth.service.AuthService;
+import org.backend.auth.service.EmailVerificationService;
 import org.backend.auth.service.GoogleIdentityService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
@@ -23,8 +23,10 @@ import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.common.security.JwtService;
 import org.backend.user.entity.User;
+import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
+import org.backend.user.repository.UserSettingRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,6 +48,7 @@ public class AuthServiceImpl implements AuthService {
     private final EmailVerificationService emailVerificationService;
     private final GoogleIdentityService googleIdentityService;
     private final UserAuthProviderRepository userAuthProviderRepository;
+    private final UserSettingRepository userSettingRepository;
 
     public AuthServiceImpl(
             UserRepository userRepository,
@@ -54,7 +57,8 @@ public class AuthServiceImpl implements AuthService {
             JwtService jwtService,
             EmailVerificationService emailVerificationService,
             GoogleIdentityService googleIdentityService,
-            UserAuthProviderRepository userAuthProviderRepository) {
+            UserAuthProviderRepository userAuthProviderRepository,
+            UserSettingRepository userSettingRepository) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -62,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
         this.emailVerificationService = emailVerificationService;
         this.googleIdentityService = googleIdentityService;
         this.userAuthProviderRepository = userAuthProviderRepository;
+        this.userSettingRepository = userSettingRepository;
     }
 
     @Override
@@ -71,7 +76,7 @@ public class AuthServiceImpl implements AuthService {
 
         String email = normalizeEmail(request.getEmail());
         if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException(ErrorMessage.EMAIL_ALREADY_EXISTS);
+            throw new ConflictException(ErrorMessage.AUTH_EMAIL_ALREADY_EXISTS);
         }
 
         User user = User.builder()
@@ -83,6 +88,7 @@ public class AuthServiceImpl implements AuthService {
                 .emailVerified(false)
                 .build();
         userRepository.save(user);
+        createDefaultUserSetting(user);
         linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
         emailVerificationService.sendVerificationEmail(user);
 
@@ -95,22 +101,22 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.INVALID_USERNAME_OR_PASSWORD));
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD));
 
         if (!user.isActive()) {
-            throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+            throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
         }
 
         if (!user.isEmailVerified()) {
-            throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập");
+            throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
         }
 
         if (user.getPassword() == null) {
-            throw new UnauthorizedException("Tài khoản này đang đăng nhập bằng Google. Vui lòng đặt mật khẩu trước khi đăng nhập bằng email");
+            throw new UnauthorizedException(ErrorMessage.AUTH_PASSWORD_LOGIN_NOT_AVAILABLE);
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new UnauthorizedException(ErrorMessage.INVALID_USERNAME_OR_PASSWORD);
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD);
         }
 
         user.setLastLoginAt(Instant.now());
@@ -130,7 +136,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseGet(() -> findOrCreateUserAndLinkGoogle(googleUser));
 
         if (!user.isActive()) {
-            throw new UnauthorizedException(ErrorMessage.ACCOUNT_INACTIVE);
+            throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
         }
 
         if (!user.isEmailVerified()) {
@@ -147,13 +153,13 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         Long userId = jwtService.getRefreshTokenUserId(request.getRefreshToken());
         RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(hashToken(request.getRefreshToken()))
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.REFRESH_TOKEN_EXPIRED));
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_REFRESH_TOKEN_EXPIRED));
 
         if (!refreshToken.isActive()
                 || !refreshToken.getUser().isActive()
                 || !refreshToken.getUser().isEmailVerified()
                 || !refreshToken.getUser().getId().equals(userId)) {
-            throw new UnauthorizedException(ErrorMessage.REFRESH_TOKEN_EXPIRED);
+            throw new UnauthorizedException(ErrorMessage.AUTH_REFRESH_TOKEN_EXPIRED);
         }
 
         refreshToken.revoke();
@@ -187,7 +193,7 @@ public class AuthServiceImpl implements AuthService {
 
         User user = getRequiredCurrentUser();
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new BadRequestException(ErrorMessage.CURRENT_PASSWORD_INVALID);
+            throw new BadRequestException(ErrorMessage.AUTH_CURRENT_PASSWORD_INVALID);
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
@@ -221,13 +227,25 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private User createGoogleUser(GoogleUserInfo googleUser) {
-        return userRepository.save(User.builder()
+        User user = userRepository.save(User.builder()
                 .email(googleUser.getEmail())
                 .password(null)
                 .fullName(googleUser.getFullName().trim())
                 .role(UserRole.JOB_SEEKER)
                 .active(true)
                 .emailVerified(true)
+                .build());
+        createDefaultUserSetting(user);
+        return user;
+    }
+
+    private void createDefaultUserSetting(User user) {
+        if (userSettingRepository.existsByUserId(user.getId())) {
+            return;
+        }
+
+        userSettingRepository.save(UserSetting.builder()
+                .user(user)
                 .build());
     }
 
@@ -247,17 +265,17 @@ public class AuthServiceImpl implements AuthService {
     private User getRequiredCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.UNAUTHORIZED);
+            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
         }
 
         return userRepository.findById(principal.id())
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.UNAUTHORIZED));
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
     private User getRequiredCurrentUserWithRolesAndPermissions() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.UNAUTHORIZED);
+            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
         }
 
         return getUserWithRolesAndPermissions(principal.id());
@@ -265,12 +283,12 @@ public class AuthServiceImpl implements AuthService {
 
     private User getUserWithRolesAndPermissions(Long userId) {
         return userRepository.findByIdWithRolesAndPermissions(userId)
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.UNAUTHORIZED));
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
     private void validatePasswordConfirmation(String password, String confirmPassword) {
         if (!password.equals(confirmPassword)) {
-            throw new BadRequestException(ErrorMessage.PASSWORD_NOT_MATCH);
+            throw new BadRequestException(ErrorMessage.AUTH_PASSWORD_NOT_MATCH);
         }
     }
 
@@ -288,3 +306,4 @@ public class AuthServiceImpl implements AuthService {
         return email.trim().toLowerCase();
     }
 }
+

@@ -5,6 +5,7 @@ import org.backend.auth.entity.EmailVerificationToken;
 import org.backend.auth.repository.EmailVerificationTokenRepository;
 import org.backend.auth.service.EmailVerificationService;
 import org.backend.common.exception.BadRequestException;
+import org.backend.common.exception.ErrorMessage;
 import org.backend.notification.email.config.EmailProperties;
 import org.backend.notification.email.enums.EmailTemplateCode;
 import org.backend.notification.email.service.EmailService;
@@ -67,14 +68,14 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     @Transactional
     public void verifyEmail(String token) {
         EmailVerificationToken verificationToken = emailVerificationTokenRepository.findByTokenHash(hashToken(token))
-                .orElseThrow(() -> new BadRequestException("Token xác thực email không hợp lệ"));
+                .orElseThrow(() -> new BadRequestException(ErrorMessage.AUTH_EMAIL_VERIFICATION_TOKEN_INVALID));
 
         if (verificationToken.isVerified()) {
-            throw new BadRequestException("Email đã được xác thực");
+            throw new BadRequestException(ErrorMessage.AUTH_EMAIL_ALREADY_VERIFIED);
         }
 
         if (verificationToken.isExpired()) {
-            throw new BadRequestException("Link xác thực email đã hết hạn");
+            throw new BadRequestException(ErrorMessage.AUTH_EMAIL_VERIFICATION_LINK_EXPIRED);
         }
 
         User user = verificationToken.getUser();
@@ -105,3 +106,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         }
     }
 }
+
+
+
+

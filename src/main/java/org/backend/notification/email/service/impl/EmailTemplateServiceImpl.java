@@ -1,20 +1,21 @@
 package org.backend.notification.email.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.notification.email.config.EmailProperties;
 import org.backend.notification.email.dto.RenderedEmailTemplate;
-import org.backend.notification.email.enums.EmailTemplateCode;
 import org.backend.notification.email.entity.EmailTemplate;
+import org.backend.notification.email.enums.EmailTemplateCode;
 import org.backend.notification.email.repository.EmailTemplateRepository;
 import org.backend.notification.email.service.EmailTemplateService;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Year;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.StringJoiner;
 
 @Service
 @RequiredArgsConstructor
@@ -27,11 +28,9 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
     @Transactional
     public void seedEmailTemplates() {
         for (EmailTemplateCode code : EmailTemplateCode.values()) {
-            if (emailTemplateRepository.existsByCode(code)) {
-                continue;
-            }
+            EmailTemplate template = emailTemplateRepository.findByCode(code)
+                    .orElseGet(EmailTemplate::new);
 
-            EmailTemplate template = new EmailTemplate();
             template.setCode(code);
             template.setTitle(code.getTitle());
             template.setTitleEn(code.getTitleEn());
@@ -47,13 +46,14 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
     @Transactional(readOnly = true)
     public RenderedEmailTemplate renderTemplate(EmailTemplateCode code, Map<String, String> variables) {
         EmailTemplate template = emailTemplateRepository.findByCode(code)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy mẫu email"));
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMAIL_TEMPLATE_NOT_FOUND));
 
         Map<String, String> allVariables = new HashMap<>(getDefaultVariables());
         allVariables.putAll(variables);
 
-        String subject = processTemplateVariables(template.getTitle(), allVariables);
-        String content = processTemplateVariables(template.getContent(), allVariables);
+        String language = LocaleContextHolder.getLocale().getLanguage();
+        String subject = processTemplateVariables(template.getTitleByLanguage(language), allVariables);
+        String content = processTemplateVariables(template.getContentByLanguage(language), allVariables);
         return new RenderedEmailTemplate(subject, content);
     }
 
