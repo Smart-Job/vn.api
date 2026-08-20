@@ -1,0 +1,40 @@
+package org.backend.user.admin.dto.response;
+
+import lombok.Builder;
+import lombok.Getter;
+import org.backend.user.admin.enums.UserAccountStatus;
+import org.backend.user.entity.User;
+import org.backend.user.enums.UserRole;
+
+import java.time.Instant;
+
+@Getter
+@Builder
+public class AdminUserSummaryResponse {
+
+    private Long id;
+    private String email;
+    private String fullName;
+    private UserRole role;
+    private UserAccountStatus status;
+    private boolean active;
+    private boolean emailVerified;
+    private Instant lastLoginAt;
+    private Instant createdAt;
+    private Instant updatedAt;
+
+    public static AdminUserSummaryResponse from(User user) {
+        return AdminUserSummaryResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(user.getRole())
+                .status(UserAccountStatus.from(user))
+                .active(user.isActive())
+                .emailVerified(user.isEmailVerified())
+                .lastLoginAt(user.getLastLoginAt())
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getLastModifiedAt())
+                .build();
+    }
+}
