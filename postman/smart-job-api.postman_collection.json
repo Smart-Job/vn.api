@@ -45,6 +45,10 @@
               "raw": "{{baseUrl}}/auth/register",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
               ]
             },
             "auth": {
@@ -92,6 +96,11 @@
               "raw": "{{baseUrl}}/auth/employer/register",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "employer",
+                "register"
               ]
             },
             "auth": {
@@ -139,6 +148,10 @@
               "raw": "{{baseUrl}}/auth/login",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
               ]
             },
             "auth": {
@@ -186,6 +199,11 @@
               "raw": "{{baseUrl}}/auth/employer/login",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "employer",
+                "login"
               ]
             },
             "auth": {
@@ -233,6 +251,10 @@
               "raw": "{{baseUrl}}/auth/login",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
               ]
             },
             "auth": {
@@ -280,6 +302,10 @@
               "raw": "{{baseUrl}}/auth/google",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "google"
               ]
             },
             "auth": {
@@ -327,6 +353,10 @@
               "raw": "{{baseUrl}}/auth/refresh-token",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh-token"
               ]
             },
             "auth": {
@@ -369,6 +399,16 @@
               "raw": "{{baseUrl}}/auth/verify-email?token={{emailVerificationToken}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{emailVerificationToken}}"
+                }
               ]
             },
             "auth": {
@@ -385,6 +425,10 @@
               "raw": "{{baseUrl}}/auth/me",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
               ]
             }
           }
@@ -398,6 +442,11 @@
               "raw": "{{baseUrl}}/auth/employer/me",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "employer",
+                "me"
               ]
             }
           },
@@ -433,6 +482,10 @@
               "raw": "{{baseUrl}}/auth/change-password",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
               ]
             },
             "body": {
@@ -455,6 +508,10 @@
               "raw": "{{baseUrl}}/auth/logout",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
               ]
             }
           }
@@ -473,6 +530,11 @@
               "raw": "{{baseUrl}}/users/me/settings",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "settings"
               ]
             }
           }
@@ -491,6 +553,11 @@
               "raw": "{{baseUrl}}/users/me/settings",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "settings"
               ]
             },
             "body": {
@@ -518,6 +585,10 @@
               "raw": "{{baseUrl}}/lookups/COMPANY_ACTIVITY",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "lookups",
+                "COMPANY_ACTIVITY"
               ]
             },
             "auth": {
@@ -534,6 +605,10 @@
               "raw": "{{baseUrl}}/lookups/{{lookupType}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "lookups",
+                "{{lookupType}}"
               ]
             },
             "auth": {
@@ -555,6 +630,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -605,6 +684,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -654,6 +737,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -703,6 +790,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -753,6 +844,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -803,6 +898,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -853,6 +952,10 @@
               "raw": "{{baseUrl}}/files/upload",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload"
               ]
             },
             "body": {
@@ -903,6 +1006,11 @@
               "raw": "{{baseUrl}}/files/upload/multiple",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "upload",
+                "multiple"
               ]
             },
             "body": {
@@ -958,6 +1066,10 @@
               "raw": "{{baseUrl}}/files/{{fileId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "{{fileId}}"
               ]
             }
           }
@@ -971,6 +1083,11 @@
               "raw": "{{baseUrl}}/files/{{fileId}}/download",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "{{fileId}}",
+                "download"
               ]
             }
           }
@@ -984,6 +1101,17 @@
               "raw": "{{baseUrl}}/files/{{fileId}}/download?download=true",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "{{fileId}}",
+                "download"
+              ],
+              "query": [
+                {
+                  "key": "download",
+                  "value": "true"
+                }
               ]
             }
           }
@@ -997,6 +1125,11 @@
               "raw": "{{baseUrl}}/files/images/{{imageName}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "images",
+                "{{imageName}}"
               ]
             }
           }
@@ -1010,6 +1143,24 @@
               "raw": "{{baseUrl}}/files/presigned?key={{filePath}}&expiresIn=3600&download=false",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "presigned"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{filePath}}"
+                },
+                {
+                  "key": "expiresIn",
+                  "value": "3600"
+                },
+                {
+                  "key": "download",
+                  "value": "false"
+                }
               ]
             }
           }
@@ -1023,6 +1174,10 @@
               "raw": "{{baseUrl}}/files/limits",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "files",
+                "limits"
               ]
             }
           }
@@ -1041,6 +1196,10 @@
               "raw": "{{baseUrl}}/employer/company",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "company"
               ]
             }
           },
@@ -1076,6 +1235,10 @@
               "raw": "{{baseUrl}}/employer/company",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "company"
               ]
             },
             "body": {
@@ -1120,6 +1283,11 @@
               "raw": "{{baseUrl}}/employer/company/business-registration",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "company",
+                "business-registration"
               ]
             },
             "body": {
@@ -1168,6 +1336,12 @@
               "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/approve",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "company-verification-requests",
+                "{{verificationRequestId}}",
+                "approve"
               ]
             },
             "body": {
@@ -1211,6 +1385,12 @@
               "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/reject",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "company-verification-requests",
+                "{{verificationRequestId}}",
+                "reject"
               ]
             },
             "body": {
@@ -1249,6 +1429,12 @@
               "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/histories",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "company-verification-requests",
+                "{{verificationRequestId}}",
+                "histories"
               ]
             }
           }
@@ -1262,6 +1448,12 @@
               "raw": "{{baseUrl}}/admin/companies/{{companyId}}/verification-histories",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "companies",
+                "{{companyId}}",
+                "verification-histories"
               ]
             }
           }
@@ -1280,6 +1472,10 @@
               "raw": "{{baseUrl}}/admin/permissions",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "permissions"
               ]
             }
           }
@@ -1293,6 +1489,11 @@
               "raw": "{{baseUrl}}/admin/permissions/{{permissionId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "permissions",
+                "{{permissionId}}"
               ]
             }
           }
@@ -1311,6 +1512,10 @@
               "raw": "{{baseUrl}}/admin/roles",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles"
               ]
             }
           }
@@ -1324,6 +1529,11 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles",
+                "{{roleId}}"
               ]
             }
           }
@@ -1342,6 +1552,10 @@
               "raw": "{{baseUrl}}/admin/roles",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles"
               ]
             },
             "body": {
@@ -1369,6 +1583,11 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles",
+                "{{roleId}}"
               ]
             },
             "body": {
@@ -1396,6 +1615,12 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}/permissions",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles",
+                "{{roleId}}",
+                "permissions"
               ]
             },
             "body": {
@@ -1423,6 +1648,12 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}/permissions",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles",
+                "{{roleId}}",
+                "permissions"
               ]
             },
             "body": {
@@ -1445,6 +1676,11 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "roles",
+                "{{roleId}}"
               ]
             }
           }
@@ -1468,6 +1704,12 @@
               "raw": "{{baseUrl}}/admin/users/{{userId}}/roles",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles"
               ]
             },
             "body": {
@@ -1490,6 +1732,13 @@
               "raw": "{{baseUrl}}/admin/users/{{userId}}/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{userId}}",
+                "roles",
+                "{{roleId}}"
               ]
             }
           }
@@ -1511,6 +1760,9 @@
               "raw": "{{serverUrl}}/swagger-ui.html",
               "host": [
                 "{{serverUrl}}"
+              ],
+              "path": [
+                "swagger-ui.html"
               ]
             }
           }
@@ -1527,6 +1779,10 @@
               "raw": "{{serverUrl}}/v3/api-docs",
               "host": [
                 "{{serverUrl}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs"
               ]
             }
           }
@@ -1543,6 +1799,10 @@
               "raw": "{{serverUrl}}/actuator/health",
               "host": [
                 "{{serverUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
               ]
             }
           }
