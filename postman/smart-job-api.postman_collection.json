@@ -2,29 +2,29 @@
   "info": {
     "_postman_id": "0f2bb52a-7d7f-4f6a-9e37-smart-job-api",
     "name": "Smart Job API",
-    "description": "Postman collection for Smart Job backend. Select Smart Job Local or Smart Job Production environment before calling APIs.",
+    "description": "Full Postman collection for Smart Job backend, including auth, user settings, admin roles/permissions, lookup, employer company, company verification history, and local common file storage.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
-    "type": "bearer",
     "bearer": [
       {
-        "key": "token",
         "value": "{{accessToken}}",
-        "type": "string"
+        "type": "string",
+        "key": "token"
       }
-    ]
+    ],
+    "type": "bearer"
   },
   "variable": [
     {
-      "key": "serverUrl",
       "value": "https://api.phhjob.click",
-      "type": "string"
+      "type": "string",
+      "key": "serverUrl"
     },
     {
-      "key": "baseUrl",
       "value": "{{serverUrl}}/api/v1",
-      "type": "string"
+      "type": "string",
+      "key": "baseUrl"
     }
   ],
   "item": [
@@ -32,204 +32,347 @@
       "name": "Auth",
       "item": [
         {
-          "name": "Register",
+          "name": "Register Job Seeker",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"test@smartjob.local\",\n  \"password\": \"12345678\",\n  \"confirmPassword\": \"12345678\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/auth/register",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "register"
               ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"confirmPassword\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           },
           "event": [
             {
-              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json && json.data) {",
-                  "  pm.environment.set('accessToken', json.data.accessToken || '');",
-                  "  pm.environment.set('refreshToken', json.data.refreshToken || '');",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
                   "}"
-                ]
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Register Employer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
               }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/employer/register",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"fullName\": \"Employer User\",\n  \"email\": \"{{employerEmail}}\",\n  \"password\": \"{{employerPassword}}\",\n  \"confirmPassword\": \"{{employerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Login Job Seeker",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Login Employer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/employer/login",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"email\": \"{{employerEmail}}\",\n  \"password\": \"{{employerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
             }
           ]
         },
         {
           "name": "Login Admin",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "login"
               ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const json = pm.response.json();",
-                  "if (json && json.data) {",
-                  "  pm.environment.set('accessToken', json.data.accessToken || '');",
-                  "  pm.environment.set('refreshToken', json.data.refreshToken || '');",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Refresh Token",
-          "request": {
+            },
             "auth": {
               "type": "noauth"
             },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/auth/refresh-token",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "refresh-token"
-              ]
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           },
           "event": [
             {
-              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json && json.data) {",
-                  "  pm.environment.set('accessToken', json.data.accessToken || '');",
-                  "  pm.environment.set('refreshToken', json.data.refreshToken || '');",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
                   "}"
-                ]
-              }
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
             }
           ]
         },
         {
           "name": "Login Google",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/auth/google",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "google"
               ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           },
           "event": [
             {
-              "listen": "test",
               "script": {
-                "type": "text/javascript",
                 "exec": [
                   "const json = pm.response.json();",
                   "if (json && json.data) {",
-                  "  pm.environment.set('accessToken', json.data.accessToken || '');",
-                  "  pm.environment.set('refreshToken', json.data.refreshToken || '');",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
                   "}"
-                ]
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
               }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh-token",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
             }
           ]
         },
         {
           "name": "Verify Email",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/verify-email?token={{emailVerificationToken}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "verify-email"
-              ],
-              "query": [
-                {
-                  "key": "token",
-                  "value": "{{emailVerificationToken}}"
-                }
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -242,13 +385,39 @@
               "raw": "{{baseUrl}}/auth/me",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "me"
               ]
             }
           }
+        },
+        {
+          "name": "Employer Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/employer/me",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.accessToken) pm.environment.set('accessToken', json.data.accessToken);",
+                  "  if (json.data.refreshToken) pm.environment.set('refreshToken', json.data.refreshToken);",
+                  "  if (json.data.user && json.data.user.id) pm.environment.set('userId', json.data.user.id);",
+                  "  if (json.data.company && json.data.company.id) pm.environment.set('companyId', json.data.company.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
         },
         {
           "name": "Change Password",
@@ -256,23 +425,24 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"{{adminPassword}}\",\n  \"newPassword\": \"admin123456\",\n  \"confirmPassword\": \"admin123456\"\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/auth/change-password",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "change-password"
               ]
+            },
+            "body": {
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -285,10 +455,813 @@
               "raw": "{{baseUrl}}/auth/logout",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "auth",
-                "logout"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users - Settings",
+      "item": [
+        {
+          "name": "Get My Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/settings",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update My Settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/settings",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "raw": "{\n  \"language\": \"VI\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lookups",
+      "item": [
+        {
+          "name": "Get Company Activity Lookup",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/lookups/COMPANY_ACTIVITY",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Get Lookup By Type",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/lookups/{{lookupType}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Common Files - Local Storage",
+      "item": [
+        {
+          "name": "Upload File",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose file in Postman",
+                  "key": "file"
+                },
+                {
+                  "type": "text",
+                  "description": "document, avatar, image, faq, resume-video, company-logo, company-cover, post-image, push-notification-image",
+                  "key": "type",
+                  "value": "{{fileType}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Upload Company Logo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose company logo image",
+                  "key": "file"
+                },
+                {
+                  "type": "text",
+                  "key": "type",
+                  "value": "company-logo"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Upload Business Registration Document",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose PDF/DOC/DOCX/XLS/XLSX",
+                  "key": "file"
+                },
+                {
+                  "type": "text",
+                  "key": "type",
+                  "value": "document"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Upload Company Cover",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose company cover image"
+                },
+                {
+                  "key": "type",
+                  "type": "text",
+                  "value": "company-cover"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Company Image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose company gallery image"
+                },
+                {
+                  "key": "type",
+                  "type": "text",
+                  "value": "image"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Resume Video",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose MP4/MOV resume video"
+                },
+                {
+                  "key": "type",
+                  "type": "text",
+                  "value": "resume-video"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload FAQ Media",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose FAQ image or one video"
+                },
+                {
+                  "key": "type",
+                  "type": "text",
+                  "value": "faq"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Multiple Files",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/upload/multiple",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose first file"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose second file, same key for MultipartFile[]"
+                },
+                {
+                  "key": "type",
+                  "type": "text",
+                  "value": "{{fileType}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const file = json && json.data && (json.data.id ? json.data : (json.data.files && json.data.files[0]));",
+                  "if (file) {",
+                  "  if (file.id) pm.environment.set('fileId', file.id);",
+                  "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
+                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Get File Metadata",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/{{fileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "View File Inline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/{{fileId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Download File",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/{{fileId}}/download?download=true",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Retrieve Image Path By Name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/images/{{imageName}}",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Local Access URL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/presigned?key={{filePath}}&expiresIn=3600&download=false",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get File Upload Limits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/files/limits",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employer - Company",
+      "item": [
+        {
+          "name": "Get Current Employer Company",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/employer/company",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.id) pm.environment.set('companyId', json.data.id);",
+                  "  if (json.data.tradeLicenseUrl) pm.environment.set('tradeLicenseFileUrl', json.data.tradeLicenseUrl);",
+                  "  if (json.data.logoUrl) pm.environment.set('logoFileUrl', json.data.logoUrl);",
+                  "  if (json.data.imageUrls && json.data.imageUrls.length) pm.environment.set('companyImageUrl', json.data.imageUrls[0]);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Update Current Employer Company",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/company",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "raw": "{\n  \"companyType\": \"COMPANY\",\n  \"taxCode\": \"{{companyTaxCode}}\",\n  \"name\": \"{{companyName}}\",\n  \"tradeName\": \"{{companyTradeName}}\",\n  \"tradeNameSameAsRegisteredName\": false,\n  \"tradeLicenseUrl\": \"{{tradeLicenseFileUrl}}\",\n  \"website\": \"https://smartjob.example\",\n  \"noWebsite\": false,\n  \"activityFieldCodes\": [\n    \"INFORMATION_TECHNOLOGY\"\n  ],\n  \"mainActivityCode\": \"INFORMATION_TECHNOLOGY\",\n  \"market\": \"Viet Nam\",\n  \"targetCustomers\": \"B2B\",\n  \"phone\": \"0900000000\",\n  \"address\": {\n    \"id\": null,\n    \"detailAddress\": \"123 Nguyen Trai\",\n    \"provinceCode\": {{provinceCode}},\n    \"wardCode\": {{wardCode}},\n    \"longitude\": 106.660172,\n    \"latitude\": 10.762622\n  },\n  \"logoUrl\": \"{{logoFileUrl}}\",\n  \"noLogo\": false,\n  \"description\": \"Cong ty cong nghe dang tuyen dung nhan su chat luong cao.\",\n  \"employeeBenefits\": \"Bao hiem, remote, bonus theo hieu suat.\",\n  \"imageUrls\": [\n    \"{{companyImageUrl}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.id) pm.environment.set('companyId', json.data.id);",
+                  "  if (json.data.tradeLicenseUrl) pm.environment.set('tradeLicenseFileUrl', json.data.tradeLicenseUrl);",
+                  "  if (json.data.logoUrl) pm.environment.set('logoFileUrl', json.data.logoUrl);",
+                  "  if (json.data.imageUrls && json.data.imageUrls.length) pm.environment.set('companyImageUrl', json.data.imageUrls[0]);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Submit Business Registration Verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/company/business-registration",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "raw": "{\n  \"businessRegistrationDocumentUrl\": \"{{businessRegistrationDocumentUrl}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
+                  "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
+                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin - Company Verification",
+      "item": [
+        {
+          "name": "Approve Company Verification Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "raw": "{\n  \"note\": \"Ho so hop le, da doi chieu thong tin doanh nghiep.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
+                  "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
+                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Reject Company Verification Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "value": "application/json",
+                "key": "Content-Type"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            },
+            "body": {
+              "raw": "{\n  \"rejectionReason\": \"Giay phep kinh doanh khong ro thong tin ma so thue.\",\n  \"note\": \"Vui long upload lai ban scan ro hon.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
+            }
+          },
+          "event": [
+            {
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data) {",
+                  "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
+                  "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
+                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              },
+              "listen": "test"
+            }
+          ]
+        },
+        {
+          "name": "Get Verification Request Histories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/company-verification-requests/{{verificationRequestId}}/histories",
+              "host": [
+                "{{baseUrl}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Company Verification Histories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/companies/{{companyId}}/verification-histories",
+              "host": [
+                "{{baseUrl}}"
               ]
             }
           }
@@ -307,10 +1280,6 @@
               "raw": "{{baseUrl}}/admin/permissions",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "permissions"
               ]
             }
           }
@@ -324,11 +1293,6 @@
               "raw": "{{baseUrl}}/admin/permissions/{{permissionId}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "permissions",
-                "{{permissionId}}"
               ]
             }
           }
@@ -347,10 +1311,6 @@
               "raw": "{{baseUrl}}/admin/roles",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles"
               ]
             }
           }
@@ -364,11 +1324,6 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles",
-                "{{roleId}}"
               ]
             }
           }
@@ -379,23 +1334,24 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"HR Manager\",\n  \"description\": \"Quan ly tuyen dung\",\n  \"defaultRole\": false,\n  \"permissionIds\": [1]\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/admin/roles",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles"
               ]
+            },
+            "body": {
+              "raw": "{\n  \"name\": \"HR Manager\",\n  \"description\": \"Quan ly tuyen dung\",\n  \"defaultRole\": false,\n  \"permissionIds\": [\n    {{permissionId}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -405,24 +1361,24 @@
             "method": "PUT",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"HR Manager\",\n  \"description\": \"Cap nhat role\",\n  \"defaultRole\": false,\n  \"permissionIds\": [1]\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles",
-                "{{roleId}}"
               ]
+            },
+            "body": {
+              "raw": "{\n  \"name\": \"HR Manager\",\n  \"description\": \"Cap nhat role\",\n  \"defaultRole\": false,\n  \"permissionIds\": [\n    {{permissionId}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -432,25 +1388,24 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "[1, 2, 3]"
-            },
             "url": {
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}/permissions",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles",
-                "{{roleId}}",
-                "permissions"
               ]
+            },
+            "body": {
+              "raw": "[\n  {{permissionId}}\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -460,25 +1415,24 @@
             "method": "DELETE",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "[1, 2, 3]"
-            },
             "url": {
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}/permissions",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles",
-                "{{roleId}}",
-                "permissions"
               ]
+            },
+            "body": {
+              "raw": "[\n  {{permissionId}}\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -491,11 +1445,6 @@
               "raw": "{{baseUrl}}/admin/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "roles",
-                "{{roleId}}"
               ]
             }
           }
@@ -511,25 +1460,24 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "key": "Content-Type"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "[1]"
-            },
             "url": {
               "raw": "{{baseUrl}}/admin/users/{{userId}}/roles",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "users",
-                "{{userId}}",
-                "roles"
               ]
+            },
+            "body": {
+              "raw": "[\n  {{roleId}}\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "mode": "raw"
             }
           }
         },
@@ -542,13 +1490,6 @@
               "raw": "{{baseUrl}}/admin/users/{{userId}}/roles/{{roleId}}",
               "host": [
                 "{{baseUrl}}"
-              ],
-              "path": [
-                "admin",
-                "users",
-                "{{userId}}",
-                "roles",
-                "{{roleId}}"
               ]
             }
           }
@@ -570,9 +1511,22 @@
               "raw": "{{serverUrl}}/swagger-ui.html",
               "host": [
                 "{{serverUrl}}"
-              ],
-              "path": [
-                "swagger-ui.html"
+              ]
+            }
+          }
+        },
+        {
+          "name": "OpenAPI Docs",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{serverUrl}}/v3/api-docs",
+              "host": [
+                "{{serverUrl}}"
               ]
             }
           }
@@ -589,10 +1543,6 @@
               "raw": "{{serverUrl}}/actuator/health",
               "host": [
                 "{{serverUrl}}"
-              ],
-              "path": [
-                "actuator",
-                "health"
               ]
             }
           }

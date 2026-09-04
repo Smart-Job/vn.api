@@ -1,0 +1,163 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0009-create-address-provinces
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: address_provinces
+            columns:
+              - column:
+                  name: code
+                  type: BIGINT
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_address_provinces
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name_en
+                  type: VARCHAR(255)
+              - column:
+                  name: division_type
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 0009-create-address-wards
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: address_wards
+            columns:
+              - column:
+                  name: code
+                  type: BIGINT
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_address_wards
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name_en
+                  type: VARCHAR(255)
+              - column:
+                  name: division_type
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: province_code
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: latitude
+                  type: DOUBLE PRECISION
+              - column:
+                  name: longitude
+                  type: DOUBLE PRECISION
+        - addForeignKeyConstraint:
+            baseTableName: address_wards
+            baseColumnNames: province_code
+            referencedTableName: address_provinces
+            referencedColumnNames: code
+            constraintName: fk_address_wards_province
+        - createIndex:
+            indexName: idx_address_wards_province_code
+            tableName: address_wards
+            columns:
+              - column:
+                  name: province_code
+
+  - changeSet:
+      id: 0009-create-addresses
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: addresses
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_addresses
+                    nullable: false
+              - column:
+                  name: province_code
+                  type: BIGINT
+              - column:
+                  name: ward_code
+                  type: BIGINT
+              - column:
+                  name: detail_address
+                  type: VARCHAR(255)
+              - column:
+                  name: latitude
+                  type: DOUBLE PRECISION
+              - column:
+                  name: longitude
+                  type: DOUBLE PRECISION
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: addresses
+            baseColumnNames: province_code
+            referencedTableName: address_provinces
+            referencedColumnNames: code
+            constraintName: fk_addresses_province
+        - addForeignKeyConstraint:
+            baseTableName: addresses
+            baseColumnNames: ward_code
+            referencedTableName: address_wards
+            referencedColumnNames: code
+            constraintName: fk_addresses_ward
+        - createIndex:
+            indexName: idx_addresses_province_code
+            tableName: addresses
+            columns:
+              - column:
+                  name: province_code
+        - createIndex:
+            indexName: idx_addresses_ward_code
+            tableName: addresses
+            columns:
+              - column:
+                  name: ward_code
+        - createIndex:
+            indexName: idx_addresses_is_deleted
+            tableName: addresses
+            columns:
+              - column:
+                  name: is_deleted
+

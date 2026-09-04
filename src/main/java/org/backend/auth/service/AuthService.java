@@ -12,7 +12,11 @@ public interface AuthService {
 
     AuthResponse register(RegisterRequest request);
 
+    AuthResponse registerEmployer(RegisterRequest request);
+
     AuthResponse login(LoginRequest request);
+
+    AuthResponse loginEmployer(LoginRequest request);
 
     AuthResponse loginWithGoogle(GoogleLoginRequest request);
 
@@ -23,6 +27,8 @@ public interface AuthService {
     void logout();
 
     CurrentUserResponse getCurrentUser();
+
+    AuthResponse getCurrentEmployer();
 
     void changePassword(ChangePasswordRequest request);
 }

@@ -44,6 +44,18 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.register(request), "AUTH_REGISTER_SUCCESS"));
     }
 
+    @Operation(summary = "Register employer", description = "Register a new employer account and create its company placeholder")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employer registered successfully",
+                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid input"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Email already exists")
+    })
+    @PostMapping("/employer/register")
+    public ResponseEntity<ApiResponse<AuthResponse>> registerEmployer(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.registerEmployer(request), "AUTH_EMPLOYER_REGISTER_SUCCESS"));
+    }
+
     @Operation(summary = "Login", description = "Login with email and password")
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Login successful",
@@ -54,6 +66,18 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(ApiResponse.success(authService.login(request), "AUTH_LOGIN_SUCCESS"));
+    }
+
+    @Operation(summary = "Login employer", description = "Login to the employer portal with an employer account")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Employer login successful",
+                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid input"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Invalid email, password, or portal")
+    })
+    @PostMapping("/employer/login")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginEmployer(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.loginEmployer(request), "AUTH_EMPLOYER_LOGIN_SUCCESS"));
     }
 
     @Operation(summary = "Login with Google", description = "Login with Google ID token. If email exists, Google account will be linked to that user.")
@@ -113,6 +137,17 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.getCurrentUser(), "AUTH_CURRENT_USER_SUCCESS"));
     }
 
+    @Operation(summary = "Get current employer", description = "Get current employer profile with company verification status")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Current employer retrieved successfully",
+                    content = @Content(schema = @Schema(implementation = AuthResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
+    })
+    @GetMapping("/employer/me")
+    public ResponseEntity<ApiResponse<AuthResponse>> getCurrentEmployer() {
+        return ResponseEntity.ok(ApiResponse.success(authService.getCurrentEmployer(), "AUTH_CURRENT_USER_SUCCESS"));
+    }
+
     @Operation(summary = "Change password", description = "Change current user's password")
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Password changed successfully"),
@@ -125,5 +160,3 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(Boolean.TRUE, "AUTH_CHANGE_PASSWORD_SUCCESS"));
     }
 }
-
-

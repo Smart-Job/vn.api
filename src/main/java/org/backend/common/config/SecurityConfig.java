@@ -41,11 +41,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
+                                "/api/v1/auth/employer/register",
                                 "/api/v1/auth/login",
+                                "/api/v1/auth/employer/login",
                                 "/api/v1/auth/google",
                                 "/api/v1/auth/refresh-token").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/auth/verify-email").permitAll()
+                                "/api/v1/auth/verify-email",
+                                "/api/v1/lookups/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

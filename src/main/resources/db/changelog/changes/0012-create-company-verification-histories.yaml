@@ -1,0 +1,131 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0012-create-company-verification-request-histories
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: company_verification_request_histories
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_company_verification_request_histories
+                    nullable: false
+              - column:
+                  name: verification_request_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reviewer_user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_request_status
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: new_request_status
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: previous_company_status
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: new_company_status
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rejection_reason
+                  type: VARCHAR(500)
+              - column:
+                  name: note
+                  type: VARCHAR(500)
+              - column:
+                  name: reviewed_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: company_verification_request_histories
+            baseColumnNames: verification_request_id
+            referencedTableName: company_verification_requests
+            referencedColumnNames: id
+            constraintName: fk_company_verification_histories_request
+        - addForeignKeyConstraint:
+            baseTableName: company_verification_request_histories
+            baseColumnNames: company_id
+            referencedTableName: companies
+            referencedColumnNames: id
+            constraintName: fk_company_verification_histories_company
+        - addForeignKeyConstraint:
+            baseTableName: company_verification_request_histories
+            baseColumnNames: reviewer_user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_company_verification_histories_reviewer
+        - createIndex:
+            indexName: idx_company_verification_histories_request_id
+            tableName: company_verification_request_histories
+            columns:
+              - column:
+                  name: verification_request_id
+        - createIndex:
+            indexName: idx_company_verification_histories_company_id
+            tableName: company_verification_request_histories
+            columns:
+              - column:
+                  name: company_id
+        - createIndex:
+            indexName: idx_company_verification_histories_reviewer_user_id
+            tableName: company_verification_request_histories
+            columns:
+              - column:
+                  name: reviewer_user_id
+        - createIndex:
+            indexName: idx_company_verification_histories_is_deleted
+            tableName: company_verification_request_histories
+            columns:
+              - column:
+                  name: is_deleted

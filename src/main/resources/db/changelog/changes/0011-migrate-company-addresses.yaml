@@ -1,0 +1,77 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0011-add-company-address-id
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: companies
+            columns:
+              - column:
+                  name: address_id
+                  type: BIGINT
+
+  - changeSet:
+      id: 0011-backfill-company-addresses
+      author: smart-job
+      dbms: postgresql
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: true
+            sql: |
+              DO $$
+              DECLARE
+                  company_row RECORD;
+                  new_address_id BIGINT;
+              BEGIN
+                  FOR company_row IN
+                      SELECT id, address, created_by, created_at, last_modified_by, last_modified_at
+                      FROM companies
+                      WHERE address IS NOT NULL
+                          AND btrim(address) <> ''
+                          AND address_id IS NULL
+                  LOOP
+                      INSERT INTO addresses (
+                          detail_address,
+                          created_by,
+                          created_at,
+                          last_modified_by,
+                          last_modified_at,
+                          is_deleted
+                      )
+                      VALUES (
+                          btrim(company_row.address),
+                          company_row.created_by,
+                          COALESCE(company_row.created_at, CURRENT_TIMESTAMP),
+                          company_row.last_modified_by,
+                          COALESCE(company_row.last_modified_at, CURRENT_TIMESTAMP),
+                          false
+                      )
+                      RETURNING id INTO new_address_id;
+
+                      UPDATE companies
+                      SET address_id = new_address_id
+                      WHERE id = company_row.id;
+                  END LOOP;
+              END $$;
+
+  - changeSet:
+      id: 0011-drop-company-address-string
+      author: smart-job
+      changes:
+        - dropColumn:
+            tableName: companies
+            columnName: address
+        - addForeignKeyConstraint:
+            baseTableName: companies
+            baseColumnNames: address_id
+            referencedTableName: addresses
+            referencedColumnNames: id
+            constraintName: fk_companies_address
+        - createIndex:
+            indexName: idx_companies_address_id
+            tableName: companies
+            columns:
+              - column:
+                  name: address_id
+

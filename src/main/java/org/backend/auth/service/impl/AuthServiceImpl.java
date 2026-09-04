@@ -22,6 +22,9 @@ import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.common.security.JwtService;
+import org.backend.company.dto.response.CompanyResponse;
+import org.backend.company.entity.Company;
+import org.backend.company.repository.CompanyRepository;
 import org.backend.user.entity.User;
 import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
@@ -49,6 +52,7 @@ public class AuthServiceImpl implements AuthService {
     private final GoogleIdentityService googleIdentityService;
     private final UserAuthProviderRepository userAuthProviderRepository;
     private final UserSettingRepository userSettingRepository;
+    private final CompanyRepository companyRepository;
 
     public AuthServiceImpl(
             UserRepository userRepository,
@@ -58,7 +62,8 @@ public class AuthServiceImpl implements AuthService {
             EmailVerificationService emailVerificationService,
             GoogleIdentityService googleIdentityService,
             UserAuthProviderRepository userAuthProviderRepository,
-            UserSettingRepository userSettingRepository) {
+            UserSettingRepository userSettingRepository,
+            CompanyRepository companyRepository) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -67,6 +72,7 @@ public class AuthServiceImpl implements AuthService {
         this.googleIdentityService = googleIdentityService;
         this.userAuthProviderRepository = userAuthProviderRepository;
         this.userSettingRepository = userSettingRepository;
+        this.companyRepository = companyRepository;
     }
 
     @Override
@@ -75,19 +81,9 @@ public class AuthServiceImpl implements AuthService {
         validatePasswordConfirmation(request.getPassword(), request.getConfirmPassword());
 
         String email = normalizeEmail(request.getEmail());
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException(ErrorMessage.AUTH_EMAIL_ALREADY_EXISTS);
-        }
+        validateEmailAvailable(email);
 
-        User user = User.builder()
-                .email(email)
-                .password(passwordEncoder.encode(request.getPassword()))
-                .fullName(request.getFullName().trim())
-                .role(UserRole.JOB_SEEKER)
-                .active(true)
-                .emailVerified(false)
-                .build();
-        userRepository.save(user);
+        User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.JOB_SEEKER);
         createDefaultUserSetting(user);
         linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
         emailVerificationService.sendVerificationEmail(user);
@@ -99,30 +95,34 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public AuthResponse registerEmployer(RegisterRequest request) {
+        validatePasswordConfirmation(request.getPassword(), request.getConfirmPassword());
+
+        String email = normalizeEmail(request.getEmail());
+        validateEmailAvailable(email);
+
+        User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.EMPLOYER);
+        Company company = createCompanyForEmployer(user);
+        createDefaultUserSetting(user);
+        linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
+        emailVerificationService.sendVerificationEmail(user);
+
+        return AuthResponse.builder()
+                .user(CurrentUserResponse.from(user))
+                .company(CompanyResponse.from(company))
+                .build();
+    }
+
+    @Override
+    @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD));
+        return loginWithPassword(request, null);
+    }
 
-        if (!user.isActive()) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
-        }
-
-        if (!user.isEmailVerified()) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
-        }
-
-        if (user.getPassword() == null) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_PASSWORD_LOGIN_NOT_AVAILABLE);
-        }
-
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD);
-        }
-
-        user.setLastLoginAt(Instant.now());
-        userRepository.save(user);
-
-        return issueAuthResponse(user);
+    @Override
+    @Transactional
+    public AuthResponse loginEmployer(LoginRequest request) {
+        return loginWithPassword(request, UserRole.EMPLOYER);
     }
 
     @Override
@@ -187,6 +187,20 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AuthResponse getCurrentEmployer() {
+        User user = getRequiredCurrentUserWithRolesAndPermissions();
+        if (user.getRole() != UserRole.EMPLOYER) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
+        }
+
+        return AuthResponse.builder()
+                .user(CurrentUserResponse.from(user))
+                .company(CompanyResponse.from(getCompany(user)))
+                .build();
+    }
+
+    @Override
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
         validatePasswordConfirmation(request.getNewPassword(), request.getConfirmPassword());
@@ -201,6 +215,36 @@ public class AuthServiceImpl implements AuthService {
         refreshTokenRepository.deleteByUser(user);
     }
 
+    private AuthResponse loginWithPassword(LoginRequest request, UserRole requiredRole) {
+        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD));
+
+        if (requiredRole != null && user.getRole() != requiredRole) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
+        }
+
+        if (!user.isActive()) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
+        }
+
+        if (!user.isEmailVerified()) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
+        }
+
+        if (user.getPassword() == null) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_PASSWORD_LOGIN_NOT_AVAILABLE);
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD);
+        }
+
+        user.setLastLoginAt(Instant.now());
+        userRepository.save(user);
+
+        return issueAuthResponse(user);
+    }
+
     private AuthResponse issueAuthResponse(User user) {
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
@@ -211,11 +255,31 @@ public class AuthServiceImpl implements AuthService {
                 .expiresAt(jwtService.getRefreshTokenExpiresAt())
                 .build());
 
+        User userWithRolesAndPermissions = getUserWithRolesAndPermissions(user.getId());
+
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
-                .user(CurrentUserResponse.from(getUserWithRolesAndPermissions(user.getId())))
+                .user(CurrentUserResponse.from(userWithRolesAndPermissions))
+                .company(CompanyResponse.from(getCompany(userWithRolesAndPermissions)))
                 .build();
+    }
+
+    private Company createCompanyForEmployer(User user) {
+        if (companyRepository.existsByOwnerId(user.getId())) {
+            return getCompany(user);
+        }
+
+        return companyRepository.save(Company.builder()
+                .owner(user)
+                .build());
+    }
+
+    private Company getCompany(User user) {
+        if (user.getRole() != UserRole.EMPLOYER) {
+            return null;
+        }
+        return companyRepository.findByOwnerId(user.getId()).orElse(null);
     }
 
     private User findOrCreateUserAndLinkGoogle(GoogleUserInfo googleUser) {
@@ -224,6 +288,17 @@ public class AuthServiceImpl implements AuthService {
 
         linkAuthProvider(user, AuthProvider.GOOGLE, googleUser.getSubject(), googleUser.getEmail());
         return user;
+    }
+
+    private User createPasswordUser(String email, String password, String fullName, UserRole role) {
+        return userRepository.save(User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(password))
+                .fullName(fullName.trim())
+                .role(role)
+                .active(true)
+                .emailVerified(false)
+                .build());
     }
 
     private User createGoogleUser(GoogleUserInfo googleUser) {
@@ -286,6 +361,12 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
+    private void validateEmailAvailable(String email) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ConflictException(ErrorMessage.AUTH_EMAIL_ALREADY_EXISTS);
+        }
+    }
+
     private void validatePasswordConfirmation(String password, String confirmPassword) {
         if (!password.equals(confirmPassword)) {
             throw new BadRequestException(ErrorMessage.AUTH_PASSWORD_NOT_MATCH);
@@ -306,4 +387,3 @@ public class AuthServiceImpl implements AuthService {
         return email.trim().toLowerCase();
     }
 }
-

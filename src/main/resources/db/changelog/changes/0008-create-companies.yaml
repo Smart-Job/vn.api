@@ -1,0 +1,454 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0008-create-lookup-values
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: lookup_values
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_lookup_values
+                    nullable: false
+              - column:
+                  name: lookup_type
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: code
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: VARCHAR(255)
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_order
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: lookup_values
+            columnNames: lookup_type, code
+            constraintName: uk_lookup_values_type_code
+        - createIndex:
+            indexName: idx_lookup_values_type_active
+            tableName: lookup_values
+            columns:
+              - column:
+                  name: lookup_type
+              - column:
+                  name: active
+        - createIndex:
+            indexName: idx_lookup_values_is_deleted
+            tableName: lookup_values
+            columns:
+              - column:
+                  name: is_deleted
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: IT_SOFTWARE }
+              - column: { name: name, value: "IT - Phần mềm" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: IT_HARDWARE_NETWORK }
+              - column: { name: name, value: "IT - Phần cứng / Mạng" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: ECOMMERCE }
+              - column: { name: name, value: "Thương mại điện tử" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 30 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: MARKETING_ADVERTISING }
+              - column: { name: name, value: "Marketing / Quảng cáo" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 40 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: EDUCATION_TRAINING }
+              - column: { name: name, value: "Giáo dục / Đào tạo" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 50 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: FINANCE_BANKING }
+              - column: { name: name, value: "Tài chính / Ngân hàng" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 60 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: RETAIL }
+              - column: { name: name, value: "Bán lẻ" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 70 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: MANUFACTURING }
+              - column: { name: name, value: "Sản xuất" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 80 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: LOGISTICS }
+              - column: { name: name, value: "Vận tải / Logistics" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 90 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_ACTIVITY }
+              - column: { name: code, value: REAL_ESTATE }
+              - column: { name: name, value: "Bất động sản" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 100 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+              
+  - changeSet:
+      id: 0008-create-companies
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: companies
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_companies
+                    nullable: false
+              - column:
+                  name: owner_user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: company_type
+                  type: VARCHAR(30)
+              - column:
+                  name: tax_code
+                  type: VARCHAR(50)
+              - column:
+                  name: name
+                  type: VARCHAR(150)
+              - column:
+                  name: trade_name
+                  type: VARCHAR(150)
+              - column:
+                  name: trade_name_same_as_registered_name
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: trade_license_url
+                  type: VARCHAR(500)
+              - column:
+                  name: website
+                  type: VARCHAR(255)
+              - column:
+                  name: no_website
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: activity_field_codes
+                  type: TEXT
+                  defaultValue: "[]"
+                  constraints:
+                    nullable: false
+              - column:
+                  name: main_activity_code
+                  type: VARCHAR(50)
+              - column:
+                  name: market
+                  type: VARCHAR(100)
+              - column:
+                  name: target_customers
+                  type: VARCHAR(100)
+              - column:
+                  name: phone
+                  type: VARCHAR(30)
+              - column:
+                  name: address
+                  type: VARCHAR(255)
+              - column:
+                  name: logo_url
+                  type: VARCHAR(500)
+              - column:
+                  name: no_logo
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: TEXT
+              - column:
+                  name: employee_benefits
+                  type: TEXT
+              - column:
+                  name: verification_status
+                  type: VARCHAR(30)
+                  defaultValue: NOT_SUBMITTED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: companies
+            columnNames: tax_code
+            constraintName: uk_companies_tax_code
+        - addUniqueConstraint:
+            tableName: companies
+            columnNames: owner_user_id
+            constraintName: uk_companies_owner_user_id
+        - addForeignKeyConstraint:
+            baseTableName: companies
+            baseColumnNames: owner_user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_companies_owner_user
+        - createIndex:
+            indexName: idx_companies_owner_user_id
+            tableName: companies
+            columns:
+              - column:
+                  name: owner_user_id
+        - createIndex:
+            indexName: idx_companies_verification_status
+            tableName: companies
+            columns:
+              - column:
+                  name: verification_status
+        - createIndex:
+            indexName: idx_companies_is_deleted
+            tableName: companies
+            columns:
+              - column:
+                  name: is_deleted
+
+  - changeSet:
+      id: 0008-create-company-images
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: company_images
+            columns:
+              - column:
+                  name: company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_order
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: image_url
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: company_images
+            columnNames: company_id, display_order
+            constraintName: pk_company_images
+        - addForeignKeyConstraint:
+            baseTableName: company_images
+            baseColumnNames: company_id
+            referencedTableName: companies
+            referencedColumnNames: id
+            constraintName: fk_company_images_company
+
+  - changeSet:
+      id: 0008-create-company-verification-requests
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_company_verification_requests
+                    nullable: false
+              - column:
+                  name: company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: business_registration_document_url
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(30)
+                  defaultValue: PENDING
+                  constraints:
+                    nullable: false
+              - column:
+                  name: submitted_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reviewed_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  name: rejection_reason
+                  type: VARCHAR(500)
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: company_verification_requests
+            baseColumnNames: company_id
+            referencedTableName: companies
+            referencedColumnNames: id
+            constraintName: fk_company_verification_requests_company
+        - createIndex:
+            indexName: idx_company_verification_requests_company_id
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: company_id
+        - createIndex:
+            indexName: idx_company_verification_requests_status
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: status
+        - createIndex:
+            indexName: idx_company_verification_requests_is_deleted
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: is_deleted

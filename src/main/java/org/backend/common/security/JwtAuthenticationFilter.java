@@ -39,12 +39,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/v3/api-docs",
             "/webjars",
             "/actuator/health",
-            "/actuator/info"
+            "/actuator/info",
+            "/api/v1/lookups"
     );
 
     private static final List<String> PUBLIC_AUTH_PATHS = List.of(
             "/api/v1/auth/register",
+            "/api/v1/auth/employer/register",
             "/api/v1/auth/login",
+            "/api/v1/auth/employer/login",
             "/api/v1/auth/google",
             "/api/v1/auth/refresh-token",
             "/api/v1/auth/verify-email"

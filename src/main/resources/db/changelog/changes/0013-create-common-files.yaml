@@ -1,0 +1,94 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0013-create-common-files
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: common_files
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_common_files
+                    nullable: false
+              - column:
+                  name: file_path
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: storage_path
+                  type: VARCHAR(500)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: stored_file_name
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_type
+                  type: VARCHAR(100)
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: VARCHAR(50)
+              - column:
+                  name: created_by
+                  type: VARCHAR(100)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_modified_by
+                  type: VARCHAR(100)
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_common_files_file_name
+            tableName: common_files
+            columns:
+              - column:
+                  name: file_name
+        - createIndex:
+            indexName: idx_common_files_storage_path
+            tableName: common_files
+            columns:
+              - column:
+                  name: storage_path
+        - createIndex:
+            indexName: idx_common_files_type
+            tableName: common_files
+            columns:
+              - column:
+                  name: type
+        - createIndex:
+            indexName: idx_common_files_is_deleted
+            tableName: common_files
+            columns:
+              - column:
+                  name: is_deleted
+

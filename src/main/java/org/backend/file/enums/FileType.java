@@ -1,0 +1,59 @@
+package org.backend.file.enums;
+
+import java.util.Arrays;
+import java.util.Locale;
+
+public enum FileType {
+    DOCUMENT("document"),
+    AVATAR("avatar"),
+    IMAGE("image"),
+    FAQ("faq"),
+    RESUME_VIDEO("resume-video"),
+    COMPANY_LOGO("company-logo"),
+    COMPANY_COVER("company-cover"),
+    POST_IMAGE("post-image"),
+    PUSH_NOTIFICATION_IMAGE("push-notification-image");
+
+    private final String type;
+
+    FileType(String type) {
+        this.type = type;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public static FileType fromString(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        String normalizedValue = normalize(value);
+        return Arrays.stream(values())
+                .filter(fileType -> normalize(fileType.name()).equals(normalizedValue)
+                        || normalize(fileType.type).equals(normalizedValue))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public static boolean isImageFile(FileType fileType) {
+        return fileType == AVATAR
+                || fileType == IMAGE
+                || fileType == FAQ
+                || fileType == COMPANY_LOGO
+                || fileType == COMPANY_COVER
+                || fileType == POST_IMAGE
+                || fileType == PUSH_NOTIFICATION_IMAGE;
+    }
+
+    public static boolean isVideoFile(FileType fileType) {
+        return fileType == RESUME_VIDEO;
+    }
+
+    private static String normalize(String value) {
+        return value.trim()
+                .toLowerCase(Locale.ROOT)
+                .replace("_", "-");
+    }
+}

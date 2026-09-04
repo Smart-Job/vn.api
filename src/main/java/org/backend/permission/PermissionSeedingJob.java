@@ -2,6 +2,7 @@ package org.backend.permission;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.backend.company.permissions.CompanyPermission;
 import org.backend.permission.entity.Permission;
 import org.backend.permission.permissions.AppPermission;
 import org.backend.permission.permissions.PermissionPermission;
@@ -44,7 +45,8 @@ public class PermissionSeedingJob {
         return Stream.of(
                         Arrays.stream(UserPermission.values()),
                         Arrays.stream(RolePermission.values()),
-                        Arrays.stream(PermissionPermission.values()))
+                        Arrays.stream(PermissionPermission.values()),
+                        Arrays.stream(CompanyPermission.values()))
                 .flatMap(stream -> stream)
                 .toArray(AppPermission[]::new);
     }

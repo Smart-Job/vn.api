@@ -1,0 +1,37 @@
+package org.backend.company.dto.response;
+
+import lombok.Builder;
+import lombok.Getter;
+import org.backend.company.entity.CompanyVerificationRequest;
+import org.backend.company.enums.CompanyVerificationRequestStatus;
+
+import java.time.Instant;
+
+@Getter
+@Builder
+public class CompanyVerificationRequestResponse {
+
+    private Long id;
+    private Long companyId;
+    private String businessRegistrationDocumentUrl;
+    private CompanyVerificationRequestStatus status;
+    private Instant submittedAt;
+    private Instant reviewedAt;
+    private String rejectionReason;
+
+    public static CompanyVerificationRequestResponse from(CompanyVerificationRequest request) {
+        if (request == null) {
+            return null;
+        }
+
+        return CompanyVerificationRequestResponse.builder()
+                .id(request.getId())
+                .companyId(request.getCompany().getId())
+                .businessRegistrationDocumentUrl(request.getBusinessRegistrationDocumentUrl())
+                .status(request.getStatus())
+                .submittedAt(request.getSubmittedAt())
+                .reviewedAt(request.getReviewedAt())
+                .rejectionReason(request.getRejectionReason())
+                .build();
+    }
+}
