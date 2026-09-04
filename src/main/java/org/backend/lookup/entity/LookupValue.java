@@ -39,8 +39,14 @@ public class LookupValue extends SoftDeleteEntity {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(name = "name_en", length = 100)
+    private String nameEn;
+
     @Column(length = 255)
     private String description;
+
+    @Column(name = "description_en", length = 255)
+    private String descriptionEn;
 
     @Builder.Default
     @Column(nullable = false)

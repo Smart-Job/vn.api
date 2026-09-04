@@ -1,0 +1,69 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0014-add-lookup-value-english-columns
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: lookup_values
+            columns:
+              - column:
+                  name: name_en
+                  type: VARCHAR(100)
+              - column:
+                  name: description_en
+                  type: VARCHAR(255)
+
+  - changeSet:
+      id: 0014-backfill-company-activity-english-values
+      author: smart-job
+      changes:
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "IT - Software" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'IT_SOFTWARE'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "IT - Hardware / Network" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'IT_HARDWARE_NETWORK'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "E-commerce" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'ECOMMERCE'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Marketing / Advertising" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'MARKETING_ADVERTISING'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Education / Training" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'EDUCATION_TRAINING'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Finance / Banking" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'FINANCE_BANKING'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Retail" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'RETAIL'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Manufacturing" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'MANUFACTURING'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Transportation / Logistics" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'LOGISTICS'
+        - update:
+            tableName: lookup_values
+            columns:
+              - column: { name: name_en, value: "Real Estate" }
+            where: lookup_type = 'COMPANY_ACTIVITY' AND code = 'REAL_ESTATE'

@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.lookup.service.LookupService;
+import org.backend.user.enums.Language;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +21,10 @@ public class LookupServiceImpl implements LookupService {
     @Override
     @Transactional(readOnly = true)
     public List<LookupValueResponse> getActiveValues(String type) {
+        Language language = Language.fromTag(LocaleContextHolder.getLocale().toLanguageTag());
         return lookupValueRepository.findByTypeAndActiveTrueOrderByDisplayOrderAscNameAsc(normalizeType(type))
                 .stream()
-                .map(LookupValueResponse::from)
+                .map(lookupValue -> LookupValueResponse.from(lookupValue, language))
                 .toList();
     }
 
