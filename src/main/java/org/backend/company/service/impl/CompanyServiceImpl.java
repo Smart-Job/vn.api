@@ -1,5 +1,6 @@
 package org.backend.company.service.impl;
 
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
@@ -13,17 +14,22 @@ import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.exception.UnauthorizedException;
+import org.backend.common.response.PageResponse;
 import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.company.dto.request.ApproveCompanyVerificationRequest;
 import org.backend.company.dto.request.RejectCompanyVerificationRequest;
 import org.backend.company.dto.request.SubmitCompanyVerificationRequest;
 import org.backend.company.dto.request.UpdateCompanyRequest;
+import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
 import org.backend.company.dto.response.CompanyResponse;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.CompanyVerificationRequestResponse;
+import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.entity.CompanyVerificationHistory;
 import org.backend.company.entity.CompanyVerificationRequest;
+import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationRequestStatus;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
@@ -36,10 +42,14 @@ import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -72,6 +82,65 @@ public class CompanyServiceImpl implements CompanyService {
     @Transactional
     public CompanyResponse updateCurrentEmployerCompany(UpdateCompanyRequest request) {
         Company company = getOrCreateCurrentEmployerCompany();
+        return CompanyResponse.from(updateCompanyProfile(company, request));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AdminCompanySummaryResponse> getAdminCompanies(
+            String keyword,
+            CompanyVerificationStatus verificationStatus,
+            CompanyType companyType,
+            Long ownerUserId,
+            Long provinceCode,
+            Pageable pageable) {
+        Page<AdminCompanySummaryResponse> companies = companyRepository
+                .findAll(buildCompanySearchSpec(keyword, verificationStatus, companyType, ownerUserId, provinceCode), pageable)
+                .map(AdminCompanySummaryResponse::from);
+
+        return PageResponse.from(companies);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminCompanyDetailResponse getAdminCompanyById(Long companyId) {
+        Company company = getCompanyWithOwnerAndAddress(companyId);
+        CompanyVerificationRequest latestRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .orElse(null);
+
+        return AdminCompanyDetailResponse.from(company, latestRequest);
+    }
+
+    @Override
+    @Transactional
+    public AdminCompanyDetailResponse updateAdminCompany(Long companyId, UpdateCompanyRequest request) {
+        Company company = getCompanyWithOwnerAndAddress(companyId);
+        Company savedCompany = updateCompanyProfile(company, request);
+        CompanyVerificationRequest latestRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDesc(savedCompany.getId())
+                .orElse(null);
+
+        return AdminCompanyDetailResponse.from(savedCompany, latestRequest, normalizeOptional(request.getNote()));
+    }
+
+    @Override
+    @Transactional
+    public AdminCompanyDetailResponse updateAdminCompanyVerificationStatus(
+            Long companyId,
+            AdminUpdateCompanyVerificationStatusRequest request) {
+        Company company = getCompanyWithOwnerAndAddress(companyId);
+        company.setVerificationStatus(request.getVerificationStatus());
+
+        Company savedCompany = companyRepository.save(company);
+        CompanyVerificationRequest latestRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDesc(savedCompany.getId())
+                .orElse(null);
+
+        return AdminCompanyDetailResponse.from(savedCompany, latestRequest);
+    }
+
+    private Company updateCompanyProfile(Company company, UpdateCompanyRequest request) {
         String taxCode = normalize(request.getTaxCode());
         if (companyRepository.existsByTaxCodeIgnoreCaseAndIdNot(taxCode, company.getId())) {
             throw new ConflictException(ErrorMessage.COMPANY_TAX_CODE_ALREADY_EXISTS);
@@ -101,7 +170,7 @@ public class CompanyServiceImpl implements CompanyService {
         company.setEmployeeBenefits(normalizeOptional(request.getEmployeeBenefits()));
         company.setImageUrls(normalizeList(request.getImageUrls()));
 
-        return CompanyResponse.from(companyRepository.save(company));
+        return companyRepository.save(company);
     }
 
     @Override
@@ -174,6 +243,46 @@ public class CompanyServiceImpl implements CompanyService {
                 .toList();
     }
 
+    private Company getCompanyWithOwnerAndAddress(Long companyId) {
+        return companyRepository.findWithOwnerAndAddressById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMMON_RESOURCE_NOT_FOUND));
+    }
+
+    private Specification<Company> buildCompanySearchSpec(
+            String keyword,
+            CompanyVerificationStatus verificationStatus,
+            CompanyType companyType,
+            Long ownerUserId,
+            Long provinceCode) {
+        return (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (StringUtils.hasText(keyword)) {
+                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("name")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("tradeName")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("taxCode")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.join("owner").get("email")), pattern),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.join("owner").get("fullName")), pattern)));
+            }
+            if (verificationStatus != null) {
+                predicates.add(criteriaBuilder.equal(root.get("verificationStatus"), verificationStatus));
+            }
+            if (companyType != null) {
+                predicates.add(criteriaBuilder.equal(root.get("companyType"), companyType));
+            }
+            if (ownerUserId != null) {
+                predicates.add(criteriaBuilder.equal(root.get("owner").get("id"), ownerUserId));
+            }
+            if (provinceCode != null) {
+                predicates.add(criteriaBuilder.equal(root.get("address").get("province").get("code"), provinceCode));
+            }
+
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
     private CompanyVerificationRequestResponse reviewCompanyVerificationRequest(
             Long requestId,
             CompanyVerificationRequestStatus newRequestStatus,
@@ -201,7 +310,7 @@ public class CompanyServiceImpl implements CompanyService {
         CompanyVerificationRequest savedRequest = verificationRequestRepository.save(verificationRequest);
         companyRepository.save(company);
 
-        verificationHistoryRepository.save(CompanyVerificationHistory.builder()
+        CompanyVerificationHistory history = verificationHistoryRepository.save(CompanyVerificationHistory.builder()
                 .verificationRequest(savedRequest)
                 .company(company)
                 .reviewer(reviewer)
@@ -215,7 +324,7 @@ public class CompanyServiceImpl implements CompanyService {
                 .reviewedAt(reviewedAt)
                 .build());
 
-        return CompanyVerificationRequestResponse.from(savedRequest);
+        return CompanyVerificationRequestResponse.from(savedRequest, history);
     }
 
     private Company getOrCreateCurrentEmployerCompany() {
