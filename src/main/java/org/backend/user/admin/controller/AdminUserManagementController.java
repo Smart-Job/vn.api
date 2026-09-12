@@ -1,0 +1,111 @@
+package org.backend.user.admin.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.backend.common.response.ApiResponse;
+import org.backend.common.response.PageResponse;
+import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
+import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
+import org.backend.user.admin.dto.response.AdminUserDetailResponse;
+import org.backend.user.admin.dto.response.AdminUserSummaryResponse;
+import org.backend.user.admin.service.AdminUserManagementService;
+import org.backend.user.enums.UserRole;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/admin/users")
+@Tag(name = "[Admin] [User Management] APIs", description = "User management endpoints for Admin")
+public class AdminUserManagementController {
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final AdminUserManagementService adminUserManagementService;
+
+    @Operation(summary = "Get users", description = "Search, filter and paginate users for admin")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Users retrieved successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied")
+    })
+    @GetMapping
+    @PreAuthorize("hasAuthority('internal_user_read')")
+    public ResponseEntity<ApiResponse<PageResponse<AdminUserSummaryResponse>>> getUsers(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) UserRole role,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean emailVerified,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDirection) {
+        Pageable pageable = buildPageable(page, size, sortBy, sortDirection);
+
+        return ResponseEntity.ok(ApiResponse.success(
+                adminUserManagementService.getUsers(keyword, role, active, emailVerified, pageable),
+                "USER_LIST_SUCCESS"));
+    }
+
+    @Operation(summary = "Get user detail", description = "Get one user detail for admin")
+    @GetMapping("/{userId}")
+    @PreAuthorize("hasAuthority('internal_user_read')")
+    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> getUserById(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                adminUserManagementService.getUserById(userId),
+                "USER_DETAIL_SUCCESS"));
+    }
+
+    @Operation(summary = "Update user", description = "Update basic user information for admin")
+    @PatchMapping("/{userId}")
+    @PreAuthorize("hasAuthority('internal_user_update')")
+    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateUser(
+            @PathVariable Long userId,
+            @Valid @RequestBody AdminUpdateUserRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                adminUserManagementService.updateUser(userId, request),
+                "USER_UPDATE_SUCCESS"));
+    }
+
+    @Operation(summary = "Update user status", description = "Activate or deactivate a user account")
+    @PatchMapping("/{userId}/status")
+    @PreAuthorize("hasAuthority('internal_user_update')")
+    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateStatus(
+            @PathVariable Long userId,
+            @Valid @RequestBody AdminUpdateUserStatusRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                adminUserManagementService.updateStatus(userId, request),
+                "USER_UPDATE_STATUS_SUCCESS"));
+    }
+
+    private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Sort.Direction direction = "asc".equalsIgnoreCase(sortDirection) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        return PageRequest.of(safePage, safeSize, Sort.by(direction, normalizeSortBy(sortBy)));
+    }
+
+    private String normalizeSortBy(String sortBy) {
+        if (sortBy == null || sortBy.isBlank()) {
+            return "createdAt";
+        }
+        return switch (sortBy) {
+            case "email", "fullName", "role", "active", "emailVerified", "lastLoginAt", "createdAt", "lastModifiedAt" -> sortBy;
+            case "updatedAt" -> "lastModifiedAt";
+            default -> "createdAt";
+        };
+    }
+}
