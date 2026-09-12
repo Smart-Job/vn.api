@@ -47,7 +47,7 @@ public class UserServiceImpl implements UserService {
 
         Role superAdminRole = createOrUpdateSuperAdminRole();
         String email = adminSeedProperties.getEmail().trim().toLowerCase();
-        User existingAdmin = userRepository.findByEmailIgnoreCaseWithRolesAndPermissions(email).orElse(null);
+        User existingAdmin = userRepository.findByEmailIgnoreCaseWithRolesAndPermissions(email, UserRole.ADMIN).orElse(null);
         if (existingAdmin != null) {
             existingAdmin.getRoles().add(superAdminRole);
             userRepository.save(existingAdmin);

@@ -11,6 +11,7 @@ public enum FileType {
     RESUME_VIDEO("resume-video"),
     COMPANY_LOGO("company-logo"),
     COMPANY_COVER("company-cover"),
+    BUSINESS_REGISTRATION("business-registration"),
     POST_IMAGE("post-image"),
     PUSH_NOTIFICATION_IMAGE("push-notification-image");
 

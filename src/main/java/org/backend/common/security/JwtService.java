@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -37,6 +38,7 @@ public class JwtService {
                         TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE,
                         "email", user.getEmail(),
                         "role", user.getRole().name()))
+                .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(getSigningKey())
@@ -50,6 +52,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
                 .claims(Map.of(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE))
+                .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(getSigningKey())

@@ -1,0 +1,201 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0016-add-company-type-lookups
+      author: smart-job
+      changes:
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: ENTERPRISE }
+              - column: { name: name, value: "Doanh nghiệp" }
+              - column: { name: name_en, value: "Enterprise" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: LIMITED_LIABILITY_COMPANY }
+              - column: { name: name, value: "Công ty trách nhiệm hữu hạn" }
+              - column: { name: name_en, value: "Limited liability company" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: SINGLE_MEMBER_LLC }
+              - column: { name: name, value: "Công ty TNHH một thành viên" }
+              - column: { name: name_en, value: "Single-member LLC" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 30 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: MULTI_MEMBER_LLC }
+              - column: { name: name, value: "Công ty TNHH hai thành viên trở lên" }
+              - column: { name: name_en, value: "Multi-member LLC" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 40 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: JOINT_STOCK_COMPANY }
+              - column: { name: name, value: "Công ty cổ phần" }
+              - column: { name: name_en, value: "Joint stock company" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 50 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: PARTNERSHIP_COMPANY }
+              - column: { name: name, value: "Công ty hợp danh" }
+              - column: { name: name_en, value: "Partnership company" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 60 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: PRIVATE_ENTERPRISE }
+              - column: { name: name, value: "Doanh nghiệp tư nhân" }
+              - column: { name: name_en, value: "Private enterprise" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 70 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: BUSINESS_HOUSEHOLD }
+              - column: { name: name, value: "Hộ kinh doanh" }
+              - column: { name: name_en, value: "Business household" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 80 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TYPE }
+              - column: { name: code, value: COOPERATIVE }
+              - column: { name: name, value: "Hợp tác xã" }
+              - column: { name: name_en, value: "Cooperative" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 90 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+  - changeSet:
+      id: 0016-add-company-market-lookups
+      author: smart-job
+      changes:
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_MARKET }
+              - column: { name: code, value: DOMESTIC }
+              - column: { name: name, value: "Trong nước" }
+              - column: { name: name_en, value: "Domestic" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_MARKET }
+              - column: { name: code, value: REGIONAL }
+              - column: { name: name, value: "Khu vực" }
+              - column: { name: name_en, value: "Regional" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_MARKET }
+              - column: { name: code, value: INTERNATIONAL }
+              - column: { name: name, value: "Quốc tế" }
+              - column: { name: name_en, value: "International" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 30 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_MARKET }
+              - column: { name: code, value: GLOBAL }
+              - column: { name: name, value: "Toàn cầu" }
+              - column: { name: name_en, value: "Global" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 40 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+
+  - changeSet:
+      id: 0016-add-company-target-customer-lookups
+      author: smart-job
+      changes:
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TARGET_CUSTOMER }
+              - column: { name: code, value: B2B }
+              - column: { name: name, value: "Doanh nghiệp" }
+              - column: { name: name_en, value: "Businesses" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TARGET_CUSTOMER }
+              - column: { name: code, value: B2C }
+              - column: { name: name, value: "Người tiêu dùng" }
+              - column: { name: name_en, value: "Consumers" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TARGET_CUSTOMER }
+              - column: { name: code, value: B2B_B2C }
+              - column: { name: name, value: "Doanh nghiệp và người tiêu dùng" }
+              - column: { name: name_en, value: "Businesses and consumers" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 30 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: COMPANY_TARGET_CUSTOMER }
+              - column: { name: code, value: GOVERNMENT }
+              - column: { name: name, value: "Cơ quan nhà nước" }
+              - column: { name: name_en, value: "Government" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 40 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }

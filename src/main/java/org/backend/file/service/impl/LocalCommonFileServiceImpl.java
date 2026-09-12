@@ -172,6 +172,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
                 .maxTotalFileSize(fileStorageProperties.getMaxTotalFileSize())
                 .allowedDocumentExtensions(List.copyOf(fileStorageProperties.getAllowedDocumentExtensions()))
                 .allowedImageExtensions(List.copyOf(fileStorageProperties.getAllowedImageExtensions()))
+                .allowedBusinessRegistrationExtensions(List.copyOf(fileStorageProperties.getAllowedBusinessRegistrationExtensions()))
                 .allowedVideoExtensions(List.copyOf(fileStorageProperties.getAllowedVideoExtensions()))
                 .build();
     }
@@ -205,6 +206,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
                 extension,
                 fileStorageProperties.getAllowedDocumentExtensions(),
                 fileStorageProperties.getAllowedImageExtensions(),
+                fileStorageProperties.getAllowedBusinessRegistrationExtensions(),
                 fileStorageProperties.getAllowedVideoExtensions())) {
             throw new BadRequestException(ErrorMessage.FILE_TYPE_INVALID);
         }

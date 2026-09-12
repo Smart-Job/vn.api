@@ -18,7 +18,7 @@ public class FileStorageProperties {
 
     private String publicUrlPrefix = "/api/v1/files";
 
-    private long maxFileSize = 10 * 1024 * 1024L;
+    private long maxFileSize = 5 * 1024 * 1024L;
 
     private long maxVideoFileSize = 100 * 1024 * 1024L;
 
@@ -27,6 +27,8 @@ public class FileStorageProperties {
     private Set<String> allowedDocumentExtensions = new LinkedHashSet<>(Set.of("pdf", "doc", "docx", "xls", "xlsx"));
 
     private Set<String> allowedImageExtensions = new LinkedHashSet<>(Set.of("jpg", "jpeg", "png"));
+
+    private Set<String> allowedBusinessRegistrationExtensions = new LinkedHashSet<>(Set.of("pdf", "jpg", "jpeg", "png"));
 
     private Set<String> allowedVideoExtensions = new LinkedHashSet<>(Set.of("mp4", "mov"));
 }

@@ -1,0 +1,81 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0017-add-company-file-references
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: companies
+            columns:
+              - column:
+                  name: logo_file_id
+                  type: BIGINT
+        - addColumn:
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: business_registration_document_file_id
+                  type: BIGINT
+        - createTable:
+            tableName: company_image_files
+            columns:
+              - column:
+                  name: company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: display_order
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: company_image_files
+            columnNames: company_id, display_order
+            constraintName: pk_company_image_files
+        - addForeignKeyConstraint:
+            baseTableName: companies
+            baseColumnNames: logo_file_id
+            referencedTableName: common_files
+            referencedColumnNames: id
+            constraintName: fk_companies_logo_file
+        - addForeignKeyConstraint:
+            baseTableName: company_verification_requests
+            baseColumnNames: business_registration_document_file_id
+            referencedTableName: common_files
+            referencedColumnNames: id
+            constraintName: fk_company_verification_requests_document_file
+        - addForeignKeyConstraint:
+            baseTableName: company_image_files
+            baseColumnNames: company_id
+            referencedTableName: companies
+            referencedColumnNames: id
+            constraintName: fk_company_image_files_company
+        - addForeignKeyConstraint:
+            baseTableName: company_image_files
+            baseColumnNames: file_id
+            referencedTableName: common_files
+            referencedColumnNames: id
+            constraintName: fk_company_image_files_file
+        - createIndex:
+            indexName: idx_companies_logo_file_id
+            tableName: companies
+            columns:
+              - column:
+                  name: logo_file_id
+        - createIndex:
+            indexName: idx_company_verification_requests_document_file_id
+            tableName: company_verification_requests
+            columns:
+              - column:
+                  name: business_registration_document_file_id
+        - createIndex:
+            indexName: idx_company_image_files_file_id
+            tableName: company_image_files
+            columns:
+              - column:
+                  name: file_id

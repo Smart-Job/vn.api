@@ -37,6 +37,9 @@ public class CompanyVerificationRequest extends SoftDeleteEntity {
     @JoinColumn(name = "company_id", nullable = false)
     private Company company;
 
+    @Column(name = "business_registration_document_file_id")
+    private Long businessRegistrationDocumentFileId;
+
     @Column(nullable = false, length = 500)
     private String businessRegistrationDocumentUrl;
 

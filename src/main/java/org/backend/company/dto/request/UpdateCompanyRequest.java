@@ -38,9 +38,6 @@ public class UpdateCompanyRequest {
 
     private boolean tradeNameSameAsRegisteredName;
 
-    @Size(max = 500, message = "COMPANY_VALID_TRADE_LICENSE_URL_MAX_500")
-    private String tradeLicenseUrl;
-
     @Size(max = 255, message = "COMPANY_VALID_WEBSITE_MAX_255")
     private String website;
 
@@ -54,12 +51,15 @@ public class UpdateCompanyRequest {
     @Size(max = 50, message = "COMPANY_VALID_MAIN_ACTIVITY_CODE_MAX_50")
     private String mainActivityCode;
 
+    @NotBlank(message = "COMPANY_VALID_MARKET_REQUIRED")
     @Size(max = 100, message = "COMPANY_VALID_MARKET_MAX_100")
     private String market;
 
+    @NotBlank(message = "COMPANY_VALID_TARGET_CUSTOMERS_REQUIRED")
     @Size(max = 100, message = "COMPANY_VALID_TARGET_CUSTOMERS_MAX_100")
     private String targetCustomers;
 
+    @NotBlank(message = "COMPANY_VALID_PHONE_REQUIRED")
     @Size(max = 30, message = "COMPANY_VALID_PHONE_MAX_30")
     private String phone;
 
@@ -67,8 +67,7 @@ public class UpdateCompanyRequest {
     @NotNull(message = "COMPANY_VALID_ADDRESS_REQUIRED")
     private AddressRequest address;
 
-    @Size(max = 500, message = "COMPANY_VALID_LOGO_URL_MAX_500")
-    private String logoUrl;
+    private Long logoFileId;
 
     private boolean noLogo;
 
@@ -79,6 +78,6 @@ public class UpdateCompanyRequest {
     @Size(max = 10000, message = "COMPANY_VALID_EMPLOYEE_BENEFITS_MAX_10000")
     private String employeeBenefits;
 
-    @Size(max = 10, message = "COMPANY_VALID_IMAGE_URLS_MAX_10")
-    private List<@Size(max = 500, message = "COMPANY_VALID_IMAGE_URL_MAX_500") String> imageUrls;
+    @Size(max = 10, message = "COMPANY_VALID_IMAGE_FILE_IDS_MAX_10")
+    private List<Long> imageFileIds;
 }

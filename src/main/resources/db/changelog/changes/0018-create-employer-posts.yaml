@@ -1,0 +1,448 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0018-create-employer-post-salaries
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: employer_post_salaries
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_employer_post_salaries
+                    nullable: false
+              - column: { name: min_amount, type: INT }
+              - column: { name: max_amount, type: INT }
+              - column: { name: amount, type: INT }
+              - column: { name: currency, type: VARCHAR(10) }
+              - column: { name: period, type: VARCHAR(30) }
+              - column:
+                  name: salary_mode
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: salary_target
+                  type: VARCHAR(30)
+                  defaultValue: PERSON
+                  constraints:
+                    nullable: false
+              - column: { name: created_by, type: VARCHAR(100) }
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column: { name: last_modified_by, type: VARCHAR(100) }
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - createIndex:
+            indexName: idx_employer_post_salaries_is_deleted
+            tableName: employer_post_salaries
+            columns:
+              - column: { name: is_deleted }
+
+  - changeSet:
+      id: 0018-create-employer-posts
+      author: smart-job
+      changes:
+        - createTable:
+            tableName: employer_posts
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_employer_posts
+                    nullable: false
+              - column:
+                  name: employer_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column: { name: location_id, type: BIGINT }
+              - column:
+                  name: title
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column: { name: work_type, type: VARCHAR(50) }
+              - column: { name: job_type, type: VARCHAR(50) }
+              - column: { name: description, type: TEXT }
+              - column: { name: salary_id, type: BIGINT }
+              - column: { name: positions, type: INT }
+              - column: { name: min_experience, type: INT }
+              - column: { name: max_experience, type: INT }
+              - column: { name: experience_level_code, type: VARCHAR(50) }
+              - column: { name: start_time, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: end_time, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: working_hour_per_day, type: INT }
+              - column:
+                  name: working_day_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: working_shift_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: skill_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: benefit_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column: { name: job_position_code, type: VARCHAR(50) }
+              - column:
+                  name: language_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column: { name: industry_code, type: VARCHAR(50) }
+              - column:
+                  name: required_document_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: work_condition_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: work_equipment_codes
+                  type: TEXT
+                  defaultValue: '[]'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_feature_job
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column: { name: feature_duration, type: INT }
+              - column: { name: feature_start_time, type: TIMESTAMP WITH TIME ZONE }
+              - column:
+                  name: urgent_hiring
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: receive_notify_new_application
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: show_contact_information
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: auto_approve_application
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column: { name: active_date, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: expire_date, type: TIMESTAMP WITH TIME ZONE }
+              - column: { name: payroll_cycle, type: VARCHAR(50) }
+              - column:
+                  name: status
+                  type: VARCHAR(30)
+                  defaultValue: DRAFT
+                  constraints:
+                    nullable: false
+              - column: { name: created_by, type: VARCHAR(100) }
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column: { name: last_modified_by, type: VARCHAR(100) }
+              - column:
+                  name: last_modified_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_deleted
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: employer_posts
+            baseColumnNames: employer_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_employer_posts_employer
+        - addForeignKeyConstraint:
+            baseTableName: employer_posts
+            baseColumnNames: company_id
+            referencedTableName: companies
+            referencedColumnNames: id
+            constraintName: fk_employer_posts_company
+        - addForeignKeyConstraint:
+            baseTableName: employer_posts
+            baseColumnNames: location_id
+            referencedTableName: addresses
+            referencedColumnNames: id
+            constraintName: fk_employer_posts_location
+        - addForeignKeyConstraint:
+            baseTableName: employer_posts
+            baseColumnNames: salary_id
+            referencedTableName: employer_post_salaries
+            referencedColumnNames: id
+            constraintName: fk_employer_posts_salary
+        - createIndex:
+            indexName: idx_employer_posts_employer_id
+            tableName: employer_posts
+            columns:
+              - column: { name: employer_id }
+        - createIndex:
+            indexName: idx_employer_posts_company_id
+            tableName: employer_posts
+            columns:
+              - column: { name: company_id }
+        - createIndex:
+            indexName: idx_employer_posts_status
+            tableName: employer_posts
+            columns:
+              - column: { name: status }
+        - createIndex:
+            indexName: idx_employer_posts_expire_date
+            tableName: employer_posts
+            columns:
+              - column: { name: expire_date }
+        - createIndex:
+            indexName: idx_employer_posts_is_deleted
+            tableName: employer_posts
+            columns:
+              - column: { name: is_deleted }
+
+  - changeSet:
+      id: 0018-seed-employer-post-lookups
+      author: smart-job
+      changes:
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_SKILL }
+              - column: { name: code, value: COMMUNICATION }
+              - column: { name: name, value: "Giao tiếp" }
+              - column: { name: name_en, value: "Communication" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_SKILL }
+              - column: { name: code, value: CUSTOMER_SERVICE }
+              - column: { name: name, value: "Chăm sóc khách hàng" }
+              - column: { name: name_en, value: "Customer service" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_SKILL }
+              - column: { name: code, value: SALES }
+              - column: { name: name, value: "Bán hàng" }
+              - column: { name: name_en, value: "Sales" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 30 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_BENEFIT }
+              - column: { name: code, value: MEAL_ALLOWANCE }
+              - column: { name: name, value: "Phụ cấp ăn uống" }
+              - column: { name: name_en, value: "Meal allowance" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_BENEFIT }
+              - column: { name: code, value: INSURANCE }
+              - column: { name: name, value: "Bảo hiểm" }
+              - column: { name: name_en, value: "Insurance" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_LANGUAGE }
+              - column: { name: code, value: VI }
+              - column: { name: name, value: "Tiếng Việt" }
+              - column: { name: name_en, value: "Vietnamese" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_LANGUAGE }
+              - column: { name: code, value: EN }
+              - column: { name: name, value: "Tiếng Anh" }
+              - column: { name: name_en, value: "English" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_REQUIRED_DOCUMENT }
+              - column: { name: code, value: CV }
+              - column: { name: name, value: "CV" }
+              - column: { name: name_en, value: "CV" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_REQUIRED_DOCUMENT }
+              - column: { name: code, value: ID_CARD }
+              - column: { name: name, value: "Căn cước công dân" }
+              - column: { name: name_en, value: "Identity card" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_JOB_POSITION }
+              - column: { name: code, value: SALES_STAFF }
+              - column: { name: name, value: "Nhân viên bán hàng" }
+              - column: { name: name_en, value: "Sales staff" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_JOB_POSITION }
+              - column: { name: code, value: CUSTOMER_SERVICE }
+              - column: { name: name, value: "Chăm sóc khách hàng" }
+              - column: { name: name_en, value: "Customer service" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_INDUSTRY }
+              - column: { name: code, value: RETAIL }
+              - column: { name: name, value: "Bán lẻ" }
+              - column: { name: name_en, value: "Retail" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_INDUSTRY }
+              - column: { name: code, value: IT_SOFTWARE }
+              - column: { name: name, value: "IT - Phần mềm" }
+              - column: { name: name_en, value: "IT - Software" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_EXPERIENCE_LEVEL }
+              - column: { name: code, value: ENTRY }
+              - column: { name: name, value: "Mới bắt đầu" }
+              - column: { name: name_en, value: "Entry level" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_EXPERIENCE_LEVEL }
+              - column: { name: code, value: EXPERIENCED }
+              - column: { name: name, value: "Có kinh nghiệm" }
+              - column: { name: name_en, value: "Experienced" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 20 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_WORK_CONDITION }
+              - column: { name: code, value: ONSITE }
+              - column: { name: name, value: "Làm việc tại chỗ" }
+              - column: { name: name_en, value: "Onsite" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }
+        - insert:
+            tableName: lookup_values
+            columns:
+              - column: { name: lookup_type, value: POST_WORK_EQUIPMENT }
+              - column: { name: code, value: UNIFORM }
+              - column: { name: name, value: "Đồng phục" }
+              - column: { name: name_en, value: "Uniform" }
+              - column: { name: active, valueBoolean: true }
+              - column: { name: display_order, valueNumeric: 10 }
+              - column: { name: created_at, valueComputed: CURRENT_TIMESTAMP }
+              - column: { name: last_modified_at, valueComputed: CURRENT_TIMESTAMP }

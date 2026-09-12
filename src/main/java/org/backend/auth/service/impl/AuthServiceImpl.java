@@ -40,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -81,7 +82,7 @@ public class AuthServiceImpl implements AuthService {
         validatePasswordConfirmation(request.getPassword(), request.getConfirmPassword());
 
         String email = normalizeEmail(request.getEmail());
-        validateEmailAvailable(email);
+        validateEmailAvailable(email, UserRole.JOB_SEEKER);
 
         User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.JOB_SEEKER);
         createDefaultUserSetting(user);
@@ -99,7 +100,7 @@ public class AuthServiceImpl implements AuthService {
         validatePasswordConfirmation(request.getPassword(), request.getConfirmPassword());
 
         String email = normalizeEmail(request.getEmail());
-        validateEmailAvailable(email);
+        validateEmailAvailable(email, UserRole.EMPLOYER);
 
         User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.EMPLOYER);
         Company company = createCompanyForEmployer(user);
@@ -116,7 +117,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        return loginWithPassword(request, null);
+        return loginWithPassword(request, UserRole.JOB_SEEKER);
     }
 
     @Override
@@ -216,27 +217,38 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse loginWithPassword(LoginRequest request, UserRole requiredRole) {
-        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(request.getEmail()))
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD));
+        String email = normalizeEmail(request.getEmail());
 
-        if (requiredRole != null && user.getRole() != requiredRole) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
-        }
+        User user = userRepository
+                .findByEmailIgnoreCaseAndRole(email, requiredRole)
+                .orElseThrow(() ->
+                        new UnauthorizedException(
+                                ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD
+                        )
+                );
 
         if (!user.isActive()) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);
+            throw new UnauthorizedException(
+                    ErrorMessage.AUTH_ACCOUNT_INACTIVE
+            );
         }
 
         if (!user.isEmailVerified()) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
+            throw new UnauthorizedException(
+                    ErrorMessage.AUTH_EMAIL_NOT_VERIFIED
+            );
         }
 
         if (user.getPassword() == null) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_PASSWORD_LOGIN_NOT_AVAILABLE);
+            throw new UnauthorizedException(
+                    ErrorMessage.AUTH_PASSWORD_LOGIN_NOT_AVAILABLE
+            );
         }
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD);
+            throw new UnauthorizedException(
+                    ErrorMessage.AUTH_INVALID_USERNAME_OR_PASSWORD
+            );
         }
 
         user.setLastLoginAt(Instant.now());
@@ -283,7 +295,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private User findOrCreateUserAndLinkGoogle(GoogleUserInfo googleUser) {
-        User user = userRepository.findByEmailIgnoreCase(googleUser.getEmail())
+        User user = userRepository.findByEmailIgnoreCaseAndRole(googleUser.getEmail(), UserRole.JOB_SEEKER)
                 .orElseGet(() -> createGoogleUser(googleUser));
 
         linkAuthProvider(user, AuthProvider.GOOGLE, googleUser.getSubject(), googleUser.getEmail());
@@ -329,10 +341,14 @@ public class AuthServiceImpl implements AuthService {
             return;
         }
 
+        String scopedProviderUserId = provider == AuthProvider.PASSWORD
+                ? user.getRole().name() + ":" + providerUserId
+                : providerUserId;
+
         userAuthProviderRepository.save(UserAuthProvider.builder()
                 .user(user)
                 .provider(provider)
-                .providerUserId(providerUserId)
+                .providerUserId(scopedProviderUserId)
                 .email(email)
                 .build());
     }
@@ -361,8 +377,8 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
-    private void validateEmailAvailable(String email) {
-        if (userRepository.existsByEmailIgnoreCase(email)) {
+    private void validateEmailAvailable(String email, UserRole role) {
+        if (userRepository.existsByEmailIgnoreCaseAndRole(email, role)) {
             throw new ConflictException(ErrorMessage.AUTH_EMAIL_ALREADY_EXISTS);
         }
     }

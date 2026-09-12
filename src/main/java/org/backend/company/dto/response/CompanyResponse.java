@@ -20,7 +20,6 @@ public class CompanyResponse {
     private String name;
     private String tradeName;
     private boolean tradeNameSameAsRegisteredName;
-    private String tradeLicenseUrl;
     private String website;
     private boolean noWebsite;
     private List<String> activityFieldCodes;
@@ -29,14 +28,21 @@ public class CompanyResponse {
     private String targetCustomers;
     private String phone;
     private AddressResponse address;
+    private Long logoFileId;
     private String logoUrl;
     private boolean noLogo;
     private String description;
     private String employeeBenefits;
+    private List<Long> imageFileIds;
     private List<String> imageUrls;
     private CompanyVerificationStatus verificationStatus;
+    private CompanyVerificationRequestResponse latestVerificationRequest;
 
     public static CompanyResponse from(Company company) {
+        return from(company, null);
+    }
+
+    public static CompanyResponse from(Company company, CompanyVerificationRequestResponse latestVerificationRequest) {
         if (company == null) {
             return null;
         }
@@ -49,7 +55,6 @@ public class CompanyResponse {
                 .name(company.getName())
                 .tradeName(company.getTradeName())
                 .tradeNameSameAsRegisteredName(company.isTradeNameSameAsRegisteredName())
-                .tradeLicenseUrl(company.getTradeLicenseUrl())
                 .website(company.getWebsite())
                 .noWebsite(company.isNoWebsite())
                 .activityFieldCodes(company.getActivityFieldCodes() == null ? List.of() : List.copyOf(company.getActivityFieldCodes()))
@@ -58,12 +63,15 @@ public class CompanyResponse {
                 .targetCustomers(company.getTargetCustomers())
                 .phone(company.getPhone())
                 .address(AddressResponse.from(company.getAddress()))
+                .logoFileId(company.getLogoFileId())
                 .logoUrl(company.getLogoUrl())
                 .noLogo(company.isNoLogo())
                 .description(company.getDescription())
                 .employeeBenefits(company.getEmployeeBenefits())
+                .imageFileIds(company.getImageFileIds() == null ? List.of() : List.copyOf(company.getImageFileIds()))
                 .imageUrls(company.getImageUrls() == null ? List.of() : List.copyOf(company.getImageUrls()))
                 .verificationStatus(company.getVerificationStatus())
+                .latestVerificationRequest(latestVerificationRequest)
                 .build();
     }
 }

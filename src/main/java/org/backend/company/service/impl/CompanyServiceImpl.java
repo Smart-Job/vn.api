@@ -30,6 +30,9 @@ import org.backend.company.repository.CompanyRepository;
 import org.backend.company.repository.CompanyVerificationHistoryRepository;
 import org.backend.company.repository.CompanyVerificationRequestRepository;
 import org.backend.company.service.CompanyService;
+import org.backend.file.entity.CommonFile;
+import org.backend.file.enums.FileType;
+import org.backend.file.repository.CommonFileRepository;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
@@ -61,11 +64,12 @@ public class CompanyServiceImpl implements CompanyService {
     private final AddressRepository addressRepository;
     private final ProvinceRepository provinceRepository;
     private final WardRepository wardRepository;
+    private final CommonFileRepository commonFileRepository;
 
     @Override
     @Transactional
     public CompanyResponse getCurrentEmployerCompany() {
-        return CompanyResponse.from(getOrCreateCurrentEmployerCompany());
+        return toCompanyResponse(getOrCreateCurrentEmployerCompany());
     }
 
     @Override
@@ -80,28 +84,38 @@ public class CompanyServiceImpl implements CompanyService {
         List<String> activityFieldCodes = normalizeCodeList(request.getActivityFieldCodes());
         String mainActivityCode = normalizeCode(request.getMainActivityCode());
         validateLookupCodes(activityFieldCodes, mainActivityCode);
+        String market = normalizeOptionalCode(request.getMarket());
+        String targetCustomers = normalizeOptionalCode(request.getTargetCustomers());
+        validateOptionalLookupCode(LookupTypes.COMPANY_MARKET, market, ErrorMessage.COMPANY_MARKET_INVALID);
+        validateOptionalLookupCode(LookupTypes.COMPANY_TARGET_CUSTOMER, targetCustomers, ErrorMessage.COMPANY_TARGET_CUSTOMER_INVALID);
+
+        CommonFile logoFile = request.isNoLogo()
+                ? null
+                : validateOptionalFile(request.getLogoFileId(), Set.of(FileType.COMPANY_LOGO));
+        List<CommonFile> imageFiles = validateFileList(request.getImageFileIds(), Set.of(FileType.IMAGE, FileType.COMPANY_COVER));
 
         company.setCompanyType(request.getCompanyType());
         company.setTaxCode(taxCode);
         company.setName(normalize(request.getName()));
         company.setTradeName(resolveTradeName(request));
         company.setTradeNameSameAsRegisteredName(request.isTradeNameSameAsRegisteredName());
-        company.setTradeLicenseUrl(normalizeOptional(request.getTradeLicenseUrl()));
         company.setNoWebsite(request.isNoWebsite());
         company.setWebsite(request.isNoWebsite() ? null : normalizeOptional(request.getWebsite()));
         company.setActivityFieldCodes(activityFieldCodes);
         company.setMainActivityCode(mainActivityCode);
-        company.setMarket(normalizeOptional(request.getMarket()));
-        company.setTargetCustomers(normalizeOptional(request.getTargetCustomers()));
+        company.setMarket(market);
+        company.setTargetCustomers(targetCustomers);
         company.setPhone(normalizeOptional(request.getPhone()));
         company.setAddress(resolveAddress(request.getAddress(), company.getAddress()));
         company.setNoLogo(request.isNoLogo());
-        company.setLogoUrl(request.isNoLogo() ? null : normalizeOptional(request.getLogoUrl()));
+        company.setLogoFileId(logoFile == null ? null : logoFile.getId());
+        company.setLogoUrl(logoFile == null ? null : logoFile.getFilePath());
         company.setDescription(normalize(request.getDescription()));
         company.setEmployeeBenefits(normalizeOptional(request.getEmployeeBenefits()));
-        company.setImageUrls(normalizeList(request.getImageUrls()));
+        company.setImageFileIds(imageFiles.stream().map(CommonFile::getId).collect(Collectors.toCollection(ArrayList::new)));
+        company.setImageUrls(imageFiles.stream().map(CommonFile::getFilePath).collect(Collectors.toCollection(ArrayList::new)));
 
-        return CompanyResponse.from(companyRepository.save(company));
+        return toCompanyResponse(companyRepository.save(company));
     }
 
     @Override
@@ -109,6 +123,9 @@ public class CompanyServiceImpl implements CompanyService {
     public CompanyVerificationRequestResponse submitBusinessRegistration(SubmitCompanyVerificationRequest request) {
         Company company = getOrCreateCurrentEmployerCompany();
         ensureCompanyProfileCompleted(company);
+        CommonFile businessRegistrationFile = requireFile(
+                request.getBusinessRegistrationDocumentFileId(),
+                Set.of(FileType.BUSINESS_REGISTRATION));
 
         if (verificationRequestRepository.existsByCompanyIdAndStatus(company.getId(), CompanyVerificationRequestStatus.PENDING)) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_PENDING);
@@ -116,7 +133,8 @@ public class CompanyServiceImpl implements CompanyService {
 
         CompanyVerificationRequest verificationRequest = verificationRequestRepository.save(CompanyVerificationRequest.builder()
                 .company(company)
-                .businessRegistrationDocumentUrl(normalize(request.getBusinessRegistrationDocumentUrl()))
+                .businessRegistrationDocumentFileId(businessRegistrationFile.getId())
+                .businessRegistrationDocumentUrl(businessRegistrationFile.getFilePath())
                 .status(CompanyVerificationRequestStatus.PENDING)
                 .build());
 
@@ -172,6 +190,14 @@ public class CompanyServiceImpl implements CompanyService {
                 .stream()
                 .map(CompanyVerificationHistoryResponse::from)
                 .toList();
+    }
+
+    private CompanyResponse toCompanyResponse(Company company) {
+        CompanyVerificationRequestResponse latestVerificationRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .map(CompanyVerificationRequestResponse::from)
+                .orElse(null);
+        return CompanyResponse.from(company, latestVerificationRequest);
     }
 
     private CompanyVerificationRequestResponse reviewCompanyVerificationRequest(
@@ -260,11 +286,59 @@ public class CompanyServiceImpl implements CompanyService {
         }
     }
 
+    private void validateOptionalLookupCode(String type, String code, ErrorMessage errorMessage) {
+        if (code == null) {
+            return;
+        }
+
+        if (lookupValueRepository.findByTypeAndCodeInAndActiveTrue(type, List.of(code)).isEmpty()) {
+            throw new BadRequestException(errorMessage);
+        }
+    }
+
+    private CommonFile validateOptionalFile(Long fileId, Set<FileType> allowedTypes) {
+        if (fileId == null) {
+            return null;
+        }
+        return requireFile(fileId, allowedTypes);
+    }
+
+    private CommonFile requireFile(Long fileId, Set<FileType> allowedTypes) {
+        if (fileId == null) {
+            throw new BadRequestException(ErrorMessage.FILE_REQUIRED);
+        }
+
+        CommonFile file = commonFileRepository.findById(fileId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND));
+        if (!isAllowedFileType(file.getType(), allowedTypes)) {
+            throw new BadRequestException(ErrorMessage.FILE_TYPE_INVALID);
+        }
+        return file;
+    }
+
+    private List<CommonFile> validateFileList(List<Long> fileIds, Set<FileType> allowedTypes) {
+        if (fileIds == null || fileIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        return fileIds.stream()
+                .distinct()
+                .map(fileId -> requireFile(fileId, allowedTypes))
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    private boolean isAllowedFileType(FileType fileType, Set<FileType> allowedTypes) {
+        return fileType != null && allowedTypes.contains(fileType);
+    }
+
     private void ensureCompanyProfileCompleted(Company company) {
         if (company.getCompanyType() == null
                 || isBlank(company.getTaxCode())
                 || isBlank(company.getName())
                 || isBlank(company.getMainActivityCode())
+                || isBlank(company.getMarket())
+                || isBlank(company.getTargetCustomers())
+                || isBlank(company.getPhone())
                 || isAddressIncomplete(company.getAddress())
                 || isBlank(company.getDescription())
                 || company.getActivityFieldCodes() == null
@@ -314,17 +388,6 @@ public class CompanyServiceImpl implements CompanyService {
         return new ArrayList<>(normalizedValues);
     }
 
-    private List<String> normalizeList(List<String> values) {
-        if (values == null) {
-            return new ArrayList<>();
-        }
-
-        return values.stream()
-                .map(this::normalizeOptional)
-                .filter(value -> value != null)
-                .collect(Collectors.toCollection(ArrayList::new));
-    }
-
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
@@ -340,6 +403,11 @@ public class CompanyServiceImpl implements CompanyService {
         return normalize(value).toUpperCase(Locale.ROOT);
     }
 
+    private String normalizeOptionalCode(String value) {
+        String normalizedValue = normalizeOptional(value);
+        return normalizedValue == null ? null : normalizeCode(normalizedValue);
+    }
+
     private String normalize(String value) {
         return value.trim();
     }
@@ -351,4 +419,3 @@ public class CompanyServiceImpl implements CompanyService {
         return value.trim();
     }
 }
-

@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0015-allow-email-per-portal
+      author: smart-job
+      changes:
+        - dropUniqueConstraint:
+            tableName: users
+            constraintName: uk_users_email
+        - addUniqueConstraint:
+            tableName: users
+            columnNames: email, role
+            constraintName: uk_users_email_role

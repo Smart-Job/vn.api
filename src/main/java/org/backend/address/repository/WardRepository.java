@@ -12,4 +12,6 @@ public interface WardRepository extends JpaRepository<Ward, Long> {
     Optional<Ward> findByCode(Long code);
 
     List<Ward> findAllByCodeIn(Collection<Long> codes);
+
+    List<Ward> findByProvince_CodeOrderByNameAsc(Long provinceCode);
 }

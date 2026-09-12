@@ -647,7 +647,7 @@
                 },
                 {
                   "type": "text",
-                  "description": "document, avatar, image, faq, resume-video, company-logo, company-cover, post-image, push-notification-image",
+                  "description": "document, avatar, image, faq, resume-video, company-logo, company-cover, business-registration, post-image, push-notification-image",
                   "key": "type",
                   "value": "{{fileType}}"
                 }
@@ -663,10 +663,10 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -716,10 +716,10 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -749,13 +749,13 @@
                 {
                   "type": "file",
                   "src": "",
-                  "description": "Choose PDF/DOC/DOCX/XLS/XLSX",
+                  "description": "Choose PDF/JPG/JPEG/PNG business registration file",
                   "key": "file"
                 },
                 {
                   "type": "text",
                   "key": "type",
-                  "value": "document"
+                  "value": "business-registration"
                 }
               ]
             }
@@ -769,10 +769,10 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -824,11 +824,11 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
-                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageFileId', file.id);",
                   "}"
                 ]
               }
@@ -878,11 +878,11 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
-                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageFileId', file.id);",
                   "}"
                 ]
               }
@@ -932,11 +932,11 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
-                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageFileId', file.id);",
                   "}"
                 ]
               }
@@ -986,11 +986,11 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
-                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
+                  "  if (file.type === 'image' && file.filePath) pm.environment.set('companyImageFileId', file.id);",
                   "}"
                 ]
               }
@@ -1045,10 +1045,10 @@
                   "if (file) {",
                   "  if (file.id) pm.environment.set('fileId', file.id);",
                   "  if (file.filePath) pm.environment.set('filePath', file.filePath);",
-                  "  if (file.filePath) pm.environment.set('businessRegistrationDocumentUrl', file.filePath);",
+                  "  if (file.type === 'business-registration' && file.filePath) pm.environment.set('businessRegistrationDocumentFileId', file.id);",
                   "  if (file.fileName) pm.environment.set('imageName', file.fileName);",
-                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileUrl', file.filePath);",
-                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileUrl', file.filePath);",
+                  "  if (file.type === 'company-logo' && file.filePath) pm.environment.set('logoFileId', file.id);",
+                  "  if (file.type === 'company-cover' && file.filePath) pm.environment.set('coverFileId', file.id);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1210,9 +1210,8 @@
                   "const json = pm.response.json();",
                   "if (json && json.data) {",
                   "  if (json.data.id) pm.environment.set('companyId', json.data.id);",
-                  "  if (json.data.tradeLicenseUrl) pm.environment.set('tradeLicenseFileUrl', json.data.tradeLicenseUrl);",
-                  "  if (json.data.logoUrl) pm.environment.set('logoFileUrl', json.data.logoUrl);",
-                  "  if (json.data.imageUrls && json.data.imageUrls.length) pm.environment.set('companyImageUrl', json.data.imageUrls[0]);",
+                  "  if (json.data.logoFileId) pm.environment.set('logoFileId', json.data.logoFileId);",
+                  "  if (json.data.imageFileIds && json.data.imageFileIds.length) pm.environment.set('companyImageFileId', json.data.imageFileIds[0]);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1242,7 +1241,7 @@
               ]
             },
             "body": {
-              "raw": "{\n  \"companyType\": \"COMPANY\",\n  \"taxCode\": \"{{companyTaxCode}}\",\n  \"name\": \"{{companyName}}\",\n  \"tradeName\": \"{{companyTradeName}}\",\n  \"tradeNameSameAsRegisteredName\": false,\n  \"tradeLicenseUrl\": \"{{tradeLicenseFileUrl}}\",\n  \"website\": \"https://smartjob.example\",\n  \"noWebsite\": false,\n  \"activityFieldCodes\": [\n    \"INFORMATION_TECHNOLOGY\"\n  ],\n  \"mainActivityCode\": \"INFORMATION_TECHNOLOGY\",\n  \"market\": \"Viet Nam\",\n  \"targetCustomers\": \"B2B\",\n  \"phone\": \"0900000000\",\n  \"address\": {\n    \"id\": null,\n    \"detailAddress\": \"123 Nguyen Trai\",\n    \"provinceCode\": {{provinceCode}},\n    \"wardCode\": {{wardCode}},\n    \"longitude\": 106.660172,\n    \"latitude\": 10.762622\n  },\n  \"logoUrl\": \"{{logoFileUrl}}\",\n  \"noLogo\": false,\n  \"description\": \"Cong ty cong nghe dang tuyen dung nhan su chat luong cao.\",\n  \"employeeBenefits\": \"Bao hiem, remote, bonus theo hieu suat.\",\n  \"imageUrls\": [\n    \"{{companyImageUrl}}\"\n  ]\n}",
+              "raw": "{\n  \"companyType\": \"ENTERPRISE\",\n  \"taxCode\": \"{{companyTaxCode}}\",\n  \"name\": \"{{companyName}}\",\n  \"tradeName\": \"{{companyTradeName}}\",\n  \"tradeNameSameAsRegisteredName\": false,\n  \"website\": \"https://smartjob.example\",\n  \"noWebsite\": false,\n  \"activityFieldCodes\": [\n    \"IT_SOFTWARE\"\n  ],\n  \"mainActivityCode\": \"IT_SOFTWARE\",\n  \"market\": \"DOMESTIC\",\n  \"targetCustomers\": \"B2B\",\n  \"phone\": \"0900000000\",\n  \"address\": {\n    \"id\": null,\n    \"detailAddress\": \"123 Nguyen Trai\",\n    \"provinceCode\": {{provinceCode}},\n    \"wardCode\": {{wardCode}},\n    \"longitude\": 106.660172,\n    \"latitude\": 10.762622\n  },\n  \"logoFileId\": {{logoFileId}},\n  \"noLogo\": false,\n  \"description\": \"Cong ty cong nghe dang tuyen dung nhan su chat luong cao.\",\n  \"employeeBenefits\": \"Bao hiem, remote, bonus theo hieu suat.\",\n  \"imageFileIds\": [\n    {{companyImageFileId}}\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1258,9 +1257,8 @@
                   "const json = pm.response.json();",
                   "if (json && json.data) {",
                   "  if (json.data.id) pm.environment.set('companyId', json.data.id);",
-                  "  if (json.data.tradeLicenseUrl) pm.environment.set('tradeLicenseFileUrl', json.data.tradeLicenseUrl);",
-                  "  if (json.data.logoUrl) pm.environment.set('logoFileUrl', json.data.logoUrl);",
-                  "  if (json.data.imageUrls && json.data.imageUrls.length) pm.environment.set('companyImageUrl', json.data.imageUrls[0]);",
+                  "  if (json.data.logoFileId) pm.environment.set('logoFileId', json.data.logoFileId);",
+                  "  if (json.data.imageFileIds && json.data.imageFileIds.length) pm.environment.set('companyImageFileId', json.data.imageFileIds[0]);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1291,7 +1289,7 @@
               ]
             },
             "body": {
-              "raw": "{\n  \"businessRegistrationDocumentUrl\": \"{{businessRegistrationDocumentUrl}}\"\n}",
+              "raw": "{\n  \"businessRegistrationDocumentFileId\": {{businessRegistrationDocumentFileId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1308,7 +1306,7 @@
                   "if (json && json.data) {",
                   "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
                   "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
-                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "  if (json.data.businessRegistrationDocumentFileId) pm.environment.set('businessRegistrationDocumentFileId', json.data.businessRegistrationDocumentFileId);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1362,7 +1360,7 @@
                   "if (json && json.data) {",
                   "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
                   "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
-                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "  if (json.data.businessRegistrationDocumentFileId) pm.environment.set('businessRegistrationDocumentFileId', json.data.businessRegistrationDocumentFileId);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -1411,7 +1409,7 @@
                   "if (json && json.data) {",
                   "  if (json.data.id) pm.environment.set('verificationRequestId', json.data.id);",
                   "  if (json.data.companyId) pm.environment.set('companyId', json.data.companyId);",
-                  "  if (json.data.businessRegistrationDocumentUrl) pm.environment.set('businessRegistrationDocumentUrl', json.data.businessRegistrationDocumentUrl);",
+                  "  if (json.data.businessRegistrationDocumentFileId) pm.environment.set('businessRegistrationDocumentFileId', json.data.businessRegistrationDocumentFileId);",
                   "}"
                 ],
                 "type": "text/javascript"

@@ -63,9 +63,6 @@ public class Company extends SoftDeleteEntity {
     @Column(nullable = false)
     private boolean tradeNameSameAsRegisteredName = false;
 
-    @Column(length = 500)
-    private String tradeLicenseUrl;
-
     @Column(length = 255)
     private String website;
 
@@ -94,6 +91,9 @@ public class Company extends SoftDeleteEntity {
     @JoinColumn(name = "address_id")
     private Address address;
 
+    @Column(name = "logo_file_id")
+    private Long logoFileId;
+
     @Column(length = 500)
     private String logoUrl;
 
@@ -118,4 +118,11 @@ public class Company extends SoftDeleteEntity {
     @OrderColumn(name = "display_order")
     @Column(name = "image_url", length = 500, nullable = false)
     private List<String> imageUrls = new ArrayList<>();
+
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(name = "company_image_files", joinColumns = @JoinColumn(name = "company_id"))
+    @OrderColumn(name = "display_order")
+    @Column(name = "file_id", nullable = false)
+    private List<Long> imageFileIds = new ArrayList<>();
 }

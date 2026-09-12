@@ -13,6 +13,7 @@ public class CompanyVerificationRequestResponse {
 
     private Long id;
     private Long companyId;
+    private Long businessRegistrationDocumentFileId;
     private String businessRegistrationDocumentUrl;
     private CompanyVerificationRequestStatus status;
     private Instant submittedAt;
@@ -27,6 +28,7 @@ public class CompanyVerificationRequestResponse {
         return CompanyVerificationRequestResponse.builder()
                 .id(request.getId())
                 .companyId(request.getCompany().getId())
+                .businessRegistrationDocumentFileId(request.getBusinessRegistrationDocumentFileId())
                 .businessRegistrationDocumentUrl(request.getBusinessRegistrationDocumentUrl())
                 .status(request.getStatus())
                 .submittedAt(request.getSubmittedAt())

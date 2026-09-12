@@ -14,5 +14,6 @@ public class FileLimitsResponse {
     private Long maxTotalFileSize;
     private List<String> allowedDocumentExtensions;
     private List<String> allowedImageExtensions;
+    private List<String> allowedBusinessRegistrationExtensions;
     private List<String> allowedVideoExtensions;
 }

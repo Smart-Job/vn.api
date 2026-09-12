@@ -46,7 +46,7 @@ public final class FileUtil {
         }
     }
 
-    public static boolean isAllowedExtension(FileType fileType, String extension, Set<String> documents, Set<String> images, Set<String> videos) {
+    public static boolean isAllowedExtension(FileType fileType, String extension, Set<String> documents, Set<String> images, Set<String> businessRegistrations, Set<String> videos) {
         if (extension == null || extension.isBlank()) {
             return false;
         }
@@ -54,6 +54,9 @@ public final class FileUtil {
         String normalizedExtension = extension.toLowerCase(Locale.ROOT);
         if (fileType == FileType.DOCUMENT) {
             return contains(documents, normalizedExtension);
+        }
+        if (fileType == FileType.BUSINESS_REGISTRATION) {
+            return contains(businessRegistrations, normalizedExtension);
         }
         if (fileType == FileType.RESUME_VIDEO) {
             return contains(videos, normalizedExtension);
@@ -78,4 +81,3 @@ public final class FileUtil {
         return values.stream().anyMatch(item -> item != null && item.trim().equalsIgnoreCase(value));
     }
 }
-

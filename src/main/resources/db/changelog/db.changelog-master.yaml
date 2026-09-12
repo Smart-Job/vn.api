@@ -27,3 +27,11 @@ databaseChangeLog:
       file: db/changelog/changes/0013-create-common-files.yaml
   - include:
       file: db/changelog/changes/0014-add-lookup-value-english.yaml
+  - include:
+      file: db/changelog/changes/0015-allow-email-per-portal.yaml
+  - include:
+      file: db/changelog/changes/0016-add-company-profile-lookups.yaml
+  - include:
+      file: db/changelog/changes/0017-add-company-file-references.yaml
+  - include:
+      file: db/changelog/changes/0018-create-employer-posts.yaml
