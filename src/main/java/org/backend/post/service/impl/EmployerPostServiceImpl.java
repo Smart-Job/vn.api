@@ -186,25 +186,12 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setMaxExperience(request.getMaxExperience());
         validateExperienceRange(post.getMinExperience(), post.getMaxExperience());
         post.setExperienceLevelCode(validateOptionalLookupCode(request.getExperienceLevelCode(), LookupTypes.POST_EXPERIENCE_LEVEL));
-        post.setStartTime(request.getStartTime());
-        post.setEndTime(request.getEndTime());
-        validateTimeRange(post.getStartTime(), post.getEndTime());
-        post.setWorkingHourPerDay(request.getWorkingHourPerDay());
-        post.setWorkingDayCodes(normalizeCodeList(request.getWorkingDayCodes()));
-        post.setWorkingShiftCodes(normalizeCodeList(request.getWorkingShiftCodes()));
         post.setSkillCodes(validateLookupCodes(request.getSkillCodes(), LookupTypes.POST_SKILL));
         post.setBenefitCodes(validateLookupCodes(request.getBenefitCodes(), LookupTypes.POST_BENEFIT));
         post.setJobPositionCode(validateOptionalLookupCode(request.getJobPositionCode(), LookupTypes.POST_JOB_POSITION));
-        post.setLanguageCodes(validateLookupCodes(request.getLanguageCodes(), LookupTypes.POST_LANGUAGE));
-        post.setIndustryCode(validateOptionalLookupCode(request.getIndustryCode(), LookupTypes.POST_INDUSTRY));
-        post.setRequiredDocumentCodes(validateLookupCodes(request.getRequiredDocumentCodes(), LookupTypes.POST_REQUIRED_DOCUMENT));
-        post.setWorkConditionCodes(validateLookupCodes(request.getWorkConditionCodes(), LookupTypes.POST_WORK_CONDITION));
-        post.setWorkEquipmentCodes(validateLookupCodes(request.getWorkEquipmentCodes(), LookupTypes.POST_WORK_EQUIPMENT));
         post.setReceiveNotifyNewApplication(request.isReceiveNotifyNewApplication());
         post.setShowContactInformation(request.isShowContactInformation());
-        post.setAutoApproveApplication(request.isAutoApproveApplication());
         post.setExpireDate(request.getExpireDate());
-        post.setPayrollCycle(normalizeOptional(request.getPayrollCycle()));
         post.setLocation(resolveLocation(request.getLocation(), create ? company.getAddress() : post.getLocation()));
         applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus());
     }
@@ -307,7 +294,6 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 || post.getPositions() <= 0) {
             throw new BadRequestException(ErrorMessage.EMPLOYER_POST_MISSING_REQUIRED_INFORMATION);
         }
-        validateTimeRange(post.getStartTime(), post.getEndTime());
         validateSalary(toSalaryRequest(post.getSalary()));
     }
 
@@ -435,23 +421,12 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 lookupResponse(LookupTypes.POST_EXPERIENCE_LEVEL, post.getExperienceLevelCode()),
                 lookupResponses(LookupTypes.POST_SKILL, post.getSkillCodes()),
                 lookupResponses(LookupTypes.POST_BENEFIT, post.getBenefitCodes()),
-                lookupResponse(LookupTypes.POST_JOB_POSITION, post.getJobPositionCode()),
-                lookupResponses(LookupTypes.POST_LANGUAGE, post.getLanguageCodes()),
-                lookupResponse(LookupTypes.POST_INDUSTRY, post.getIndustryCode()),
-                lookupResponses(LookupTypes.POST_REQUIRED_DOCUMENT, post.getRequiredDocumentCodes()),
-                lookupResponses(LookupTypes.POST_WORK_CONDITION, post.getWorkConditionCodes()),
-                lookupResponses(LookupTypes.POST_WORK_EQUIPMENT, post.getWorkEquipmentCodes()));
+                lookupResponse(LookupTypes.POST_JOB_POSITION, post.getJobPositionCode()));
     }
 
     private void validateExperienceRange(Integer minExperience, Integer maxExperience) {
         if (minExperience != null && maxExperience != null && minExperience > maxExperience) {
             throw new BadRequestException(ErrorMessage.EMPLOYER_POST_EXPERIENCE_RANGE_INVALID);
-        }
-    }
-
-    private void validateTimeRange(Instant startTime, Instant endTime) {
-        if (startTime != null && endTime != null && !startTime.isBefore(endTime)) {
-            throw new BadRequestException(ErrorMessage.EMPLOYER_POST_TIME_RANGE_INVALID);
         }
     }
 

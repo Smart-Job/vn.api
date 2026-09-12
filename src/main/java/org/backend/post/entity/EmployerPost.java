@@ -86,25 +86,6 @@ public class EmployerPost extends SoftDeleteEntity {
     @Column(name = "experience_level_code", length = 50)
     private String experienceLevelCode;
 
-    @Column(name = "start_time")
-    private Instant startTime;
-
-    @Column(name = "end_time")
-    private Instant endTime;
-
-    @Column(name = "working_hour_per_day")
-    private Integer workingHourPerDay;
-
-    @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "working_day_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> workingDayCodes = new ArrayList<>();
-
-    @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "working_shift_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> workingShiftCodes = new ArrayList<>();
-
     @Builder.Default
     @Convert(converter = StringListJsonConverter.class)
     @Column(name = "skill_codes", columnDefinition = "TEXT", nullable = false)
@@ -119,43 +100,6 @@ public class EmployerPost extends SoftDeleteEntity {
     private String jobPositionCode;
 
     @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "language_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> languageCodes = new ArrayList<>();
-
-    @Column(name = "industry_code", length = 50)
-    private String industryCode;
-
-    @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "required_document_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> requiredDocumentCodes = new ArrayList<>();
-
-    @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "work_condition_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> workConditionCodes = new ArrayList<>();
-
-    @Builder.Default
-    @Convert(converter = StringListJsonConverter.class)
-    @Column(name = "work_equipment_codes", columnDefinition = "TEXT", nullable = false)
-    private List<String> workEquipmentCodes = new ArrayList<>();
-
-    @Builder.Default
-    @Column(name = "is_feature_job", nullable = false)
-    private boolean featureJob = false;
-
-    @Column(name = "feature_duration")
-    private Integer featureDuration;
-
-    @Column(name = "feature_start_time")
-    private Instant featureStartTime;
-
-    @Builder.Default
-    @Column(name = "urgent_hiring", nullable = false)
-    private boolean urgentHiring = false;
-
-    @Builder.Default
     @Column(name = "receive_notify_new_application", nullable = false)
     private boolean receiveNotifyNewApplication = false;
 
@@ -163,23 +107,14 @@ public class EmployerPost extends SoftDeleteEntity {
     @Column(name = "show_contact_information", nullable = false)
     private boolean showContactInformation = false;
 
-    @Builder.Default
-    @Column(name = "auto_approve_application", nullable = false)
-    private boolean autoApproveApplication = false;
-
     @Column(name = "active_date")
     private Instant activeDate;
 
     @Column(name = "expire_date")
     private Instant expireDate;
 
-    @Column(name = "payroll_cycle", length = 50)
-    private String payrollCycle;
-
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private PostStatus status = PostStatus.DRAFT;
 }
-
-
