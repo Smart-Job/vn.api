@@ -57,6 +57,8 @@ databaseChangeLog:
   - changeSet:
       id: 0018-create-employer-posts
       author: smart-job
+      validCheckSum:
+        - 9:437363359c8269a75448cf6823a6b7e4
       changes:
         - createTable:
             tableName: employer_posts
@@ -197,6 +199,8 @@ databaseChangeLog:
   - changeSet:
       id: 0018-seed-employer-post-lookups
       author: smart-job
+      validCheckSum:
+        - 9:cd8a77ba3b3e02abba17c0f934a290c7
       changes:
         - insert:
             tableName: lookup_values
