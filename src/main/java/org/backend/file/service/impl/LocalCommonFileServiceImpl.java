@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.file.config.FileStorageProperties;
 import org.backend.file.dto.response.FileLimitsResponse;
@@ -14,6 +15,7 @@ import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
 import org.backend.file.service.CommonFileService;
+import org.backend.file.service.FileUrlResolver;
 import org.backend.file.util.FileUtil;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -28,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -48,6 +51,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     private final CommonFileRepository fileRepository;
     private final FileStorageProperties fileStorageProperties;
+    private final FileUrlResolver fileUrlResolver;
 
     @Override
     @Transactional
@@ -98,8 +102,9 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     @Override
     @Transactional(readOnly = true)
     public CommonFile getByFilePath(String filePath) {
-        return fileRepository.findFirstByFilePath(filePath)
-                .or(() -> fileRepository.findFirstByStoragePath(filePath))
+        String normalizedFilePath = normalizeLookupPath(filePath);
+        return fileRepository.findFirstByFilePath(normalizedFilePath)
+                .or(() -> fileRepository.findFirstByStoragePath(normalizedFilePath))
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND));
     }
 
@@ -111,19 +116,19 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
         if (!FileType.isImageFile(file.getType())) {
             throw new BadRequestException(ErrorMessage.FILE_NOT_IMAGE);
         }
-        return file.getFilePath();
+        return fileUrlResolver.toAbsoluteUrl(file.getFilePath());
     }
 
     @Override
     public FileResponse toFileResponse(CommonFile file) {
-        return FileResponse.from(file);
+        return FileResponse.from(file, fileUrlResolver.toAbsoluteUrl(file == null ? null : file.getFilePath()));
     }
 
     @Override
     public ListFileResponse toListFileResponse(List<CommonFile> files) {
         List<FileResponse> responses = files == null
                 ? List.of()
-                : files.stream().map(FileResponse::from).toList();
+                : files.stream().map(this::toFileResponse).toList();
         return ListFileResponse.builder().files(responses).build();
     }
 
@@ -144,7 +149,16 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     @Override
     public String generateAccessUrl(String filePath, Integer expiresInSeconds, boolean download, String fileName) {
         CommonFile file = getByFilePath(filePath);
-        return buildFilePath(file.getId()) + (download ? "?download=true" : "");
+        String accessUrl = fileUrlResolver.toAbsoluteUrl(buildFilePath(file.getId()));
+        return accessUrl + (download ? "?download=true" : "");
+    }
+
+    @Override
+    public void ensureDownloadAllowed(CommonFile file) {
+        if (isPublicImage(file) || hasAuthenticatedUser()) {
+            return;
+        }
+        throw new UnauthorizedException();
     }
 
     @Override
@@ -276,6 +290,38 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
             prefix = "/api/v1/files";
         }
         return prefix.replaceAll("/+$", "") + "/" + fileId + "/download";
+    }
+
+    private boolean isPublicImage(CommonFile file) {
+        if (file == null || !FileType.isImageFile(file.getType())) {
+            return false;
+        }
+        String contentType = file.getContentType();
+        return contentType == null || contentType.isBlank() || contentType.toLowerCase().startsWith("image/");
+    }
+
+    private boolean hasAuthenticatedUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof CurrentUserPrincipal;
+    }
+
+    private String normalizeLookupPath(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            return filePath;
+        }
+        String normalizedPath = filePath.trim();
+        int queryIndex = normalizedPath.indexOf('?');
+        if (queryIndex >= 0) {
+            normalizedPath = normalizedPath.substring(0, queryIndex);
+        }
+        if (normalizedPath.startsWith("http://") || normalizedPath.startsWith("https://")) {
+            try {
+                normalizedPath = URI.create(normalizedPath).getPath();
+            } catch (IllegalArgumentException exception) {
+                throw new BadRequestException(ErrorMessage.FILE_PATH_INVALID);
+            }
+        }
+        return normalizedPath;
     }
 
     private String cleanOriginalFilename(String originalFilename) {

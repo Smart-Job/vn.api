@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh-token").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/auth/verify-email",
-                                "/api/v1/lookups/**").permitAll()
+                                "/api/v1/lookups/**",
+                                "/api/v1/files/*/download").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

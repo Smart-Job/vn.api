@@ -30,6 +30,8 @@ public interface CommonFileService {
 
     Resource loadAsResource(CommonFile file);
 
+    void ensureDownloadAllowed(CommonFile file);
+
     String generateAccessUrl(String filePath, Integer expiresInSeconds, boolean download, String fileName);
 
     void deleteFiles(Set<CommonFile> files);

@@ -81,6 +81,7 @@ public class FileUploadController {
             @PathVariable Long id,
             @RequestParam(value = "download", defaultValue = "false") boolean download) {
         CommonFile file = fileService.getById(id);
+        fileService.ensureDownloadAllowed(file);
         Resource resource = fileService.loadAsResource(file);
         ContentDisposition disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
                 .filename(file.getFileName(), StandardCharsets.UTF_8)
