@@ -5,8 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
-import org.backend.common.exception.UnauthorizedException;
-import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.file.config.FileStorageProperties;
 import org.backend.file.dto.response.FileLimitsResponse;
 import org.backend.file.dto.response.FileResponse;
@@ -17,11 +15,10 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.file.service.CommonFileService;
 import org.backend.file.service.FileUrlResolver;
 import org.backend.file.util.FileUtil;
+import org.backend.user.service.UserService;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -52,6 +49,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     private final CommonFileRepository fileRepository;
     private final FileStorageProperties fileStorageProperties;
     private final FileUrlResolver fileUrlResolver;
+    private final UserService userService;
 
     @Override
     @Transactional
@@ -155,10 +153,10 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
-        if (isPublicImage(file) || hasAuthenticatedUser()) {
+        if (isPublicImage(file)) {
             return;
         }
-        throw new UnauthorizedException();
+        userService.getCurrentUserLogin();
     }
 
     @Override
@@ -300,11 +298,6 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
         return contentType == null || contentType.isBlank() || contentType.toLowerCase().startsWith("image/");
     }
 
-    private boolean hasAuthenticatedUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null && authentication.getPrincipal() instanceof CurrentUserPrincipal;
-    }
-
     private String normalizeLookupPath(String filePath) {
         if (filePath == null || filePath.isBlank()) {
             return filePath;
@@ -341,11 +334,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     }
 
     private String getCurrentUserPathSegment() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            return "anonymous";
-        }
-        return "user-" + principal.id();
+        return "user-" + userService.getCurrentUserLogin().getId();
     }
 
     private record StoredFile(String storagePath, String storedFileName) {

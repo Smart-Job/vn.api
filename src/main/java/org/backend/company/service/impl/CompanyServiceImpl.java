@@ -15,7 +15,6 @@ import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.response.PageResponse;
-import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.company.dto.request.ApproveCompanyVerificationRequest;
 import org.backend.company.dto.request.RejectCompanyVerificationRequest;
 import org.backend.company.dto.request.SubmitCompanyVerificationRequest;
@@ -44,12 +43,10 @@ import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
-import org.backend.user.repository.UserRepository;
+import org.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -70,7 +67,7 @@ public class CompanyServiceImpl implements CompanyService {
     private final LookupValueRepository lookupValueRepository;
     private final CompanyVerificationRequestRepository verificationRequestRepository;
     private final CompanyVerificationHistoryRepository verificationHistoryRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final AddressRepository addressRepository;
     private final ProvinceRepository provinceRepository;
     private final WardRepository wardRepository;
@@ -315,7 +312,7 @@ public class CompanyServiceImpl implements CompanyService {
             CompanyVerificationStatus newCompanyStatus,
             String rejectionReason,
             String note) {
-        User reviewer = getRequiredCurrentUser();
+        User reviewer = userService.getCurrentUserLogin();
         CompanyVerificationRequest verificationRequest = verificationRequestRepository.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
 
@@ -362,22 +359,12 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     private User getRequiredCurrentEmployer() {
-        User user = getRequiredCurrentUser();
+        User user = userService.getCurrentUserLogin();
         if (user.getRole() != UserRole.EMPLOYER) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
         }
 
         return user;
-    }
-
-    private User getRequiredCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
-        }
-
-        return userRepository.findById(principal.id())
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
     private void validateLookupCodes(List<String> activityFieldCodes, String mainActivityCode) {

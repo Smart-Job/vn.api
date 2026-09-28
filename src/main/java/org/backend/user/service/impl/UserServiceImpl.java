@@ -2,6 +2,9 @@ package org.backend.user.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.backend.common.exception.ErrorMessage;
+import org.backend.common.exception.UnauthorizedException;
+import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.permission.entity.Permission;
 import org.backend.permission.repository.PermissionRepository;
 import org.backend.role.entity.Role;
@@ -13,6 +16,8 @@ import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
 import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +78,18 @@ public class UserServiceImpl implements UserService {
         userRepository.save(admin);
         createDefaultUserSetting(admin);
         log.info("Admin account created: {}", email);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public User getCurrentUserLogin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
+            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
+        }
+
+        return userRepository.findByIdWithRolesAndPermissions(principal.id())
+                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
     private void createDefaultUserSetting(User user) {

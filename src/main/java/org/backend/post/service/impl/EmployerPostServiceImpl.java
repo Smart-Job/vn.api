@@ -14,7 +14,6 @@ import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ForbiddenException;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.exception.UnauthorizedException;
-import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
@@ -39,14 +38,12 @@ import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.service.EmployerPostService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
-import org.backend.user.repository.UserRepository;
+import org.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -72,7 +69,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     private final EmployerPostRepository employerPostRepository;
     private final CompanyRepository companyRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final LookupValueRepository lookupValueRepository;
     private final AddressRepository addressRepository;
     private final ProvinceRepository provinceRepository;
@@ -337,21 +334,11 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     }
 
     private User getRequiredCurrentEmployer() {
-        User user = getRequiredCurrentUser();
+        User user = userService.getCurrentUserLogin();
         if (user.getRole() != UserRole.EMPLOYER) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
         }
         return user;
-    }
-
-    private User getRequiredCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
-        }
-
-        return userRepository.findById(principal.id())
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
     }
 
     private List<String> validateLookupCodes(List<String> values, String type) {

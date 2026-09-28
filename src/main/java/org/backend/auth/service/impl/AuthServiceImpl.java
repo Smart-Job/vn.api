@@ -20,7 +20,6 @@ import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.UnauthorizedException;
-import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.common.security.JwtService;
 import org.backend.company.dto.response.CompanyResponse;
 import org.backend.company.entity.Company;
@@ -30,8 +29,7 @@ import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
 import org.backend.user.repository.UserSettingRepository;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.backend.user.service.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +44,7 @@ import java.util.List;
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository userRepository;
+    private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -57,6 +56,7 @@ public class AuthServiceImpl implements AuthService {
 
     public AuthServiceImpl(
             UserRepository userRepository,
+            UserService userService,
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
@@ -66,6 +66,7 @@ public class AuthServiceImpl implements AuthService {
             UserSettingRepository userSettingRepository,
             CompanyRepository companyRepository) {
         this.userRepository = userRepository;
+        this.userService = userService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -178,19 +179,19 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void logout() {
-        refreshTokenRepository.deleteByUser(getRequiredCurrentUser());
+        refreshTokenRepository.deleteByUser(userService.getCurrentUserLogin());
     }
 
     @Override
     @Transactional(readOnly = true)
     public CurrentUserResponse getCurrentUser() {
-        return CurrentUserResponse.from(getRequiredCurrentUserWithRolesAndPermissions());
+        return CurrentUserResponse.from(userService.getCurrentUserLogin());
     }
 
     @Override
     @Transactional(readOnly = true)
     public AuthResponse getCurrentEmployer() {
-        User user = getRequiredCurrentUserWithRolesAndPermissions();
+        User user = userService.getCurrentUserLogin();
         if (user.getRole() != UserRole.EMPLOYER) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_EMPLOYER_ACCOUNT);
         }
@@ -206,7 +207,7 @@ public class AuthServiceImpl implements AuthService {
     public void changePassword(ChangePasswordRequest request) {
         validatePasswordConfirmation(request.getNewPassword(), request.getConfirmPassword());
 
-        User user = getRequiredCurrentUser();
+        User user = userService.getCurrentUserLogin();
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BadRequestException(ErrorMessage.AUTH_CURRENT_PASSWORD_INVALID);
         }
@@ -351,25 +352,6 @@ public class AuthServiceImpl implements AuthService {
                 .providerUserId(scopedProviderUserId)
                 .email(email)
                 .build());
-    }
-
-    private User getRequiredCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
-        }
-
-        return userRepository.findById(principal.id())
-                .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
-    }
-
-    private User getRequiredCurrentUserWithRolesAndPermissions() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            throw new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED);
-        }
-
-        return getUserWithRolesAndPermissions(principal.id());
     }
 
     private User getUserWithRolesAndPermissions(Long userId) {

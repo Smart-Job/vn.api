@@ -8,7 +8,6 @@ import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ForbiddenException;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
-import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.role.entity.Role;
@@ -20,11 +19,10 @@ import org.backend.user.admin.service.AdminUserManagementService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
+import org.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -39,6 +37,7 @@ import java.util.Optional;
 public class AdminUserManagementServiceImpl implements AdminUserManagementService {
 
     private final UserRepository userRepository;
+    private final UserService userService;
     private final CompanyRepository companyRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
@@ -182,21 +181,11 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     }
 
     private boolean isCurrentUser(User user) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null
-                && authentication.getPrincipal() instanceof CurrentUserPrincipal principal
-                && user.getId().equals(principal.id());
+        return user.getId().equals(userService.getCurrentUserLogin().getId());
     }
 
     private boolean currentUserHasSuperAdminRole() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
-            return false;
-        }
-
-        return userRepository.findWithRolesById(principal.id())
-                .map(this::hasSuperAdminRole)
-                .orElse(false);
+        return hasSuperAdminRole(userService.getCurrentUserLogin());
     }
 
     private boolean hasSuperAdminRole(User user) {
