@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0025-remove-resume-locale
+      author: smart-job
+      changes:
+        - sql:
+            sql: ALTER TABLE resume_versions DROP COLUMN locale;
+      rollback:
+        - sql:
+            sql: ALTER TABLE resume_versions ADD COLUMN locale VARCHAR(10) NOT NULL DEFAULT 'vi';

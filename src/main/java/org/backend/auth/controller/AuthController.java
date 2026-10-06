@@ -80,6 +80,12 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.loginEmployer(request), "AUTH_EMPLOYER_LOGIN_SUCCESS"));
     }
 
+    @Operation(summary = "Admin login", description = "Login with an admin account")
+    @PostMapping("/admin/login")
+    public ResponseEntity<ApiResponse<AuthResponse>> loginAdmin(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.loginAdmin(request), "AUTH_LOGIN_SUCCESS"));
+    }
+
     @Operation(summary = "Login with Google", description = "Login with Google ID token. If email exists, Google account will be linked to that user.")
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Google login successful",

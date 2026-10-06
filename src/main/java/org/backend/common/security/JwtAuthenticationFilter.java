@@ -48,6 +48,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/v1/auth/employer/register",
             "/api/v1/auth/login",
             "/api/v1/auth/employer/login",
+            "/api/v1/auth/admin/login",
             "/api/v1/auth/google",
             "/api/v1/auth/refresh-token",
             "/api/v1/auth/verify-email"

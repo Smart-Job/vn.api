@@ -1,0 +1,37 @@
+package org.backend.resume.repository;
+
+import jakarta.persistence.LockModeType;
+import org.backend.resume.entity.Resume;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+
+public interface ResumeRepository extends JpaRepository<Resume, Long> {
+    Optional<Resume> findByIdAndUser_Id(Long id, Long userId);
+
+    @Query("""
+            SELECT r FROM Resume r
+            JOIN r.currentVersion v
+            JOIN v.templateRevision revision
+            JOIN revision.template template
+            WHERE r.user.id = :userId
+              AND (:keyword IS NULL OR LOWER(r.title) LIKE CONCAT('%', :keyword, '%'))
+              AND (:primary IS NULL OR r.primary = :primary)
+              AND (:templateCode IS NULL OR template.code = :templateCode)
+            """)
+    Page<Resume> searchOwned(@Param("userId") Long userId,
+                             @Param("keyword") String keyword,
+                             @Param("primary") Boolean primary,
+                             @Param("templateCode") String templateCode,
+                             Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Resume r WHERE r.id = :id AND r.user.id = :userId")
+    Optional<Resume> findOwnedForUpdate(@Param("id") Long id, @Param("userId") Long userId);
+    long countByUser_Id(Long userId);
+    List<Resume> findByUser_IdOrderByLastModifiedAtDesc(Long userId);
+    Optional<Resume> findByUser_IdAndPrimaryTrue(Long userId);
+}

@@ -50,5 +50,8 @@ public class CommonFile extends SoftDeleteEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 50)
     private FileType type;
+
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
 }
 

@@ -18,6 +18,8 @@ public interface AuthService {
 
     AuthResponse loginEmployer(LoginRequest request);
 
+    AuthResponse loginAdmin(LoginRequest request);
+
     AuthResponse loginWithGoogle(GoogleLoginRequest request);
 
     AuthResponse refreshToken(RefreshTokenRequest request);

@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0022-add-private-resume-avatar-owner
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: common_files
+            columns:
+              - column: { name: owner_user_id, type: BIGINT }
+        - addForeignKeyConstraint:
+            baseTableName: common_files
+            baseColumnNames: owner_user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            constraintName: fk_common_files_owner_user
+        - createIndex:
+            tableName: common_files
+            indexName: idx_common_files_owner_user
+            columns:
+              - column: { name: owner_user_id }
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: common_files
+            constraintName: fk_common_files_owner_user
+        - dropIndex:
+            tableName: common_files
+            indexName: idx_common_files_owner_user
+        - dropColumn:
+            tableName: common_files
+            columnName: owner_user_id

@@ -9,6 +9,7 @@ import org.backend.permission.permissions.PermissionPermission;
 import org.backend.permission.permissions.UserPermission;
 import org.backend.permission.repository.PermissionRepository;
 import org.backend.role.permissions.RolePermission;
+import org.backend.resume.permissions.ResumePermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +47,8 @@ public class PermissionSeedingJob {
                         Arrays.stream(UserPermission.values()),
                         Arrays.stream(RolePermission.values()),
                         Arrays.stream(PermissionPermission.values()),
-                        Arrays.stream(CompanyPermission.values()))
+                        Arrays.stream(CompanyPermission.values()),
+                        Arrays.stream(ResumePermission.values()))
                 .flatMap(stream -> stream)
                 .toArray(AppPermission[]::new);
     }

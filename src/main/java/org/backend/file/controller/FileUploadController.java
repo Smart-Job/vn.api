@@ -70,8 +70,10 @@ public class FileUploadController {
     @Operation(summary = "Get file metadata", description = "Get uploaded file metadata by ID")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<FileResponse>> getFile(@PathVariable Long id) {
+        CommonFile file = fileService.getById(id);
+        fileService.ensureDownloadAllowed(file);
         return ResponseEntity.ok(ApiResponse.success(
-                fileService.toFileResponse(fileService.getById(id)),
+                fileService.toFileResponse(file),
                 "FILE_DETAIL_SUCCESS"));
     }
 

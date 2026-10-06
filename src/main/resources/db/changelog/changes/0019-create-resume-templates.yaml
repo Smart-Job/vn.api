@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0019-create-resume-templates
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE resume_templates (
+                id BIGSERIAL PRIMARY KEY,
+                code VARCHAR(50) NOT NULL UNIQUE,
+                name VARCHAR(100) NOT NULL,
+                name_en VARCHAR(100),
+                description VARCHAR(255),
+                description_en VARCHAR(255),
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                display_order INT NOT NULL DEFAULT 0,
+                current_revision_id BIGINT,
+                created_by VARCHAR(100),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_modified_by VARCHAR(100),
+                last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                is_deleted BOOLEAN NOT NULL DEFAULT FALSE
+              );
+              CREATE TABLE resume_template_revisions (
+                id BIGSERIAL PRIMARY KEY,
+                template_id BIGINT NOT NULL REFERENCES resume_templates(id),
+                revision_no INT NOT NULL,
+                template_html TEXT NOT NULL,
+                thumbnail_file_id BIGINT REFERENCES common_files(id),
+                created_by VARCHAR(100),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_modified_by VARCHAR(100),
+                last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uk_resume_template_revision UNIQUE (template_id, revision_no)
+              );
+              ALTER TABLE resume_templates ADD CONSTRAINT fk_resume_template_current_revision
+                FOREIGN KEY (current_revision_id) REFERENCES resume_template_revisions(id);
+              CREATE INDEX idx_resume_templates_active ON resume_templates(active, display_order);
+              INSERT INTO resume_templates(code, name, name_en, active, display_order)
+                VALUES ('basic', 'Cơ bản', 'Basic', TRUE, 10);
+              INSERT INTO resume_template_revisions(template_id, revision_no, template_html)
+                SELECT id, 1, '<div class="cv-page" data-cv-format="1"><style>.cv-page{font-family:Arial,sans-serif;padding:12mm}</style><section data-section-code="PERSONAL"><h1 data-field="profile.fullName"></h1><p data-field="profile.headline"></p></section><section data-section-code="SUMMARY"><div data-field="profile.summary"></div></section><section data-section-code="EXPERIENCE"><article data-repeat="experiences"><strong data-field="companyName"></strong><span data-field="position"></span></article></section><section data-section-code="EDUCATION"><article data-repeat="educations"><strong data-field="schoolName"></strong></article></section><section data-section-code="SKILL"><div data-repeat="skillGroups"><span data-field="name"></span></div></section></div>'
+                FROM resume_templates WHERE code = 'basic';
+              UPDATE resume_templates SET current_revision_id =
+                (SELECT id FROM resume_template_revisions WHERE template_id = resume_templates.id AND revision_no = 1)
+                WHERE code = 'basic';
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              DROP TABLE resume_template_revisions CASCADE;
+              DROP TABLE resume_templates CASCADE;
+            splitStatements: true

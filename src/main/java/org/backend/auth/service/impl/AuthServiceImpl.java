@@ -129,6 +129,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public AuthResponse loginAdmin(LoginRequest request) {
+        return loginWithPassword(request, UserRole.ADMIN);
+    }
+
+    @Override
+    @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
         GoogleUserInfo googleUser = googleIdentityService.verifyIdToken(request.getIdToken());
 

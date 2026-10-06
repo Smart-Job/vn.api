@@ -1,0 +1,70 @@
+<div class="cv-page" data-cv-format="1">
+  <style>
+    .cv-page {
+      box-sizing: border-box;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 20mm;
+      background: #fff;
+      color: #243041;
+      font: 14px/1.5 Arial, sans-serif;
+    }
+    .cv-page header { border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+    .cv-page h1 { margin: 0; font-size: 28px; }
+    .cv-page h2 { margin: 24px 0 8px; color: #1d4ed8; font-size: 16px; }
+    .cv-page h3 { margin: 0; font-size: 14px; }
+    .cv-page p { margin: 4px 0; }
+    .cv-page article { margin: 12px 0; }
+    .cv-page ul { margin: 6px 0; padding-left: 20px; }
+    .cv-page .muted { color: #64748b; }
+    @media print {
+      .cv-page { margin: 0; padding: 16mm; }
+    }
+  </style>
+
+  <header data-section-code="PERSONAL">
+    <h1 data-field="profile.fullName">Nguyễn Văn A</h1>
+    <p data-field="profile.headline">Backend Developer</p>
+    <p class="muted">
+      <span data-field="profile.email">nguyenvana@example.com</span>
+      · <span data-field="profile.phone">090 123 4567</span>
+      · <span data-field="profile.locationText">TP. Hồ Chí Minh</span>
+    </p>
+  </header>
+
+  <section data-section-code="SUMMARY">
+    <h2>Giới thiệu</h2>
+    <div data-field="profile.summary">Có kinh nghiệm xây dựng API bằng Java và Spring Boot.</div>
+  </section>
+
+  <section data-section-code="EXPERIENCE">
+    <h2>Kinh nghiệm làm việc</h2>
+    <article data-repeat="experiences">
+      <h3 data-field="position">Backend Developer</h3>
+      <p data-field="companyName">Công ty A</p>
+      <p class="muted">
+        <span data-field="startDate">2023-06</span> –
+        <span data-field="endDate">Hiện tại</span>
+      </p>
+      <div data-field="description">Phát triển API cho hệ thống tuyển dụng.</div>
+    </article>
+  </section>
+
+  <section data-section-code="SKILL">
+    <h2>Kỹ năng</h2>
+    <ul>
+      <li data-repeat="skills" data-field="name">Java</li>
+    </ul>
+  </section>
+
+  <section data-section-code="ADDITIONAL_INFO">
+    <h2>Thông tin thêm</h2>
+    <ul>
+      <li data-repeat="sectionItems.ADDITIONAL_INFO">
+        <strong data-field="title">Giấy phép lái xe</strong>:
+        <span data-field="description">Hạng B2</span>
+      </li>
+    </ul>
+  </section>
+</div>

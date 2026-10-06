@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0020-create-resume-sections
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE resume_sections (
+                id BIGSERIAL PRIMARY KEY,
+                code VARCHAR(50) NOT NULL UNIQUE,
+                kind VARCHAR(20) NOT NULL,
+                name VARCHAR(100) NOT NULL,
+                name_en VARCHAR(100),
+                description VARCHAR(255),
+                description_en VARCHAR(255),
+                icon VARCHAR(50),
+                required BOOLEAN NOT NULL DEFAULT FALSE,
+                max_items INT NOT NULL DEFAULT 20,
+                title_label VARCHAR(100),
+                title_label_en VARCHAR(100),
+                subtitle_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                subtitle_label VARCHAR(100),
+                subtitle_label_en VARCHAR(100),
+                date_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                url_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                description_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                display_order INT NOT NULL DEFAULT 0,
+                created_by VARCHAR(100),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_modified_by VARCHAR(100),
+                last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+                CONSTRAINT ck_resume_sections_kind CHECK (kind IN ('SYSTEM','GENERIC')),
+                CONSTRAINT ck_resume_sections_max_items CHECK (max_items > 0)
+              );
+              INSERT INTO resume_sections(code,kind,name,name_en,required,max_items,display_order,title_label,subtitle_enabled,date_enabled,description_enabled) VALUES
+                ('PERSONAL','SYSTEM','Thông tin cá nhân','Personal information',TRUE,1,10,NULL,FALSE,FALSE,FALSE),
+                ('SUMMARY','SYSTEM','Mục tiêu nghề nghiệp','Career objective',FALSE,1,20,NULL,FALSE,FALSE,FALSE),
+                ('EXPERIENCE','SYSTEM','Kinh nghiệm làm việc','Work experience',FALSE,30,30,NULL,FALSE,FALSE,FALSE),
+                ('EDUCATION','SYSTEM','Học vấn','Education',FALSE,20,40,NULL,FALSE,FALSE,FALSE),
+                ('SKILL','SYSTEM','Kỹ năng','Skills',FALSE,20,50,NULL,FALSE,FALSE,FALSE),
+                ('PROJECT','SYSTEM','Dự án','Projects',FALSE,30,60,NULL,FALSE,FALSE,FALSE),
+                ('CERTIFICATE','SYSTEM','Chứng chỉ','Certificates',FALSE,20,70,NULL,FALSE,FALSE,FALSE),
+                ('LANGUAGE','SYSTEM','Ngoại ngữ','Languages',FALSE,20,80,NULL,FALSE,FALSE,FALSE),
+                ('ACTIVITY','GENERIC','Hoạt động','Activities',FALSE,20,90,'Tên hoạt động',TRUE,TRUE,TRUE),
+                ('AWARD','GENERIC','Danh hiệu và giải thưởng','Honors and awards',FALSE,20,100,'Tên giải thưởng',TRUE,TRUE,TRUE),
+                ('INTEREST','GENERIC','Sở thích','Interests',FALSE,20,110,'Sở thích',FALSE,FALSE,FALSE),
+                ('REFERENCE','GENERIC','Người giới thiệu','References',FALSE,20,120,'Họ tên',TRUE,FALSE,TRUE),
+                ('ADDITIONAL_INFO','GENERIC','Thông tin thêm','Additional information',FALSE,20,130,'Tiêu đề',FALSE,FALSE,TRUE);
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: DROP TABLE resume_sections CASCADE

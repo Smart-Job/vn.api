@@ -35,3 +35,19 @@ databaseChangeLog:
       file: db/changelog/changes/0017-add-company-file-references.yaml
   - include:
       file: db/changelog/changes/0018-create-employer-posts.yaml
+  - include:
+      file: db/changelog/changes/0019-create-resume-templates.yaml
+  - include:
+      file: db/changelog/changes/0020-create-resume-sections.yaml
+  - include:
+      file: db/changelog/changes/0021-create-resumes.yaml
+  - include:
+      file: db/changelog/changes/0022-add-private-resume-avatar.yaml
+  - include:
+      file: db/changelog/changes/0023-resume-section-codes.yaml
+  - include:
+      file: db/changelog/changes/0024-remove-resume-display-order.yaml
+  - include:
+      file: db/changelog/changes/0025-remove-resume-locale.yaml
+  - include:
+      file: db/changelog/changes/0026-flatten-resume-skills.yaml

@@ -1,0 +1,167 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0021-create-resumes
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE resumes (
+              id BIGSERIAL PRIMARY KEY,
+              user_id BIGINT NOT NULL REFERENCES users(id),
+              title VARCHAR(150) NOT NULL,
+              is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+              current_version_id BIGINT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE
+              );
+              CREATE TABLE resume_versions (
+              id BIGSERIAL PRIMARY KEY,
+              resume_id BIGINT NOT NULL REFERENCES resumes(id),
+              version_no INT NOT NULL,
+              restored_from_version_no INT,
+              template_revision_id BIGINT NOT NULL REFERENCES resume_template_revisions(id),
+              locale VARCHAR(10) NOT NULL,
+              section_definitions_json TEXT NOT NULL,
+              html TEXT,
+              full_name VARCHAR(100),
+              headline VARCHAR(150),
+              avatar_file_id BIGINT REFERENCES common_files(id),
+              email VARCHAR(100),
+              phone VARCHAR(20),
+              date_of_birth DATE,
+              gender_text VARCHAR(50),
+              location_text VARCHAR(150),
+              address_detail VARCHAR(255),
+              summary TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_resume_versions_number UNIQUE (resume_id, version_no)
+              );
+              ALTER TABLE resumes ADD CONSTRAINT fk_resumes_current_version FOREIGN KEY (current_version_id) REFERENCES resume_versions(id);
+              CREATE INDEX idx_resumes_user_id ON resumes(user_id);
+              CREATE UNIQUE INDEX uk_resumes_primary_user ON resumes(user_id) WHERE is_primary AND NOT is_deleted;
+              CREATE INDEX idx_resume_versions_resume_id ON resume_versions(resume_id, version_no DESC);
+              CREATE TABLE resume_links (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              label VARCHAR(100) NOT NULL, url VARCHAR(500) NOT NULL,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_links_version ON resume_links(resume_version_id);
+              CREATE TABLE resume_experiences (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              company_name VARCHAR(150) NOT NULL, position VARCHAR(150) NOT NULL, start_date DATE, start_precision VARCHAR(10), end_date DATE, end_precision VARCHAR(10), is_current BOOLEAN NOT NULL DEFAULT FALSE, description TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_experiences_version ON resume_experiences(resume_version_id);
+              CREATE TABLE resume_educations (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              school_name VARCHAR(200) NOT NULL, major VARCHAR(150), degree_name VARCHAR(150), gpa NUMERIC(4,2), gpa_scale NUMERIC(4,2), start_date DATE, start_precision VARCHAR(10), end_date DATE, end_precision VARCHAR(10), is_current BOOLEAN NOT NULL DEFAULT FALSE, description TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_educations_version ON resume_educations(resume_version_id);
+              CREATE TABLE resume_skill_groups (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              name VARCHAR(100),
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_skill_groups_version ON resume_skill_groups(resume_version_id);
+              CREATE TABLE resume_projects (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              name VARCHAR(200) NOT NULL, role VARCHAR(150), url VARCHAR(500), start_date DATE, start_precision VARCHAR(10), end_date DATE, end_precision VARCHAR(10), is_current BOOLEAN NOT NULL DEFAULT FALSE, description TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_projects_version ON resume_projects(resume_version_id);
+              CREATE TABLE resume_certificates (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              name VARCHAR(200) NOT NULL, issuer VARCHAR(200), issued_date DATE, issued_precision VARCHAR(10), expired_date DATE, expired_precision VARCHAR(10), url VARCHAR(500),
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_certificates_version ON resume_certificates(resume_version_id);
+              CREATE TABLE resume_languages (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              language_name VARCHAR(100) NOT NULL, proficiency_text VARCHAR(100), certificate_name VARCHAR(100), score VARCHAR(20),
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_languages_version ON resume_languages(resume_version_id);
+              CREATE TABLE resume_section_items (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              section_id BIGINT NOT NULL REFERENCES resume_sections(id), title VARCHAR(200) NOT NULL, subtitle VARCHAR(200), start_date DATE, start_precision VARCHAR(10), end_date DATE, end_precision VARCHAR(10), url VARCHAR(500), description TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_section_items_version ON resume_section_items(resume_version_id);
+              CREATE TABLE resume_skills (
+              id BIGSERIAL PRIMARY KEY,
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+              skill_group_id BIGINT NOT NULL REFERENCES resume_skill_groups(id) ON DELETE CASCADE,
+              display_order INT NOT NULL,
+              name VARCHAR(100) NOT NULL,
+              level INT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_resume_skills_level CHECK (level IS NULL OR level BETWEEN 1 AND 5)
+              );
+              CREATE INDEX idx_resume_skills_version ON resume_skills(resume_version_id);
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              DROP TABLE resume_skills CASCADE;
+              DROP TABLE resume_section_items CASCADE;
+              DROP TABLE resume_languages CASCADE;
+              DROP TABLE resume_certificates CASCADE;
+              DROP TABLE resume_projects CASCADE;
+              DROP TABLE resume_skill_groups CASCADE;
+              DROP TABLE resume_educations CASCADE;
+              DROP TABLE resume_experiences CASCADE;
+              DROP TABLE resume_links CASCADE;
+              DROP TABLE resume_versions CASCADE;
+              DROP TABLE resumes CASCADE;
+            splitStatements: true
+

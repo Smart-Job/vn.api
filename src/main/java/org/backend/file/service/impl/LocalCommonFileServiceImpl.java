@@ -65,6 +65,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
                 .contentType(resolveContentType(file))
                 .sizeBytes(file.getSize())
                 .type(fileType)
+                .ownerUserId(userService.getCurrentUserLogin().getId())
                 .build();
 
         CommonFile savedFile = fileRepository.save(commonFile);
@@ -114,6 +115,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
         if (!FileType.isImageFile(file.getType())) {
             throw new BadRequestException(ErrorMessage.FILE_NOT_IMAGE);
         }
+        ensureDownloadAllowed(file);
         return fileUrlResolver.toAbsoluteUrl(file.getFilePath());
     }
 
@@ -147,12 +149,20 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     @Override
     public String generateAccessUrl(String filePath, Integer expiresInSeconds, boolean download, String fileName) {
         CommonFile file = getByFilePath(filePath);
+        ensureDownloadAllowed(file);
         String accessUrl = fileUrlResolver.toAbsoluteUrl(buildFilePath(file.getId()));
         return accessUrl + (download ? "?download=true" : "");
     }
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
+        if (file.getType() == FileType.RESUME_AVATAR) {
+            Long currentUserId = userService.getCurrentUserLogin().getId();
+            if (!currentUserId.equals(file.getOwnerUserId())) {
+                throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
+            }
+            return;
+        }
         if (isPublicImage(file)) {
             return;
         }
@@ -200,6 +210,9 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
         }
 
         String extension = FileUtil.extensionOf(file.getOriginalFilename());
+        if (fileType == FileType.RESUME_AVATAR && !Set.of("jpg", "jpeg", "png").contains(extension)) {
+            throw new BadRequestException(ErrorMessage.FILE_TYPE_INVALID);
+        }
         boolean isVideo = FileUtil.isVideoExtension(extension, fileStorageProperties.getAllowedVideoExtensions());
         if (fileType == FileType.RESUME_VIDEO && !isVideo) {
             throw new BadRequestException(ErrorMessage.FILE_RESUME_VIDEO_ONLY_ACCEPTS_VIDEO);

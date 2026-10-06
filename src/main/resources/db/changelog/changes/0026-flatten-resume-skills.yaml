@@ -1,0 +1,63 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0026-flatten-resume-skills
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resume_skills DROP COLUMN skill_group_id;
+              ALTER TABLE resume_skills DROP COLUMN level;
+              DROP TABLE resume_skill_groups;
+              WITH source AS (
+                SELECT t.id AS template_id, r.template_html
+                FROM resume_templates t
+                JOIN resume_template_revisions r ON r.id = t.current_revision_id
+                WHERE t.code = 'basic' AND r.revision_no = 1
+                  AND r.template_html LIKE '%data-repeat="skillGroups"%'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM resume_template_revisions existing
+                    WHERE existing.template_id = t.id AND existing.revision_no = 2
+                  )
+              ), published AS (
+                INSERT INTO resume_template_revisions(template_id, revision_no, template_html)
+                SELECT template_id, 2,
+                  replace(template_html, 'data-repeat="skillGroups"', 'data-repeat="skills"')
+                FROM source
+                RETURNING id, template_id
+              )
+              UPDATE resume_templates t SET current_revision_id = p.id
+              FROM published p WHERE t.id = p.template_id;
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              UPDATE resume_templates t SET current_revision_id = old_revision.id
+              FROM resume_template_revisions old_revision, resume_template_revisions new_revision
+              WHERE t.code = 'basic'
+                AND old_revision.template_id = t.id AND old_revision.revision_no = 1
+                AND new_revision.template_id = t.id AND new_revision.revision_no = 2
+                AND t.current_revision_id = new_revision.id
+                AND new_revision.template_html = replace(old_revision.template_html,
+                  'data-repeat="skillGroups"', 'data-repeat="skills"');
+              CREATE TABLE resume_skill_groups (
+                id BIGSERIAL PRIMARY KEY,
+                resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id) ON DELETE CASCADE,
+                name VARCHAR(100),
+                created_by VARCHAR(100),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_modified_by VARCHAR(100),
+                last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_resume_skill_groups_version ON resume_skill_groups(resume_version_id);
+              INSERT INTO resume_skill_groups(resume_version_id, name)
+                SELECT DISTINCT resume_version_id, 'Skills' FROM resume_skills;
+              ALTER TABLE resume_skills ADD COLUMN skill_group_id BIGINT;
+              ALTER TABLE resume_skills ADD COLUMN level INT;
+              UPDATE resume_skills s SET skill_group_id = g.id
+              FROM resume_skill_groups g WHERE s.resume_version_id = g.resume_version_id;
+              ALTER TABLE resume_skills ALTER COLUMN skill_group_id SET NOT NULL;
+              ALTER TABLE resume_skills ADD CONSTRAINT fk_resume_skills_group
+                FOREIGN KEY (skill_group_id) REFERENCES resume_skill_groups(id) ON DELETE CASCADE;
+              ALTER TABLE resume_skills ADD CONSTRAINT ck_resume_skills_level
+                CHECK (level IS NULL OR level BETWEEN 1 AND 5);
+            splitStatements: true

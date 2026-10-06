@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm thử API CV</title>
+  <link rel="stylesheet" href="/resume-test/style.css">
+  <script src="/resume-test/app.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Smart Job · công cụ nội bộ</p>
+      <h1>Kiểm thử luồng CV</h1>
+      <p>Trang này gọi trực tiếp API của server hiện tại. HTML xem trước được mở trong iframe sandbox.</p>
+    </div>
+    <a href="/swagger-ui.html" target="_blank" rel="noopener noreferrer">Swagger API ↗</a>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="auth-title">
+      <div class="section-heading">
+        <div><span class="step">01</span><h2 id="auth-title">Đăng nhập</h2></div>
+        <div class="auth-state"><span id="job-state">Ứng viên: chưa đăng nhập</span><span id="admin-state">Admin: chưa đăng nhập</span></div>
+      </div>
+      <form id="login-form" class="inline-form">
+        <label>Vai trò
+          <select id="login-role"><option value="job">Ứng viên</option><option value="admin">Admin</option></select>
+        </label>
+        <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
+        <label>Mật khẩu<input id="login-password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Đăng nhập</button>
+      </form>
+      <div class="inline-form secondary-row">
+        <label class="token-field">Hoặc dùng access token hiện có<input id="manual-token" type="password" autocomplete="off" placeholder="Dán token của vai trò đã chọn"></label>
+        <button id="use-token" type="button" class="secondary">Dùng token</button>
+        <button id="logout-role" type="button" class="ghost">Xóa phiên đã chọn</button>
+      </div>
+      <p class="hint">Token chỉ được giữ trong sessionStorage của tab này. Đổi vai trò ở ô trên để đăng nhập hoặc dán token cho từng vai trò.</p>
+    </section>
+
+    <nav class="jump-links" aria-label="Đi tới phần kiểm thử">
+      <a href="#candidate">Ứng viên</a><a href="#admin">Admin</a><a href="#request-log">Nhật ký API</a>
+    </nav>
+
+    <section id="candidate" class="workspace" aria-labelledby="candidate-title">
+      <div class="workspace-heading"><span class="step">02</span><h2 id="candidate-title">Luồng ứng viên</h2></div>
+      <div class="two-columns">
+        <article class="card">
+          <div class="section-heading"><h3>Danh mục và tạo CV</h3><button id="load-catalog" type="button" class="secondary">Tải danh mục</button></div>
+          <label>Template đã publish
+            <select id="template-select"><option value="">Chọn template</option></select>
+          </label>
+          <p id="section-summary" class="hint">Chưa tải đầu mục CV.</p>
+          <div class="form-grid">
+            <label>Tên CV<input id="create-title" value="CV thử nghiệm" maxlength="150"></label>
+          </div>
+          <div class="actions">
+            <button id="create-resume" type="button">Tạo CV</button>
+            <button id="refresh-resumes" type="button" class="secondary">Tải danh sách</button>
+          </div>
+          <div class="inline-form">
+            <label>Mở CV theo ID<input id="open-resume-id" type="number" min="1" placeholder="Dùng để thử quyền sở hữu"></label>
+            <button id="open-resume-id-button" type="button" class="secondary">Mở ID</button>
+          </div>
+          <div id="resume-list" class="list-box" aria-live="polite">Chưa tải danh sách CV.</div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><h3>CV đang mở</h3><span id="current-resume" class="badge">Chưa chọn</span></div>
+          <label>Đổi tên<input id="rename-title" maxlength="150" placeholder="Tên CV mới"></label>
+          <div class="form-grid">
+            <label>baseVersionNo<input id="base-version" type="number" min="1" placeholder="Sau khi mở CV"></label>
+            <label>templateRevisionId<input id="revision-id" type="number" min="1" placeholder="Revision đang dùng"></label>
+          </div>
+          <div class="actions">
+            <button id="rename-resume" type="button" class="secondary">Đổi tên</button>
+            <button id="primary-resume" type="button" class="secondary">Đặt CV chính</button>
+            <button id="duplicate-resume" type="button" class="secondary">Nhân bản</button>
+            <button id="delete-resume" type="button" class="danger">Xóa CV</button>
+          </div>
+          <hr>
+          <div class="section-heading"><h3>Lịch sử version</h3><button id="refresh-versions" type="button" class="secondary">Tải lịch sử</button></div>
+          <label>Version<select id="version-select"><option value="">Chọn version</option></select></label>
+          <div class="actions">
+            <button id="view-version" type="button" class="secondary">Xem version</button>
+            <button id="restore-version" type="button">Khôi phục thành version mới</button>
+          </div>
+          <pre id="version-info" class="small-output">Chưa chọn version.</pre>
+        </article>
+      </div>
+
+      <div class="two-columns editor-row">
+        <article class="card">
+          <h3>Dữ liệu có cấu trúc</h3>
+          <p class="hint">Chỉnh JSON rồi bấm tạo HTML tối giản hoặc sửa HTML thủ công. Khi lưu, cả JSON và nguyên chuỗi HTML được gửi trong cùng request.</p>
+          <label>Profile JSON<textarea id="profile-json" rows="12" spellcheck="false"></textarea></label>
+          <label>Các danh sách JSON<textarea id="collections-json" rows="18" spellcheck="false"></textarea></label>
+          <div class="inline-form">
+            <label>Ảnh CV<input id="avatar-file" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"></label>
+            <button id="upload-avatar" type="button" class="secondary">Upload ảnh</button>
+          </div>
+          <div class="actions">
+            <button id="use-template" type="button" class="secondary">Dùng HTML template đã chọn</button>
+            <button id="generate-html" type="button" class="secondary">Tạo HTML tối giản từ JSON</button>
+            <button id="save-version" type="button">Cập nhật CV (tạo version mới)</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="section-heading"><h3>HTML snapshot</h3><button id="preview-html" type="button" class="secondary">Xem trước</button></div>
+          <label>HTML gửi xuống backend<textarea id="html-editor" rows="22" spellcheck="false" placeholder="<div class=&quot;cv-page&quot; data-cv-format=&quot;1&quot;>...</div>"></textarea></label>
+          <p class="hint">BE lưu nguyên chuỗi HTML. HTML cần root <code>.cv-page</code>, <code>data-cv-format</code>, mục <code>PERSONAL</code>, mã đầu mục hợp lệ và không quá 1 MB. Bản xem trước chạy trong iframe sandbox.</p>
+          <div class="actions"><button id="compare-version-html" type="button" class="secondary">Đối chiếu với CV đã lưu</button></div>
+          <p id="html-roundtrip" class="roundtrip-status" role="status" aria-live="polite">Chưa đối chiếu HTML version.</p>
+          <label>HTML BE trả về<textarea id="html-returned" rows="8" spellcheck="false" readonly></textarea></label>
+          <p class="hint">Nút “Dùng HTML template” lấy revision đang chọn. Nút “Tạo HTML tối giản” tạo trang để kiểm tra dữ liệu, không thay thế renderer của FE.</p>
+          <iframe id="resume-preview" title="Xem trước CV" sandbox=""></iframe>
+        </article>
+      </div>
+    </section>
+
+    <section id="admin" class="workspace" aria-labelledby="admin-title">
+      <div class="workspace-heading"><span class="step">03</span><h2 id="admin-title">Luồng admin</h2><button id="refresh-admin" type="button" class="secondary">Tải template</button></div>
+      <div class="admin-template-layout">
+        <article class="card">
+          <h3>Template HTML</h3>
+          <div id="admin-template-list" class="list-box">Chưa tải danh sách.</div>
+          <input id="template-id" type="hidden">
+          <div class="form-grid">
+            <label>Mã mới<input id="template-code" placeholder="simple" maxlength="50"></label>
+            <label>Tên<input id="template-name" placeholder="Mẫu đơn giản" maxlength="100"></label>
+            <label>Tên tiếng Anh<input id="template-name-en" maxlength="100"></label>
+            <label>Mô tả<input id="template-description" maxlength="255"></label>
+            <label>Mô tả tiếng Anh<input id="template-description-en" maxlength="255"></label>
+            <label>Thumbnail file ID<input id="template-thumbnail" type="number" min="1" placeholder="Tùy chọn"></label>
+          </div>
+          <label>HTML template<textarea id="template-html" rows="15" spellcheck="false"></textarea></label>
+          <p class="hint">Khi tạo/publish, trang đối chiếu nguyên chuỗi HTML vừa gửi với revision đọc lại từ API.</p>
+          <div class="actions"><button id="compare-template-html" type="button" class="secondary">Đối chiếu với template đã lưu</button></div>
+          <p id="template-roundtrip" class="roundtrip-status" role="status" aria-live="polite">Chưa đối chiếu HTML template.</p>
+          <label>HTML template BE trả về<textarea id="template-returned" rows="7" spellcheck="false" readonly></textarea></label>
+          <div class="actions">
+            <button id="create-template" type="button">Tạo template + revision 1</button>
+            <button id="update-template" type="button" class="secondary">Sửa metadata</button>
+            <button id="publish-template" type="button" class="secondary">Publish revision mới</button>
+            <button id="toggle-template" type="button" class="secondary">Bật/tắt template</button>
+            <button id="clear-template" type="button" class="ghost">Nhập template mới</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="request-log" class="card" aria-labelledby="log-title">
+      <div class="section-heading"><h2 id="log-title">Nhật ký API</h2><button id="clear-log" type="button" class="ghost">Xóa nhật ký</button></div>
+      <p id="feedback" role="status" aria-live="polite">Sẵn sàng.</p>
+      <pre id="api-log" class="log-output">Chưa có request.</pre>
+    </section>
+  </main>
+</body>
+</html>

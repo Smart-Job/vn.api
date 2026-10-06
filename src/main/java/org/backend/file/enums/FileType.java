@@ -9,6 +9,7 @@ public enum FileType {
     IMAGE("image"),
     FAQ("faq"),
     RESUME_VIDEO("resume-video"),
+    RESUME_AVATAR("resume-avatar"),
     COMPANY_LOGO("company-logo"),
     COMPANY_COVER("company-cover"),
     BUSINESS_REGISTRATION("business-registration"),
@@ -40,6 +41,7 @@ public enum FileType {
 
     public static boolean isImageFile(FileType fileType) {
         return fileType == AVATAR
+                || fileType == RESUME_AVATAR
                 || fileType == IMAGE
                 || fileType == FAQ
                 || fileType == COMPANY_LOGO

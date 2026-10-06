@@ -1,0 +1,40 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0024-remove-resume-display-order
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              DROP INDEX idx_resume_templates_active;
+              DROP INDEX idx_resume_section_items_code;
+              ALTER TABLE resume_templates DROP COLUMN display_order;
+              ALTER TABLE resume_links DROP COLUMN display_order;
+              ALTER TABLE resume_experiences DROP COLUMN display_order;
+              ALTER TABLE resume_educations DROP COLUMN display_order;
+              ALTER TABLE resume_skill_groups DROP COLUMN display_order;
+              ALTER TABLE resume_skills DROP COLUMN display_order;
+              ALTER TABLE resume_projects DROP COLUMN display_order;
+              ALTER TABLE resume_certificates DROP COLUMN display_order;
+              ALTER TABLE resume_languages DROP COLUMN display_order;
+              ALTER TABLE resume_section_items DROP COLUMN display_order;
+              CREATE INDEX idx_resume_templates_active ON resume_templates(active, id);
+              CREATE INDEX idx_resume_section_items_code ON resume_section_items(resume_version_id, section_code, id);
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              DROP INDEX idx_resume_templates_active;
+              DROP INDEX idx_resume_section_items_code;
+              ALTER TABLE resume_templates ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_links ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_experiences ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_educations ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_skill_groups ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_skills ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_projects ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_certificates ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_languages ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              ALTER TABLE resume_section_items ADD COLUMN display_order INT NOT NULL DEFAULT 0;
+              CREATE INDEX idx_resume_templates_active ON resume_templates(active, display_order);
+              CREATE INDEX idx_resume_section_items_code ON resume_section_items(resume_version_id, section_code, display_order);
+            splitStatements: true

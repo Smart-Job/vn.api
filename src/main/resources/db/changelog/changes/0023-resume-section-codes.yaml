@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0023-resume-section-codes
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resume_section_items ADD COLUMN section_code VARCHAR(50);
+              UPDATE resume_section_items AS item
+              SET section_code = section.code
+              FROM resume_sections AS section
+              WHERE item.section_id = section.id;
+              ALTER TABLE resume_section_items ALTER COLUMN section_code SET NOT NULL;
+              ALTER TABLE resume_section_items ALTER COLUMN section_id DROP NOT NULL;
+              ALTER TABLE resume_versions ALTER COLUMN section_definitions_json DROP NOT NULL;
+              CREATE INDEX idx_resume_section_items_code ON resume_section_items(resume_version_id, section_code, display_order);
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              DROP INDEX idx_resume_section_items_code;
+              UPDATE resume_section_items AS item
+              SET section_id = section.id
+              FROM resume_sections AS section
+              WHERE item.section_id IS NULL AND item.section_code = section.code;
+              ALTER TABLE resume_section_items ALTER COLUMN section_id SET NOT NULL;
+              ALTER TABLE resume_section_items DROP COLUMN section_code;
+              UPDATE resume_versions SET section_definitions_json = '[]' WHERE section_definitions_json IS NULL;
+              ALTER TABLE resume_versions ALTER COLUMN section_definitions_json SET NOT NULL;
+            splitStatements: true

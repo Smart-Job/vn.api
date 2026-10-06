@@ -44,12 +44,14 @@ public class SecurityConfig {
                                 "/api/v1/auth/employer/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/employer/login",
+                                "/api/v1/auth/admin/login",
                                 "/api/v1/auth/google",
                                 "/api/v1/auth/refresh-token").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/auth/verify-email",
                                 "/api/v1/lookups/**",
-                                "/api/v1/files/*/download").permitAll()
+                                "/api/v1/files/*/download",
+                                "/resume-test/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
