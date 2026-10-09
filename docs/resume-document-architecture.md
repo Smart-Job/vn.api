@@ -10,7 +10,7 @@
 
 ## Template và đầu mục
 
-`resume_templates` giữ metadata, trạng thái bật/tắt và revision hiện tại. `resume_template_revisions` giữ `template_html`, thumbnail và số revision. Publish luôn tạo revision mới; không sửa HTML revision cũ. Template mới do admin builder tạo và gửi HTML qua API.
+`resume_templates` giữ metadata, trạng thái bật/tắt và revision hiện tại. `resume_template_revisions` giữ `template_html`, thumbnail và số revision. Khi admin lưu template, revision mới chỉ được tạo nếu HTML hoặc thumbnail thay đổi; không sửa HTML revision cũ. Template mới do admin builder tạo và gửi HTML qua API.
 
 `ResumeSectionCode` chứa các mã: `PERSONAL`, `SUMMARY`, `EXPERIENCE`, `EDUCATION`, `SKILL`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `ACTIVITY`, `AWARD`, `INTEREST`, `REFERENCE`, `ADDITIONAL_INFO`. Năm mã cuối dùng danh sách `sectionItems` chung; các mã còn lại có trường dữ liệu riêng. Enum chứa tên hiển thị và giới hạn số dòng. `POST /api/v1/resume-sections/search` trả danh sách phân trang cho FE; không có API admin quản lý đầu mục.
 
@@ -61,8 +61,8 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 | POST | `/api/v1/resume-sections/search` | Tìm đầu mục cố định từ enum, có filter/phân trang |
 | POST | `/api/v1/admin/resume-templates/search` | Tìm template cho admin, có filter/phân trang |
 | POST | `/api/v1/admin/resume-templates` | Tạo template |
-| PUT/PATCH | `/api/v1/admin/resume-templates/{id}` | Sửa metadata/bật tắt |
-| POST | `/api/v1/admin/resume-templates/{id}/revisions` | Publish revision mới |
+| PUT | `/api/v1/admin/resume-templates/{id}` | Lưu template (metadata + HTML, tự tạo revision khi HTML/thumbnail đổi) |
+| PATCH | `/api/v1/admin/resume-templates/{id}/active` | Bật/tắt template |
 | POST | `/api/v1/resumes/search` | Tìm CV của ứng viên, có filter/phân trang |
 | POST | `/api/v1/resumes` | Tạo CV |
 | GET/PATCH/DELETE | `/api/v1/resumes/{id}` | Xem/đổi tên/xóa CV |

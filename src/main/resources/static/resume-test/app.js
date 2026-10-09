@@ -533,28 +533,25 @@ async function createTemplate() {
 
 async function updateTemplate() {
   const id = numberValue("template-id", "Template ID");
-  const item = await api("admin", "PUT", `/admin/resume-templates/${id}`, templateMetadata());
-  await refreshAdmin();
-  selectAdminTemplate(item);
-  return `Đã sửa metadata template ${item.code}.`;
-}
-
-async function publishTemplate() {
-  const id = numberValue("template-id", "Template ID");
   const sentHtml = $("template-html").value;
-  const item = await api("admin", "POST", `/admin/resume-templates/${id}/revisions`, {
+  const before = state.adminTemplates.find((template) => template.id === id);
+  const item = await api("admin", "PUT", `/admin/resume-templates/${id}`, {
+    ...templateMetadata(),
     templateHtml: sentHtml,
     thumbnailFileId: thumbnailId()
   });
   await refreshAdmin();
   const stored = state.adminTemplates.find((template) => template.id === item.id);
-  if (!stored) throw new Error("Đã publish nhưng không tìm thấy template khi đọc lại danh mục admin.");
+  if (!stored) throw new Error("Đã lưu nhưng không tìm thấy template khi đọc lại danh mục admin.");
   selectAdminTemplate(stored);
   if (!compareHtml("template", sentHtml, stored.templateHtml)) {
     $("template-html").value = sentHtml;
-    throw new Error(`Đã publish ${item.code}, nhưng HTML đọc lại khác chuỗi đã gửi.`);
+    throw new Error(`Đã lưu ${item.code}, nhưng HTML đọc lại khác chuỗi đã gửi.`);
   }
-  return `Đã publish ${item.code}, revision ${item.revisionNo}; HTML đọc lại khớp chính xác.`;
+  const revisionNote = before && before.revisionNo === item.revisionNo
+    ? `giữ revision ${item.revisionNo}`
+    : `tạo revision ${item.revisionNo}`;
+  return `Đã lưu ${item.code}, ${revisionNote}; HTML đọc lại khớp chính xác.`;
 }
 
 async function compareCurrentTemplateHtml() {
@@ -609,7 +606,6 @@ function init() {
   bind("refresh-admin", "click", refreshAdmin);
   bind("create-template", "click", createTemplate);
   bind("update-template", "click", updateTemplate);
-  bind("publish-template", "click", publishTemplate);
   bind("compare-template-html", "click", compareCurrentTemplateHtml);
   bind("toggle-template", "click", toggleTemplate);
   bind("clear-template", "click", clearTemplate);

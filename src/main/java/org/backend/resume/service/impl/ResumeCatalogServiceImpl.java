@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +38,7 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
     @Transactional(readOnly = true)
     public PageResponse<ResumeTemplateResponse> searchTemplates(boolean admin, ResumeTemplateFilterRequest request) {
         ResumeTemplateFilterRequest filter = request == null ? new ResumeTemplateFilterRequest() : request;
-        Boolean active = admin ? filter.getActive() : true;
+        Boolean active = admin ? filter.getActive() : Boolean.TRUE;
         return PageResponse.from(templateRepository.search(
                 ResumePagination.keyword(filter.getKeyword()), active,
                 ResumePagination.pageable(filter, Sort.by(Sort.Direction.ASC, "id")))
@@ -63,25 +64,26 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
     @Override
     @Transactional
     public ResumeTemplateResponse updateTemplate(Long id, UpdateResumeTemplateRequest request) {
-        ResumeTemplate template = requireTemplate(id);
+        ResumeTemplate template = templateRepository.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
         template.setName(request.getName().trim());
         template.setNameEn(request.getNameEn());
         template.setDescription(request.getDescription());
         template.setDescriptionEn(request.getDescriptionEn());
-        return ResumeTemplateResponse.from(template);
-    }
+        if (request.getActive() != null) template.setActive(request.getActive());
 
-    @Override
-    @Transactional
-    public ResumeTemplateResponse publish(Long id, PublishResumeTemplateRevisionRequest request) {
-        ResumeTemplate template = templateRepository.findForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
-        validateThumbnail(request.getThumbnailFileId());
-        int next = template.getCurrentRevision() == null ? 1 : template.getCurrentRevision().getRevisionNo() + 1;
-        ResumeTemplateRevision revision = revisionRepository.save(ResumeTemplateRevision.builder()
-                .template(template).revisionNo(next).templateHtml(request.getTemplateHtml())
-                .thumbnailFileId(request.getThumbnailFileId()).build());
-        template.setCurrentRevision(revision);
+        // Only a changed HTML/thumbnail creates a new revision; resumes keep the revision they were built on.
+        ResumeTemplateRevision current = template.getCurrentRevision();
+        boolean contentChanged = current == null
+                || !Objects.equals(current.getTemplateHtml(), request.getTemplateHtml())
+                || !Objects.equals(current.getThumbnailFileId(), request.getThumbnailFileId());
+        if (contentChanged) {
+            validateThumbnail(request.getThumbnailFileId());
+            int next = current == null ? 1 : current.getRevisionNo() + 1;
+            template.setCurrentRevision(revisionRepository.save(ResumeTemplateRevision.builder()
+                    .template(template).revisionNo(next).templateHtml(request.getTemplateHtml())
+                    .thumbnailFileId(request.getThumbnailFileId()).build()));
+        }
         return ResumeTemplateResponse.from(template);
     }
 

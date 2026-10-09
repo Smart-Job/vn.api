@@ -18,7 +18,7 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
             JOIN v.templateRevision revision
             JOIN revision.template template
             WHERE r.user.id = :userId
-              AND (:keyword IS NULL OR LOWER(r.title) LIKE CONCAT('%', :keyword, '%'))
+              AND (:keyword IS NULL OR LOWER(r.title) LIKE CONCAT('%', CAST(:keyword AS String), '%'))
               AND (:primary IS NULL OR r.primary = :primary)
               AND (:templateCode IS NULL OR template.code = :templateCode)
             """)

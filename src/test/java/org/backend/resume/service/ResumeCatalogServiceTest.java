@@ -4,6 +4,7 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.resume.dto.request.CreateResumeTemplateRequest;
 import org.backend.resume.dto.request.ResumeSectionFilterRequest;
 import org.backend.resume.dto.request.ResumeTemplateFilterRequest;
+import org.backend.resume.dto.request.UpdateResumeTemplateRequest;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
 import org.backend.resume.repository.ResumeTemplateRepository;
@@ -16,9 +17,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Optional;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -45,6 +49,41 @@ class ResumeCatalogServiceTest {
     }
 
     @Test
+    void updateWithSameHtmlOnlyChangesMetadata() {
+        ResumeTemplate template = templateWithRevision("<main>v1</main>", 7L);
+        when(templates.findForUpdate(4L)).thenReturn(Optional.of(template));
+
+        var response = service.updateTemplate(4L, new UpdateResumeTemplateRequest(
+                " Basic 2 ", "Basic EN", null, null, false, "<main>v1</main>", 7L));
+
+        verifyNoInteractions(revisions, files);
+        assertEquals("Basic 2", template.getName());
+        assertFalse(template.isActive());
+        assertEquals(1, response.getRevisionNo());
+    }
+
+    @Test
+    void updateWithChangedHtmlCreatesNextRevision() {
+        ResumeTemplate template = templateWithRevision("<main>v1</main>", null);
+        when(templates.findForUpdate(4L)).thenReturn(Optional.of(template));
+        when(revisions.save(any(ResumeTemplateRevision.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.updateTemplate(4L, new UpdateResumeTemplateRequest(
+                "Basic", null, null, null, null, "<main>v2</main>", null));
+
+        assertEquals(2, response.getRevisionNo());
+        assertEquals("<main>v2</main>", response.getTemplateHtml());
+        assertTrue(template.isActive());
+    }
+
+    private ResumeTemplate templateWithRevision(String html, Long thumbnailFileId) {
+        ResumeTemplate template = ResumeTemplate.builder().id(4L).code("basic").name("Basic").active(true).build();
+        template.setCurrentRevision(ResumeTemplateRevision.builder()
+                .template(template).revisionNo(1).templateHtml(html).thumbnailFileId(thumbnailFileId).build());
+        return template;
+    }
+
+    @Test
     void publicTemplateSearchAlwaysFiltersActiveAndReturnsPageMetadata() {
         ResumeTemplateFilterRequest filter = new ResumeTemplateFilterRequest();
         filter.setKeyword("  BASIC  ");
@@ -64,6 +103,17 @@ class ResumeCatalogServiceTest {
         verify(templates).search(eq("basic"), eq(true), pageable.capture());
         assertEquals(1, pageable.getValue().getPageNumber());
         assertEquals(1, pageable.getValue().getPageSize());
+    }
+
+    @Test
+    void adminTemplateSearchWithoutActiveFilterSearchesAllTemplates() {
+        when(templates.search(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        var result = service.searchTemplates(true, new ResumeTemplateFilterRequest());
+
+        assertEquals(0, result.getTotalItems());
+        verify(templates).search(isNull(), isNull(), any(Pageable.class));
     }
 
     @Test

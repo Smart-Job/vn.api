@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -118,6 +119,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return buildErrorResponse(
                 errorMessageLanguage.get(ErrorMessage.COMMON_UNSUPPORTED_MEDIA_TYPE.getMessage()),
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException exception) {
+        return buildErrorResponse(
+                errorMessageLanguage.get(ErrorMessage.COMMON_FORBIDDEN.getMessage()),
+                HttpStatus.FORBIDDEN);
     }
 
     @ExceptionHandler(Exception.class)

@@ -32,8 +32,7 @@ Toàn bộ nhóm này yêu cầu quyền `resume_template_manage`. Response `dat
 | --- | --- | --- | --- |
 | `POST` | `/admin/resume-templates/search` | `ResumeTemplateFilterRequest` | Tìm template, kể cả template đã tắt; sắp theo `id`. |
 | `POST` | `/admin/resume-templates` | `CreateResumeTemplateRequest` | Tạo template và revision đầu tiên từ HTML do admin gửi. `code` phải duy nhất. |
-| `PUT` | `/admin/resume-templates/{id}` | `UpdateResumeTemplateRequest` | Sửa tên và mô tả; không sửa HTML của revision cũ. |
-| `POST` | `/admin/resume-templates/{id}/revisions` | `PublishResumeTemplateRevisionRequest` | Phát hành một revision HTML mới và đặt nó làm revision hiện tại. |
+| `PUT` | `/admin/resume-templates/{id}` | `UpdateResumeTemplateRequest` | Lưu toàn bộ form template. Tên, mô tả, `active` được ghi đè; chỉ khi `templateHtml` hoặc `thumbnailFileId` khác revision hiện tại thì mới tạo revision mới và đặt làm revision hiện tại. Không sửa HTML của revision cũ. |
 | `PATCH` | `/admin/resume-templates/{id}/active` | `UpdateResumeTemplateActiveRequest` | Bật/tắt khả năng chọn template khi tạo CV. |
 
 ### Body của nhóm template
@@ -41,8 +40,7 @@ Toàn bộ nhóm này yêu cầu quyền `resume_template_manage`. Response `dat
 | Request | Trường |
 | --- | --- |
 | `CreateResumeTemplateRequest` | `code` bắt buộc (chữ thường, 2–50 ký tự theo pattern `[a-z][a-z0-9_-]{1,49}`), `name` bắt buộc, `nameEn`, `description`, `descriptionEn`, `active` tùy chọn (mặc định `true`), `templateHtml` bắt buộc, `thumbnailFileId` tùy chọn. |
-| `UpdateResumeTemplateRequest` | `name` bắt buộc; `nameEn`, `description`, `descriptionEn` có thể cập nhật. |
-| `PublishResumeTemplateRevisionRequest` | `templateHtml` bắt buộc; `thumbnailFileId` tùy chọn. |
+| `UpdateResumeTemplateRequest` | `name` bắt buộc; `nameEn`, `description`, `descriptionEn`; `active` tùy chọn (`null` = giữ nguyên); `templateHtml` bắt buộc; `thumbnailFileId` tùy chọn — phải gửi lại giá trị hiện tại nếu không đổi, vì `null` được hiểu là bỏ thumbnail. |
 | `UpdateResumeTemplateActiveRequest` | `active` bắt buộc (`true` hoặc `false`). |
 
 `templateHtml` là chuỗi HTML bắt buộc và được lưu nguyên bản. Backend không kiểm tra cấu trúc hoặc marker trong HTML. `thumbnailFileId`, nếu có, phải trỏ đến file ảnh hợp lệ và không phải ảnh đại diện CV riêng tư.

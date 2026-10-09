@@ -26,4 +26,10 @@ public class UpdateResumeTemplateRequest {
     @Size(max = 255)
     private String descriptionEn;
 
+    private Boolean active;
+
+    @NotBlank
+    private String templateHtml;
+
+    private Long thumbnailFileId;
 }

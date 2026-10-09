@@ -35,12 +35,6 @@ public class AdminResumeTemplateController {
         return ResponseEntity.ok(ApiResponse.success(service.updateTemplate(id, request), "RESUME_TEMPLATE_SAVE_SUCCESS"));
     }
 
-    @PostMapping("/{id}/revisions")
-    public ResponseEntity<ApiResponse<ResumeTemplateResponse>> publish(@PathVariable Long id,
-            @Valid @RequestBody PublishResumeTemplateRevisionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(service.publish(id, request), "RESUME_TEMPLATE_SAVE_SUCCESS"));
-    }
-
     @PatchMapping("/{id}/active")
     public ResponseEntity<ApiResponse<ResumeTemplateResponse>> setActive(@PathVariable Long id,
             @Valid @RequestBody UpdateResumeTemplateActiveRequest request) {

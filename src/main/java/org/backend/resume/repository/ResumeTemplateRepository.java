@@ -16,9 +16,9 @@ public interface ResumeTemplateRepository extends JpaRepository<ResumeTemplate, 
     @Query("""
             SELECT template FROM ResumeTemplate template
             WHERE (:active IS NULL OR template.active = :active)
-              AND (:keyword IS NULL OR LOWER(template.code) LIKE CONCAT('%', :keyword, '%')
-                   OR LOWER(template.name) LIKE CONCAT('%', :keyword, '%')
-                   OR LOWER(template.nameEn) LIKE CONCAT('%', :keyword, '%'))
+              AND (:keyword IS NULL OR LOWER(template.code) LIKE CONCAT('%', CAST(:keyword AS String), '%')
+                   OR LOWER(template.name) LIKE CONCAT('%', CAST(:keyword AS String), '%')
+                   OR LOWER(template.nameEn) LIKE CONCAT('%', CAST(:keyword AS String), '%'))
             """)
     Page<ResumeTemplate> search(@Param("keyword") String keyword,
                                 @Param("active") Boolean active,
