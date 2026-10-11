@@ -6,6 +6,7 @@ import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.ResumeTemplateResponse;
+import org.backend.resume.dto.response.ResumeTemplateSummaryResponse;
 import org.backend.resume.service.ResumeCatalogService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,9 +20,14 @@ public class AdminResumeTemplateController {
     private final ResumeCatalogService service;
 
     @PostMapping("/search")
-    public ResponseEntity<ApiResponse<PageResponse<ResumeTemplateResponse>>> search(
+    public ResponseEntity<ApiResponse<PageResponse<ResumeTemplateSummaryResponse>>> search(
             @Valid @RequestBody(required = false) ResumeTemplateFilterRequest request) {
         return ResponseEntity.ok(ApiResponse.success(service.searchTemplates(true, request), "RESUME_TEMPLATE_LIST_SUCCESS"));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ResumeTemplateResponse>> get(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(service.getTemplate(true, id), "RESUME_TEMPLATE_DETAIL_SUCCESS"));
     }
 
     @PostMapping

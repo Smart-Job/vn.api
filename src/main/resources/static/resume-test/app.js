@@ -383,10 +383,11 @@ async function compareCurrentVersionHtml() {
   return "HTML đang sửa khớp chính xác với version hiện tại đã lưu.";
 }
 
-function useTemplate() {
+async function useTemplate() {
   const revisionId = numberValue("template-select", "Template revision");
-  const template = state.templates.find((item) => item.revisionId === revisionId);
-  if (!template) throw new Error("Template chưa được tải hoặc đã bị tắt.");
+  const listed = state.templates.find((item) => item.revisionId === revisionId);
+  if (!listed) throw new Error("Template chưa được tải hoặc đã bị tắt.");
+  const template = await api("job", "GET", `/resume-templates/${listed.id}`);
   $("revision-id").value = template.revisionId;
   $("html-editor").value = template.templateHtml;
   roundtripStatus("html-roundtrip", "Đã nạp HTML template vào editor; chưa lưu thành version.");
@@ -471,7 +472,13 @@ function renderAdminLists() {
       () => selectAdminTemplate(item), Number($("template-id").value) === item.id);
   }
 }
-function selectAdminTemplate(item) {
+async function loadAdminTemplate(id) {
+  return api("admin", "GET", `/admin/resume-templates/${id}`);
+}
+
+async function selectAdminTemplate(listed) {
+  // Search items have no templateHtml; detail/save responses do and are used as-is.
+  const item = listed.templateHtml === undefined ? await loadAdminTemplate(listed.id) : listed;
   $("template-id").value = item.id;
   $("template-code").value = item.code;
   $("template-code").readOnly = true;
@@ -521,9 +528,8 @@ async function createTemplate() {
   };
   const item = await api("admin", "POST", "/admin/resume-templates", body);
   await refreshAdmin();
-  const stored = state.adminTemplates.find((template) => template.id === item.id);
-  if (!stored) throw new Error("Đã tạo template nhưng không tìm thấy khi đọc lại danh mục admin.");
-  selectAdminTemplate(stored);
+  const stored = await loadAdminTemplate(item.id);
+  await selectAdminTemplate(stored);
   if (!compareHtml("template", sentHtml, stored.templateHtml)) {
     $("template-html").value = sentHtml;
     throw new Error(`Đã tạo template ${item.code}, nhưng HTML đọc lại khác chuỗi đã gửi.`);
@@ -541,9 +547,8 @@ async function updateTemplate() {
     thumbnailFileId: thumbnailId()
   });
   await refreshAdmin();
-  const stored = state.adminTemplates.find((template) => template.id === item.id);
-  if (!stored) throw new Error("Đã lưu nhưng không tìm thấy template khi đọc lại danh mục admin.");
-  selectAdminTemplate(stored);
+  const stored = await loadAdminTemplate(item.id);
+  await selectAdminTemplate(stored);
   if (!compareHtml("template", sentHtml, stored.templateHtml)) {
     $("template-html").value = sentHtml;
     throw new Error(`Đã lưu ${item.code}, nhưng HTML đọc lại khác chuỗi đã gửi.`);
@@ -557,9 +562,7 @@ async function updateTemplate() {
 async function compareCurrentTemplateHtml() {
   const id = numberValue("template-id", "Template ID");
   const sentHtml = $("template-html").value;
-  await refreshAdmin();
-  const stored = state.adminTemplates.find((template) => template.id === id);
-  if (!stored) throw new Error("Không tìm thấy template trong danh mục admin.");
+  const stored = await loadAdminTemplate(id);
   if (!compareHtml("template", sentHtml, stored.templateHtml)) throw new Error("HTML đang sửa khác HTML template đã publish.");
   return "HTML đang sửa khớp chính xác với template đã publish.";
 }
@@ -570,7 +573,7 @@ async function toggleTemplate() {
   if (!current) throw new Error("Hãy tải lại danh mục admin.");
   const item = await api("admin", "PATCH", `/admin/resume-templates/${id}/active`, { active: !current.active });
   await refreshAdmin();
-  selectAdminTemplate(item);
+  await selectAdminTemplate(item);
   return `Đã ${item.active ? "bật" : "tắt"} template ${item.code}.`;
 }
 

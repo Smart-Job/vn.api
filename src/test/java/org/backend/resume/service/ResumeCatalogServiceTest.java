@@ -1,5 +1,6 @@
 package org.backend.resume.service;
 
+import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.file.repository.CommonFileRepository;
 import org.backend.resume.dto.request.CreateResumeTemplateRequest;
 import org.backend.resume.dto.request.ResumeSectionFilterRequest;
@@ -22,6 +23,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -114,6 +116,39 @@ class ResumeCatalogServiceTest {
 
         assertEquals(0, result.getTotalItems());
         verify(templates).search(isNull(), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    void publicTemplateDetailReturnsHtmlOfActiveTemplate() {
+        ResumeTemplate template = templateWithRevision("<main>Basic</main>", 7L);
+        when(templates.findByIdAndActiveTrue(4L)).thenReturn(Optional.of(template));
+
+        var result = service.getTemplate(false, 4L);
+
+        assertEquals("basic", result.getCode());
+        assertEquals("<main>Basic</main>", result.getTemplateHtml());
+        assertEquals(7L, result.getThumbnailFileId());
+        verify(templates, never()).findById(any());
+    }
+
+    @Test
+    void publicTemplateDetailHidesDisabledTemplate() {
+        when(templates.findByIdAndActiveTrue(4L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.getTemplate(false, 4L));
+    }
+
+    @Test
+    void adminTemplateDetailIncludesDisabledTemplate() {
+        ResumeTemplate template = templateWithRevision("<main>Old</main>", null);
+        template.setActive(false);
+        when(templates.findById(4L)).thenReturn(Optional.of(template));
+
+        var result = service.getTemplate(true, 4L);
+
+        assertFalse(result.isActive());
+        assertEquals("<main>Old</main>", result.getTemplateHtml());
+        verify(templates, never()).findByIdAndActiveTrue(any());
     }
 
     @Test

@@ -1744,6 +1744,104 @@
       ]
     },
     {
+      "name": "Job Seeker - Resume Templates",
+      "item": [
+        {
+          "name": "Search Active Templates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/resume-templates/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "resume-templates",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"keyword\": \"\",\n  \"page\": 0,\n  \"size\": 20\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Template Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/resume-templates/{{resumeTemplateId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "resume-templates",
+                "{{resumeTemplateId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Resume Templates",
+      "item": [
+        {
+          "name": "Search Templates",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/resume-templates/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "resume-templates",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"keyword\": \"\",\n  \"page\": 0,\n  \"size\": 20\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Template Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/resume-templates/{{resumeTemplateId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "resume-templates",
+                "{{resumeTemplateId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "System",
       "item": [
         {

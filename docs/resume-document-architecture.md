@@ -58,8 +58,10 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 | Method | Đường dẫn | Chức năng |
 | --- | --- | --- |
 | POST | `/api/v1/resume-templates/search` | Tìm template đang bật, có filter/phân trang |
+| GET | `/api/v1/resume-templates/{id}` | Chi tiết template đang bật (kèm HTML) |
 | POST | `/api/v1/resume-sections/search` | Tìm đầu mục cố định từ enum, có filter/phân trang |
 | POST | `/api/v1/admin/resume-templates/search` | Tìm template cho admin, có filter/phân trang |
+| GET | `/api/v1/admin/resume-templates/{id}` | Chi tiết template cho admin (kể cả đã tắt, kèm HTML) |
 | POST | `/api/v1/admin/resume-templates` | Tạo template |
 | PUT | `/api/v1/admin/resume-templates/{id}` | Lưu template (metadata + HTML, tự tạo revision khi HTML/thumbnail đổi) |
 | PATCH | `/api/v1/admin/resume-templates/{id}/active` | Bật/tắt template |

@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface ResumeTemplateRepository extends JpaRepository<ResumeTemplate, Long> {
     Optional<ResumeTemplate> findByCode(String code);
 
+    Optional<ResumeTemplate> findByIdAndActiveTrue(Long id);
+
     @Query("""
             SELECT template FROM ResumeTemplate template
             WHERE (:active IS NULL OR template.active = :active)

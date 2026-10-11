@@ -17,20 +17,24 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 
 | Method | Endpoint | Tác dụng | Response `data` |
 | --- | --- | --- | --- |
-| `POST` | `/resume-templates/search` | Tìm template đang bật để ứng viên chọn khi tạo CV; sắp theo `id`. Body: `ResumeTemplateFilterRequest`. | `PageResponse<ResumeTemplateResponse>` |
+| `POST` | `/resume-templates/search` | Tìm template đang bật để ứng viên chọn khi tạo CV; sắp theo `id`. Body: `ResumeTemplateFilterRequest`. | `PageResponse<ResumeTemplateSummaryResponse>` |
+| `GET` | `/resume-templates/{id}` | Xem chi tiết một template đang bật, kèm `templateHtml` của revision hiện tại. Template đã tắt hoặc không tồn tại trả `404` (`RESUME_TEMPLATE_NOT_FOUND`). | `ResumeTemplateResponse` |
 | `POST` | `/resume-sections/search` | Tìm đầu mục CV cố định và giới hạn số dòng để dựng editor. Body: `ResumeSectionFilterRequest`. | `PageResponse<ResumeSectionResponse>` |
 
 `ResumeTemplateResponse` gồm `id`, `code`, `name`, `nameEn`, `description`, `descriptionEn`, `active`, `revisionId`, `revisionNo`, `templateHtml`, `thumbnailFileId`, `createdAt`. Các trường revision có thể là `null` nếu template chưa có revision hiện tại.
+
+`ResumeTemplateSummaryResponse` (dùng cho API search) có cùng các trường nhưng **không có `templateHtml`**; lấy HTML qua API chi tiết.
 
 `ResumeSectionResponse` gồm `code`, `name`, `nameEn`, `kind` (`SYSTEM`/`GENERIC`), `required`, `maxItems`. Các mã hiện tại: `PERSONAL`, `SUMMARY`, `EXPERIENCE`, `EDUCATION`, `SKILL`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `ACTIVITY`, `AWARD`, `INTEREST`, `REFERENCE`, `ADDITIONAL_INFO`. Chỉ `PERSONAL` có `required = true`. Năm mã cuối là `GENERIC` và dùng `sectionItems` trong request lưu version.
 
 ## 2. Quản trị template
 
-Toàn bộ nhóm này yêu cầu quyền `resume_template_manage`. Response `data` là `ResumeTemplateResponse`, trừ API danh sách.
+Toàn bộ nhóm này yêu cầu quyền `resume_template_manage`. Response `data` là `ResumeTemplateResponse`, trừ API danh sách (`PageResponse<ResumeTemplateSummaryResponse>`).
 
 | Method | Endpoint | Request body | Tác dụng |
 | --- | --- | --- | --- |
 | `POST` | `/admin/resume-templates/search` | `ResumeTemplateFilterRequest` | Tìm template, kể cả template đã tắt; sắp theo `id`. |
+| `GET` | `/admin/resume-templates/{id}` | Không có | Xem chi tiết template (kể cả đã tắt) kèm `templateHtml` để mở form sửa. Không tồn tại trả `404`. |
 | `POST` | `/admin/resume-templates` | `CreateResumeTemplateRequest` | Tạo template và revision đầu tiên từ HTML do admin gửi. `code` phải duy nhất. |
 | `PUT` | `/admin/resume-templates/{id}` | `UpdateResumeTemplateRequest` | Lưu toàn bộ form template. Tên, mô tả, `active` được ghi đè; chỉ khi `templateHtml` hoặc `thumbnailFileId` khác revision hiện tại thì mới tạo revision mới và đặt làm revision hiện tại. Không sửa HTML của revision cũ. |
 | `PATCH` | `/admin/resume-templates/{id}/active` | `UpdateResumeTemplateActiveRequest` | Bật/tắt khả năng chọn template khi tạo CV. |

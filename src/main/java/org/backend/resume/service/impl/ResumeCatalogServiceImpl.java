@@ -11,6 +11,7 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.ResumeSectionResponse;
 import org.backend.resume.dto.response.ResumeTemplateResponse;
+import org.backend.resume.dto.response.ResumeTemplateSummaryResponse;
 import org.backend.resume.enums.ResumeSectionCode;
 import org.backend.resume.entity.*;
 import org.backend.resume.repository.*;
@@ -36,13 +37,22 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ResumeTemplateResponse> searchTemplates(boolean admin, ResumeTemplateFilterRequest request) {
+    public PageResponse<ResumeTemplateSummaryResponse> searchTemplates(boolean admin, ResumeTemplateFilterRequest request) {
         ResumeTemplateFilterRequest filter = request == null ? new ResumeTemplateFilterRequest() : request;
         Boolean active = admin ? filter.getActive() : Boolean.TRUE;
         return PageResponse.from(templateRepository.search(
                 ResumePagination.keyword(filter.getKeyword()), active,
                 ResumePagination.pageable(filter, Sort.by(Sort.Direction.ASC, "id")))
-                .map(ResumeTemplateResponse::from));
+                .map(ResumeTemplateSummaryResponse::from));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResumeTemplateResponse getTemplate(boolean admin, Long id) {
+        // Job seekers only see active templates; a disabled one is reported as not found.
+        var template = admin ? templateRepository.findById(id) : templateRepository.findByIdAndActiveTrue(id);
+        return ResumeTemplateResponse.from(template
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND)));
     }
 
     @Override
