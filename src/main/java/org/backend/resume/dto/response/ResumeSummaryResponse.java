@@ -17,10 +17,9 @@ public class ResumeSummaryResponse {
     private Instant lastSavedAt;
 
     public static ResumeSummaryResponse from(Resume resume) {
-        var version = resume.getCurrentVersion();
         return ResumeSummaryResponse.builder()
                 .id(resume.getId()).title(resume.getTitle()).primary(resume.isPrimary())
-                .templateCode(version.getTemplateRevision().getTemplate().getCode())
-                .currentVersionNo(version.getVersionNo()).lastSavedAt(version.getCreatedAt()).build();
+                .templateCode(resume.getTemplateRevision().getTemplate().getCode())
+                .currentVersionNo(resume.getVersionNo()).lastSavedAt(resume.getLastModifiedAt()).build();
     }
 }

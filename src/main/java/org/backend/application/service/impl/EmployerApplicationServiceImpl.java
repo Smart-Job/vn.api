@@ -26,7 +26,7 @@ import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.repository.LookupValueRepository;
-import org.backend.resume.dto.response.ResumeVersionResponse;
+import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
@@ -98,8 +98,8 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeVersionResponse resume(Long id) {
-        return resumeService.versionSnapshot(owned(id).getResumeVersionId());
+    public ResumeContentResponse resume(Long id) {
+        return resumeService.renderSnapshot(owned(id).getResumeSnapshot());
     }
 
     @Override

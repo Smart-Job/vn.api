@@ -111,6 +111,16 @@ class ResumeChildStoreTest {
         assertTrue(Arrays.asList(values.getValue()).contains("ACTIVITY"));
     }
 
+    @Test
+    void deleteAllClearsEveryChildTableOfTheResume() {
+        store.deleteAll(9L);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc, times(8)).update(sql.capture(), eq(9L));
+        assertTrue(sql.getAllValues().stream().allMatch(query -> query.endsWith("WHERE resume_id=?")));
+        assertTrue(sql.getAllValues().contains("DELETE FROM resume_section_items WHERE resume_id=?"));
+    }
+
     private ResumeChildrenDto children(List<ResumeLinkDto> links,
                                        List<ResumeExperienceDto> experiences,
                                        List<ResumeEducationDto> educations,

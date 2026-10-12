@@ -2,6 +2,7 @@ package org.backend.resume.service;
 
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.*;
+import org.backend.resume.entity.Resume;
 import org.backend.common.response.PageResponse;
 
 public interface ResumeService {
@@ -13,8 +14,6 @@ public interface ResumeService {
     ResumeDetailResponse setPrimary(Long id);
     void delete(Long id);
     ResumeDetailResponse duplicate(Long id, DuplicateResumeRequest request);
-    PageResponse<ResumeVersionListResponse> searchVersions(Long id, ResumeVersionFilterRequest request);
-    ResumeVersionResponse version(Long id, int versionNo);
-    ResumeVersionResponse versionSnapshot(Long versionId);
-    ResumeDetailResponse restore(Long id, int versionNo, RestoreResumeRequest request);
+    String snapshot(Resume resume);
+    ResumeContentResponse renderSnapshot(String snapshot);
 }

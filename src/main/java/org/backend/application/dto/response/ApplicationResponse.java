@@ -33,7 +33,7 @@ public class ApplicationResponse {
     private String email;
     private String phone;
     private Long resumeId;
-    private Long resumeVersionId;
+    private Integer resumeVersionNo;
 
     private String coverLetter;
     private String rejectionReasonCode;
@@ -67,7 +67,7 @@ public class ApplicationResponse {
                 .email(application.getEmail())
                 .phone(application.getPhone())
                 .resumeId(application.getResumeId())
-                .resumeVersionId(application.getResumeVersionId())
+                .resumeVersionNo(application.getResumeVersionNo())
                 .build();
     }
 }

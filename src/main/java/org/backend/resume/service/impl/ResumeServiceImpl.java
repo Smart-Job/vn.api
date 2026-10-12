@@ -1,5 +1,7 @@
 package org.backend.resume.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
@@ -38,9 +40,9 @@ public class ResumeServiceImpl implements ResumeService {
     private static final int LIMIT = 10;
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE = Pattern.compile("^[+0-9 ]+$");
+    private static final ObjectMapper SNAPSHOT_MAPPER = new ObjectMapper();
 
     private final ResumeRepository resumeRepository;
-    private final ResumeVersionRepository versionRepository;
     private final ResumeTemplateRepository templateRepository;
     private final ResumeTemplateRevisionRepository revisionRepository;
     private final CommonFileRepository fileRepository;
@@ -68,19 +70,15 @@ public class ResumeServiceImpl implements ResumeService {
         ResumeTemplateRevision revision = selectableRevision(request.getTemplateRevisionId());
         boolean first = resumeRepository.countByUser_Id(user.getId()) == 0;
         Resume resume = resumeRepository.save(Resume.builder().user(user)
-                .title(request.getTitle().trim()).primary(first).build());
-        ResumeVersion version = versionRepository.save(ResumeVersion.builder()
-                .resume(resume).versionNo(1).templateRevision(revision)
+                .title(request.getTitle().trim()).primary(first).versionNo(1).templateRevision(revision)
                 .fullName(user.getFullName()).email(user.getEmail()).build());
-        resume.setCurrentVersion(version);
-        return detail(resume, version);
+        return detail(resume);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ResumeDetailResponse get(Long id) {
-        Resume resume = owned(id);
-        return detail(resume, resume.getCurrentVersion());
+        return detail(owned(id));
     }
 
     @Override
@@ -88,8 +86,8 @@ public class ResumeServiceImpl implements ResumeService {
     public ResumeDetailResponse update(Long id, UpdateResumeRequest request) {
         Resume resume = ownedForUpdate(id);
         requireCurrentVersion(resume, request.getBaseVersionNo());
-        ResumeVersion version = writeVersion(resume, request);
-        return detail(resume, version);
+        writeContent(resume, request);
+        return detail(resume);
     }
 
     @Override
@@ -97,7 +95,7 @@ public class ResumeServiceImpl implements ResumeService {
     public ResumeDetailResponse rename(Long id, RenameResumeRequest request) {
         Resume resume = ownedForUpdate(id);
         resume.setTitle(request.getTitle().trim());
-        return detail(resume, resume.getCurrentVersion());
+        return detail(resume);
     }
 
     @Override
@@ -109,7 +107,7 @@ public class ResumeServiceImpl implements ResumeService {
         resumeRepository.findByUser_IdAndPrimaryTrue(user.getId()).ifPresent(old -> old.setPrimary(false));
         resumeRepository.flush();
         target.setPrimary(true);
-        return detail(target, target.getCurrentVersion());
+        return detail(target);
     }
 
     @Override
@@ -136,57 +134,43 @@ public class ResumeServiceImpl implements ResumeService {
         String title = request == null || request.getTitle() == null || request.getTitle().isBlank()
                 ? source.getTitle() + " (bản sao)" : request.getTitle().trim();
         if (title.length() > 150) throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-        Resume target = resumeRepository.save(Resume.builder().user(user).title(title).primary(false).build());
-        ResumeVersion copied = copyVersion(source.getCurrentVersion(), target, 1, null);
-        target.setCurrentVersion(copied);
-        return detail(target, copied);
+        Resume target = resumeRepository.save(Resume.builder().user(user).title(title).primary(false).versionNo(1)
+                .templateRevision(source.getTemplateRevision()).html(source.getHtml())
+                .fullName(source.getFullName()).headline(source.getHeadline()).avatarFileId(source.getAvatarFileId())
+                .email(source.getEmail()).phone(source.getPhone()).dateOfBirth(source.getDateOfBirth())
+                .genderText(source.getGenderText()).locationText(source.getLocationText())
+                .addressDetail(source.getAddressDetail()).summary(source.getSummary()).build());
+        childStore.saveAll(target.getId(), childStore.loadAll(source.getId()));
+        return detail(target);
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public PageResponse<ResumeVersionListResponse> searchVersions(Long id, ResumeVersionFilterRequest request) {
-        ResumeVersionFilterRequest filter = request == null ? new ResumeVersionFilterRequest() : request;
-        if (filter.getMinVersionNo() != null && filter.getMaxVersionNo() != null
-                && filter.getMinVersionNo() > filter.getMaxVersionNo()) {
-            throw new BadRequestException(ErrorMessage.COMMON_VALIDATION_FAILED);
+    public String snapshot(Resume resume) {
+        try {
+            return SNAPSHOT_MAPPER.writeValueAsString(snapshotOf(resume));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot serialize resume snapshot", exception);
         }
-        Resume resume = owned(id);
-        Long currentId = resume.getCurrentVersion().getId();
-        return PageResponse.from(versionRepository.search(
-                id, filter.getMinVersionNo(), filter.getMaxVersionNo(), filter.getRestored(),
-                ResumePagination.pageable(filter, Sort.by(Sort.Direction.DESC, "versionNo")))
-                .map(version -> ResumeVersionListResponse.from(version, currentId.equals(version.getId()))));
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public ResumeVersionResponse version(Long id, int versionNo) {
-        return versionData(requireVersion(owned(id), versionNo));
+    public ResumeContentResponse renderSnapshot(String snapshot) {
+        ResumeSnapshot data;
+        try {
+            data = SNAPSHOT_MAPPER.readValue(snapshot, ResumeSnapshot.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot deserialize resume snapshot", exception);
+        }
+        ResumeTemplateRevision revision = data.getHtml() != null ? null
+                : revisionRepository.findById(data.getTemplateRevisionId())
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
+        return content(data, revision);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public ResumeVersionResponse versionSnapshot(Long versionId) {
-        return versionData(versionRepository.findById(versionId)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_VERSION_NOT_FOUND)));
-    }
-
-    @Override
-    @Transactional
-    public ResumeDetailResponse restore(Long id, int versionNo, RestoreResumeRequest request) {
-        Resume resume = ownedForUpdate(id);
-        requireCurrentVersion(resume, request.getBaseVersionNo());
-        ResumeVersion source = requireVersion(resume, versionNo);
-        ResumeVersion copy = copyVersion(source, resume, resume.getCurrentVersion().getVersionNo() + 1, versionNo);
-        resume.setCurrentVersion(copy);
-        return detail(resume, copy);
-    }
-
-    private ResumeVersion writeVersion(Resume resume, UpdateResumeRequest request) {
-        ResumeVersion previous = resume.getCurrentVersion();
+    private void writeContent(Resume resume, UpdateResumeRequest request) {
         ResumeTemplateRevision revision = revisionRepository.findById(request.getTemplateRevisionId())
                 .orElseThrow(() -> new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
-        if (!revision.getId().equals(previous.getTemplateRevision().getId()) && !revision.getTemplate().isActive()) {
+        if (!revision.getId().equals(resume.getTemplateRevision().getId()) && !revision.getTemplate().isActive()) {
             throw new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND);
         }
         validateSections(request);
@@ -198,32 +182,21 @@ public class ResumeServiceImpl implements ResumeService {
                 || phone != null && !PHONE.matcher(phone).matches()) {
             throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
         }
-        ResumeVersion version = versionRepository.save(ResumeVersion.builder()
-                .resume(resume).versionNo(previous.getVersionNo() + 1)
-                .templateRevision(revision).html(request.getHtml())
-                .fullName(requiredText(profile.getFullName(), 100)).headline(text(profile.getHeadline(), 150))
-                .avatarFileId(profile.getAvatarFileId()).email(email).phone(phone)
-                .dateOfBirth(date(profile.getDateOfBirth()))
-                .genderText(text(profile.getGenderText(), 50))
-                .locationText(text(profile.getLocationText(), 150))
-                .addressDetail(text(profile.getAddressDetail(), 255))
-                .summary(profile.getSummary()).build());
-        childStore.saveAll(version.getId(), request);
-        resume.setCurrentVersion(version);
-        return version;
-    }
-
-    private ResumeVersion copyVersion(ResumeVersion source, Resume target, int number, Integer restoredFrom) {
-        ResumeChildrenDto children = childStore.loadAll(source.getId());
-        ResumeVersion copy = versionRepository.save(ResumeVersion.builder()
-                .resume(target).versionNo(number).restoredFromVersionNo(restoredFrom)
-                .templateRevision(source.getTemplateRevision()).html(source.getHtml())
-                .fullName(source.getFullName()).headline(source.getHeadline()).avatarFileId(source.getAvatarFileId())
-                .email(source.getEmail()).phone(source.getPhone()).dateOfBirth(source.getDateOfBirth())
-                .genderText(source.getGenderText()).locationText(source.getLocationText())
-                .addressDetail(source.getAddressDetail()).summary(source.getSummary()).build());
-        childStore.saveAll(copy.getId(), children);
-        return copy;
+        resume.setTemplateRevision(revision);
+        resume.setHtml(request.getHtml());
+        resume.setFullName(requiredText(profile.getFullName(), 100));
+        resume.setHeadline(text(profile.getHeadline(), 150));
+        resume.setAvatarFileId(profile.getAvatarFileId());
+        resume.setEmail(email);
+        resume.setPhone(phone);
+        resume.setDateOfBirth(date(profile.getDateOfBirth()));
+        resume.setGenderText(text(profile.getGenderText(), 50));
+        resume.setLocationText(text(profile.getLocationText(), 150));
+        resume.setAddressDetail(text(profile.getAddressDetail(), 255));
+        resume.setSummary(profile.getSummary());
+        childStore.deleteAll(resume.getId());
+        childStore.saveAll(resume.getId(), request);
+        resume.setVersionNo(resume.getVersionNo() + 1);
     }
 
     private void validateSections(UpdateResumeRequest request) {
@@ -251,16 +224,20 @@ public class ResumeServiceImpl implements ResumeService {
         }
     }
 
-    private ResumeDetailResponse detail(Resume resume, ResumeVersion version) {
-        return ResumeDetailResponse.from(resume, versionData(version));
+    private ResumeDetailResponse detail(Resume resume) {
+        return ResumeDetailResponse.from(resume, content(snapshotOf(resume), resume.getTemplateRevision()));
     }
 
-    private ResumeVersionResponse versionData(ResumeVersion version) {
-        String html = version.getHtml() == null ? version.getTemplateRevision().getTemplateHtml() : version.getHtml();
+    private ResumeSnapshot snapshotOf(Resume resume) {
+        return ResumeSnapshot.of(resume, childStore.loadAll(resume.getId()));
+    }
+
+    private ResumeContentResponse content(ResumeSnapshot snapshot, ResumeTemplateRevision revision) {
+        String html = snapshot.getHtml() == null ? revision.getTemplateHtml() : snapshot.getHtml();
         List<ResumeSectionResponse> sections = ResumeHtmlInspector.sectionCodes(html).stream()
                 .map(ResumeSectionCode::find).flatMap(java.util.Optional::stream)
                 .map(ResumeSectionResponse::from).toList();
-        return ResumeVersionResponse.from(version, childStore.loadAll(version.getId()), sections);
+        return ResumeContentResponse.from(snapshot, snapshot.getHtml() == null ? html : null, sections);
     }
 
     private ResumeTemplateRevision selectableRevision(Long id) {
@@ -286,13 +263,8 @@ public class ResumeServiceImpl implements ResumeService {
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_NOT_FOUND));
     }
 
-    private ResumeVersion requireVersion(Resume resume, int number) {
-        return versionRepository.findByResume_IdAndVersionNo(resume.getId(), number)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_VERSION_NOT_FOUND));
-    }
-
     private void requireCurrentVersion(Resume resume, int baseVersionNo) {
-        if (resume.getCurrentVersion().getVersionNo() != baseVersionNo) {
+        if (resume.getVersionNo() != baseVersionNo) {
             throw new ConflictException(ErrorMessage.RESUME_VERSION_CONFLICT);
         }
     }

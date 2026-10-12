@@ -13,10 +13,12 @@ public class ResumeDetailResponse {
     private String title;
     private boolean primary;
     private Instant createdAt;
-    private ResumeVersionResponse version;
+    private Instant lastSavedAt;
+    private ResumeContentResponse version;
 
-    public static ResumeDetailResponse from(Resume resume, ResumeVersionResponse version) {
+    public static ResumeDetailResponse from(Resume resume, ResumeContentResponse version) {
         return ResumeDetailResponse.builder().id(resume.getId()).title(resume.getTitle())
-                .primary(resume.isPrimary()).createdAt(resume.getCreatedAt()).version(version).build();
+                .primary(resume.isPrimary()).createdAt(resume.getCreatedAt())
+                .lastSavedAt(resume.getLastModifiedAt()).version(version).build();
     }
 }

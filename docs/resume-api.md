@@ -8,10 +8,11 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 - Mọi endpoint của module `resume` yêu cầu đăng nhập bằng JWT. API `/resumes/**` còn yêu cầu role `JOB_SEEKER`; API `/admin/resume-templates/**` yêu cầu quyền `resume_template_manage`. Quyền truy cập API file liên quan được nêu ở mục 4.
 - Các thao tác thành công hiện trả HTTP `200`, kể cả `POST` và `DELETE`. Body dùng `ApiResponse<T>`: `{ "data": ..., "message": "...", "statusCode": 200, "success": true }`. Khi không có dữ liệu, thuộc tính `data` có thể vắng mặt.
 - Mọi API tìm kiếm danh sách dùng `POST .../search` với JSON body. Body có thể bỏ qua để dùng mặc định `page: 0`, `size: 20`; `size` tối đa 100. `data` là `PageResponse<T>` gồm `items`, `page`, `size`, `totalItems`, `totalPages`, `first`, `last`.
-- Một CV có nhiều version. Version 1 được tạo cùng CV. Mỗi lần lưu hoặc khôi phục tạo **version mới**; version cũ không bị sửa. `baseVersionNo` phải bằng version hiện tại, nếu lệch trả `409`.
+- Mỗi CV chỉ giữ **một bản nội dung hiện tại**; lưu là ghi đè, không giữ lịch sử. `versionNo` là bộ đếm số lần lưu: CV mới tạo có `versionNo = 1`, mỗi lần lưu thành công tăng 1. `baseVersionNo` phải bằng `versionNo` hiện tại, nếu lệch trả `409` (chống ghi đè khi sửa ở hai nơi).
+- Bản CV đã nộp vào đơn ứng tuyển được chụp lại (snapshot) trong đơn, nên sửa CV sau khi nộp không làm đổi CV mà nhà tuyển dụng thấy. Xem `application-api.md`.
 - Các API xem/sửa CV kiểm tra chủ sở hữu. Mỗi ứng viên có tối đa **10 CV chưa xóa**.
 - Các danh sách nội dung (`links`, `experiences`, ...) được ghi lần lượt theo mảng request và trả lại theo cùng thứ tự. Không có trường thứ tự riêng; template được liệt kê theo `id`.
-- `id` trong DTO của từng dòng nội dung là ID dòng được trả về. Khi lưu một version mới, backend tạo lại các dòng và **không dùng `id` trong request**. Không có API cập nhật riêng một dòng con.
+- `id` trong DTO của từng dòng nội dung là ID dòng được trả về. Mỗi lần lưu, backend xóa toàn bộ dòng cũ của CV rồi tạo lại theo request, nên `id` thay đổi sau mỗi lần lưu và **không dùng `id` trong request**. Không có API cập nhật riêng một dòng con.
 
 ## 1. Danh mục cho editor
 
@@ -25,7 +26,7 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 
 `ResumeTemplateSummaryResponse` (dùng cho API search) có cùng các trường nhưng **không có `templateHtml`**; lấy HTML qua API chi tiết.
 
-`ResumeSectionResponse` gồm `code`, `name`, `nameEn`, `kind` (`SYSTEM`/`GENERIC`), `required`, `maxItems`. Các mã hiện tại: `PERSONAL`, `SUMMARY`, `EXPERIENCE`, `EDUCATION`, `SKILL`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `ACTIVITY`, `AWARD`, `INTEREST`, `REFERENCE`, `ADDITIONAL_INFO`. Chỉ `PERSONAL` có `required = true`. Năm mã cuối là `GENERIC` và dùng `sectionItems` trong request lưu version.
+`ResumeSectionResponse` gồm `code`, `name`, `nameEn`, `kind` (`SYSTEM`/`GENERIC`), `required`, `maxItems`. Các mã hiện tại: `PERSONAL`, `SUMMARY`, `EXPERIENCE`, `EDUCATION`, `SKILL`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `ACTIVITY`, `AWARD`, `INTEREST`, `REFERENCE`, `ADDITIONAL_INFO`. Chỉ `PERSONAL` có `required = true`. Năm mã cuối là `GENERIC` và dùng `sectionItems` trong request lưu CV.
 
 ## 2. Quản trị template
 
@@ -56,16 +57,13 @@ Toàn bộ nhóm này yêu cầu role `JOB_SEEKER`; `id` trên URL là ID CV c�
 | Method | Endpoint | Request body | Response `data` | Tác dụng |
 | --- | --- | --- | --- | --- |
 | `POST` | `/resumes/search` | `ResumeFilterRequest` | `PageResponse<ResumeSummaryResponse>` | Tìm CV chưa xóa của người gọi, mới cập nhật trước. |
-| `POST` | `/resumes` | `CreateResumeRequest` | `ResumeDetailResponse` | Tạo CV và version 1 từ template đã chọn; lấy họ tên/email ban đầu từ tài khoản. CV đầu tiên được đặt làm CV chính. |
-| `GET` | `/resumes/{id}` | Không có | `ResumeDetailResponse` | Xem CV cùng version hiện tại và toàn bộ dữ liệu để mở editor. |
-| `PATCH` | `/resumes/{id}/title` | `RenameResumeRequest` | `ResumeDetailResponse` | Đổi tên CV; đây là metadata, không tạo version mới. |
+| `POST` | `/resumes` | `CreateResumeRequest` | `ResumeDetailResponse` | Tạo CV (`versionNo = 1`) từ template đã chọn; lấy họ tên/email ban đầu từ tài khoản. CV đầu tiên được đặt làm CV chính. |
+| `GET` | `/resumes/{id}` | Không có | `ResumeDetailResponse` | Xem CV cùng toàn bộ nội dung hiện tại để mở editor. |
+| `PATCH` | `/resumes/{id}/title` | `RenameResumeRequest` | `ResumeDetailResponse` | Đổi tên CV; đây là metadata, không tăng `versionNo`. |
 | `PATCH` | `/resumes/{id}/primary` | Không có | `ResumeDetailResponse` | Đặt CV này làm CV chính; bỏ trạng thái chính của CV trước đó. |
-| `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản version hiện tại thành một CV khác, version 1; tính vào giới hạn 10 CV. |
+| `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác có `versionNo = 1`; tính vào giới hạn 10 CV. |
 | `DELETE` | `/resumes/{id}` | Không có | Không có `data` | Xóa mềm CV. Nếu xóa CV chính, chọn CV còn lại làm CV chính. |
-| `POST` | `/resumes/{id}/versions/search` | `ResumeVersionFilterRequest` | `PageResponse<ResumeVersionListResponse>` | Tìm lịch sử version của CV, số mới nhất trước. |
-| `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Cập nhật toàn bộ nội dung và HTML CV; mỗi lần thành công tạo version mới và đặt làm version hiện tại. |
-| `GET` | `/resumes/{id}/versions/{versionNo}` | Không có | `ResumeVersionResponse` | Đọc một version cụ thể trong lịch sử. |
-| `POST` | `/resumes/{id}/versions/{versionNo}/restore` | `RestoreResumeRequest` | `ResumeDetailResponse` | Sao chép version được chọn thành version mới nhất; giữ nguyên version nguồn. |
+| `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Ghi đè toàn bộ nội dung và HTML CV; mỗi lần thành công tăng `versionNo` thêm 1. |
 
 ### Body của nhóm CV
 
@@ -75,8 +73,7 @@ Các body tìm kiếm đều có `page` (bắt đầu từ 0) và `size` (1–10
 | --- | --- |
 | `ResumeTemplateFilterRequest` | `keyword` tìm theo mã/tên template; `active` lọc trạng thái ở API admin. API ứng viên luôn chỉ trả template đang bật. |
 | `ResumeSectionFilterRequest` | `keyword` tìm theo mã/tên đầu mục; `kind` là `SYSTEM` hoặc `GENERIC`. |
-| `ResumeFilterRequest` | `keyword` tìm trong tên CV; `primary` lọc CV chính; `templateCode` lọc mã template của version hiện tại. |
-| `ResumeVersionFilterRequest` | `minVersionNo`, `maxVersionNo` giới hạn khoảng số version; `restored` lọc version được tạo bởi thao tác khôi phục. |
+| `ResumeFilterRequest` | `keyword` tìm trong tên CV; `primary` lọc CV chính; `templateCode` lọc mã template CV đang dùng. |
 
 Ví dụ:
 
@@ -101,8 +98,7 @@ Content-Type: application/json
 - `CreateResumeRequest`: `title` bắt buộc, tối đa 150 ký tự; `templateRevisionId` tùy chọn (thiếu thì dùng revision hiện tại của template mã `basic`).
 - `RenameResumeRequest`: `title` bắt buộc, tối đa 150 ký tự.
 - `DuplicateResumeRequest`: `title` tùy chọn. Nếu không gửi hoặc để trống, tên mới là tên gốc cộng ` (bản sao)`.
-- `RestoreResumeRequest`: `baseVersionNo` bắt buộc, là số version hiện tại mà frontend đã đọc trước khi yêu cầu khôi phục. `{versionNo}` trên URL là version nguồn cần khôi phục.
-- `UpdateResumeRequest`: `baseVersionNo`, `templateRevisionId`, `html`, `profile` là bắt buộc. Các mảng nội dung có thể bỏ qua hoặc gửi `[]`. Gửi toàn bộ snapshot khi cập nhật; mảng bị bỏ qua được lưu thành rỗng trong version mới. Ngôn ngữ của nội dung do người dùng tự viết.
+- `UpdateResumeRequest`: `baseVersionNo`, `templateRevisionId`, `html`, `profile` là bắt buộc. Các mảng nội dung có thể bỏ qua hoặc gửi `[]`. Gửi toàn bộ nội dung khi cập nhật; mảng bị bỏ qua được lưu thành rỗng. Ngôn ngữ của nội dung do người dùng tự viết.
 
 Ví dụ tạo và lưu CV:
 
@@ -135,18 +131,17 @@ Content-Type: application/json
 }
 ```
 
-Sau khi lưu thành công, version hiện tại là 2. Lần lưu tiếp theo phải gửi `baseVersionNo = 2`.
+Sau khi lưu thành công, `versionNo` là 2. Lần lưu tiếp theo phải gửi `baseVersionNo = 2`.
 
 ### Dữ liệu trả về
 
 | Response | Trường chính | Khi nào dùng |
 | --- | --- | --- |
 | `ResumeSummaryResponse` | `id`, `title`, `primary`, `templateCode`, `currentVersionNo`, `lastSavedAt` | Trang danh sách CV. |
-| `ResumeDetailResponse` | `id`, `title`, `primary`, `createdAt`, `version` | Sau tạo, mở, sửa tên, đặt chính, nhân bản, lưu, khôi phục. |
-| `ResumeVersionListResponse` | `versionNo`, `createdAt`, `templateRevisionId`, `current`, `restoredFromVersionNo` | Trang lịch sử. |
-| `ResumeVersionResponse` | `versionNo`, `createdAt`, `restoredFromVersionNo`, `templateRevisionId`, `html`, `templateHtml`, `sectionDefinitions`, `profile` và các mảng nội dung | Mở editor hoặc xem một version cụ thể. |
+| `ResumeDetailResponse` | `id`, `title`, `primary`, `createdAt`, `lastSavedAt`, `version` | Sau tạo, mở, sửa tên, đặt chính, nhân bản, lưu. |
+| `ResumeContentResponse` (trường `version` ở trên) | `versionNo`, `templateRevisionId`, `html`, `templateHtml`, `sectionDefinitions`, `profile` và các mảng nội dung | Mở editor; cũng là DTO của CV đã nộp trong đơn ứng tuyển. |
 
-`templateHtml` trong `ResumeVersionResponse` chỉ có giá trị khi version chưa có `html` riêng (thường là version 1 vừa tạo). `sectionDefinitions` chỉ là metadata suy ra từ các marker `data-section-code` đã biết, nếu HTML có marker; danh sách này không dùng để chấp nhận hoặc từ chối dữ liệu lưu.
+`lastSavedAt` là thời điểm CV được sửa gần nhất, kể cả đổi tên hoặc đặt CV chính. `templateHtml` trong `ResumeContentResponse` chỉ có giá trị khi CV chưa có `html` riêng (CV vừa tạo, chưa lưu lần nào). `sectionDefinitions` chỉ là metadata suy ra từ các marker `data-section-code` đã biết, nếu HTML có marker; danh sách này không dùng để chấp nhận hoặc từ chối dữ liệu lưu.
 
 ### Các mảng nội dung trong `UpdateResumeRequest`
 
@@ -170,7 +165,7 @@ Ví dụ mục Thông tin thêm: `{"sectionCode":"ADDITIONAL_INFO","items":[{"ti
 
 Ngày trong các dòng nội dung nhận `YYYY`, `YYYY-MM` hoặc `YYYY-MM-DD`; ngày sinh trong `profile` dùng `YYYY-MM-DD`. Nếu `current = true` thì `endDate` phải trống. URL chỉ nhận `http`/`https`. `html` là chuỗi bắt buộc, được lưu nguyên bản. Backend không kiểm tra cấu trúc HTML, marker, hoặc đối chiếu marker với các mảng nội dung; frontend chịu trách nhiệm dựng HTML và dữ liệu từ cùng một state.
 
-Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `trim` khi ghi database. Nhóm `sectionItems` có `items: []` không tạo dòng trong bảng con, nên nhóm rỗng đó sẽ không xuất hiện khi đọc lại version.
+Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `trim` khi ghi database. Nhóm `sectionItems` có `items: []` không tạo dòng trong bảng con, nên nhóm rỗng đó sẽ không xuất hiện khi đọc lại CV.
 
 ## 4. API file dùng cùng CV
 
@@ -188,7 +183,7 @@ Các API này thuộc module `file`, nhưng frontend CV dùng để lấy `avata
 | --- | --- |
 | `400` | Body thiếu/sai định dạng; HTML hoặc mã đầu mục không hợp lệ; dữ liệu dòng vượt giới hạn; ngày/URL/avatar không hợp lệ; vượt 10 CV. |
 | `401` / `403` | Chưa đăng nhập hoặc thiếu role/quyền của nhóm API. |
-| `404` | CV/version không thuộc người gọi hoặc template không tồn tại ở các thao tác quản trị. |
+| `404` | CV không thuộc người gọi hoặc template không tồn tại ở các thao tác quản trị. |
 | `409` | `baseVersionNo` đã cũ; hoặc tạo template có `code` trùng. |
 
 Các trường `message` và `errors` trong body lỗi do `GlobalExceptionHandler` và hệ thống i18n chung tạo ra.

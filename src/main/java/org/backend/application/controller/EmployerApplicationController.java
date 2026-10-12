@@ -13,7 +13,7 @@ import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.application.service.EmployerApplicationService;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
-import org.backend.resume.dto.response.ResumeVersionResponse;
+import org.backend.resume.dto.response.ResumeContentResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -55,7 +55,7 @@ public class EmployerApplicationController {
     }
 
     @GetMapping("/{id}/resume")
-    public ResponseEntity<ApiResponse<ResumeVersionResponse>> resume(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ResumeContentResponse>> resume(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(service.resume(id), "APPLICATION_RESUME_SUCCESS"));
     }
 

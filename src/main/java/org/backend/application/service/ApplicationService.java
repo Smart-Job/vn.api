@@ -7,14 +7,14 @@ import org.backend.application.dto.request.WithdrawApplicationRequest;
 import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.application.dto.response.ApplyEligibilityResponse;
 import org.backend.common.response.PageResponse;
-import org.backend.resume.dto.response.ResumeVersionResponse;
+import org.backend.resume.dto.response.ResumeContentResponse;
 
 public interface ApplicationService {
     ApplyEligibilityResponse checkEligibility(Long postId);
     ApplicationResponse submit(Long postId, SubmitApplicationRequest request);
     PageResponse<ApplicationResponse> search(ApplicationFilterRequest request);
     ApplicationResponse get(Long id);
-    ResumeVersionResponse resume(Long id);
+    ResumeContentResponse resume(Long id);
     ApplicationResponse changeResume(Long id, ChangeApplicationResumeRequest request);
     ApplicationResponse withdraw(Long id, WithdrawApplicationRequest request);
 }

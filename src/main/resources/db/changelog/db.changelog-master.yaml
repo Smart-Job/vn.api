@@ -53,3 +53,5 @@ databaseChangeLog:
       file: db/changelog/changes/0026-flatten-resume-skills.yaml
   - include:
       file: db/changelog/changes/0027-create-applications.yaml
+  - include:
+      file: db/changelog/changes/0028-remove-resume-versions.yaml

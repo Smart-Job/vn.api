@@ -28,9 +28,8 @@ import org.backend.post.entity.EmployerPost;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.resume.dto.response.ResumeSummaryResponse;
-import org.backend.resume.dto.response.ResumeVersionResponse;
+import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.entity.Resume;
-import org.backend.resume.entity.ResumeVersion;
 import org.backend.resume.repository.ResumeRepository;
 import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
@@ -69,11 +68,11 @@ public class ApplicationServiceImpl implements ApplicationService {
         EmployerPost post = publicPost(postId);
         Application latest = latestApplication(postId, candidate.getId());
         List<Resume> resumes = resumeRepository.findByUser_IdOrderByLastModifiedAtDesc(candidate.getId()).stream()
-                .filter(resume -> resume.getCurrentVersion().getHtml() != null).toList();
+                .filter(resume -> resume.getHtml() != null).toList();
         ApplyIneligibleReason reason = ineligibleReason(post, latest, Instant.now());
         if (reason == null && resumes.isEmpty()) reason = ApplyIneligibleReason.NO_READY_RESUME;
-        ResumeVersion prefill = resumes.stream().filter(Resume::isPrimary).findFirst()
-                .or(() -> resumes.stream().findFirst()).map(Resume::getCurrentVersion).orElse(null);
+        Resume prefill = resumes.stream().filter(Resume::isPrimary).findFirst()
+                .or(() -> resumes.stream().findFirst()).orElse(null);
         return ApplyEligibilityResponse.builder()
                 .canApply(reason == null).reason(reason)
                 .existingApplicationId(latest == null ? null : latest.getId())
@@ -102,10 +101,11 @@ public class ApplicationServiceImpl implements ApplicationService {
                 default -> new ConflictException(ErrorMessage.APPLICATION_ALREADY_EXISTS);
             };
         }
-        ResumeVersion version = readyVersion(request.getResumeId(), candidate.getId(), request.getVersionNo());
+        Resume resume = readyResume(request.getResumeId(), candidate.getId(), request.getVersionNo());
         Application application = Application.builder()
                 .post(post).candidate(candidate)
-                .resumeId(request.getResumeId()).resumeVersionId(version.getId())
+                .resumeId(resume.getId()).resumeVersionNo(resume.getVersionNo())
+                .resumeSnapshot(resumeService.snapshot(resume))
                 .fullName(request.getFullName().trim()).email(request.getEmail().trim()).phone(request.getPhone().trim())
                 .coverLetter(request.getCoverLetter() == null || request.getCoverLetter().isBlank()
                         ? null : request.getCoverLetter().trim())
@@ -137,8 +137,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public ResumeVersionResponse resume(Long id) {
-        return resumeService.versionSnapshot(owned(id).getResumeVersionId());
+    public ResumeContentResponse resume(Long id) {
+        return resumeService.renderSnapshot(owned(id).getResumeSnapshot());
     }
 
     @Override
@@ -149,15 +149,17 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (application.getStatus() != ApplicationStatus.APPLIED || application.getEmployerViewedAt() != null) {
             throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_CHANGE_NOT_ALLOWED);
         }
-        ResumeVersion version = readyVersion(request.getResumeId(), application.getCandidate().getId(),
+        Resume resume = readyResume(request.getResumeId(), application.getCandidate().getId(),
                 request.getVersionNo());
-        if (version.getId().equals(application.getResumeVersionId())) {
+        if (resume.getId().equals(application.getResumeId())
+                && resume.getVersionNo() == application.getResumeVersionNo()) {
             throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_UNCHANGED);
         }
-        application.setResumeId(request.getResumeId());
-        application.setResumeVersionId(version.getId());
+        application.setResumeId(resume.getId());
+        application.setResumeVersionNo(resume.getVersionNo());
+        application.setResumeSnapshot(resumeService.snapshot(resume));
         saveHistory(application, ApplicationHistoryAction.RESUME_CHANGED, application.getStatus(),
-                application.getCandidate(), "v" + version.getVersionNo());
+                application.getCandidate(), "v" + resume.getVersionNo());
         return detail(applicationRepository.saveAndFlush(application));
     }
 
@@ -184,7 +186,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private ApplicationResponse detail(Application application) {
         boolean shared = application.isRejectionShared();
         boolean hasNewer = resumeRepository.findById(application.getResumeId())
-                .map(resume -> !resume.getCurrentVersion().getId().equals(application.getResumeVersionId()))
+                .map(resume -> resume.getVersionNo() > application.getResumeVersionNo())
                 .orElse(false);
         return ApplicationResponse.from(application).toBuilder()
                 .coverLetter(application.getCoverLetter())
@@ -216,15 +218,14 @@ public class ApplicationServiceImpl implements ApplicationService {
         return rejected.getStatusChangedAt().plus(properties.getReapplyCooldownDays(), ChronoUnit.DAYS);
     }
 
-    private ResumeVersion readyVersion(Long resumeId, Long candidateId, int versionNo) {
-        ResumeVersion version = resumeRepository.findByIdAndUser_Id(resumeId, candidateId)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.APPLICATION_RESUME_NOT_FOUND))
-                .getCurrentVersion();
-        if (version.getHtml() == null) throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_NOT_READY);
-        if (version.getVersionNo() != versionNo) {
+    private Resume readyResume(Long resumeId, Long candidateId, int versionNo) {
+        Resume resume = resumeRepository.findByIdAndUser_Id(resumeId, candidateId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.APPLICATION_RESUME_NOT_FOUND));
+        if (resume.getHtml() == null) throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_NOT_READY);
+        if (resume.getVersionNo() != versionNo) {
             throw new ConflictException(ErrorMessage.APPLICATION_RESUME_VERSION_CHANGED);
         }
-        return version;
+        return resume;
     }
 
     private void saveHistory(Application application, ApplicationHistoryAction action, ApplicationStatus from,

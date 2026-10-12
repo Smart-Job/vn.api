@@ -7,8 +7,6 @@ import org.backend.common.response.PageResponse;
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.ResumeDetailResponse;
 import org.backend.resume.dto.response.ResumeSummaryResponse;
-import org.backend.resume.dto.response.ResumeVersionListResponse;
-import org.backend.resume.dto.response.ResumeVersionResponse;
 import org.backend.resume.service.ResumeService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -60,26 +58,9 @@ public class ResumeController {
         return ResponseEntity.ok(ApiResponse.successVoid("RESUME_DELETE_SUCCESS"));
     }
 
-    @PostMapping("/{id}/versions/search")
-    public ResponseEntity<ApiResponse<PageResponse<ResumeVersionListResponse>>> searchVersions(
-            @PathVariable Long id, @Valid @RequestBody(required = false) ResumeVersionFilterRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(service.searchVersions(id, request), "RESUME_VERSION_LIST_SUCCESS"));
-    }
-
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ResumeDetailResponse>> update(@PathVariable Long id,
             @Valid @RequestBody UpdateResumeRequest request) {
         return ResponseEntity.ok(ApiResponse.success(service.update(id, request), "RESUME_SAVE_SUCCESS"));
-    }
-
-    @GetMapping("/{id}/versions/{versionNo}")
-    public ResponseEntity<ApiResponse<ResumeVersionResponse>> version(@PathVariable Long id, @PathVariable int versionNo) {
-        return ResponseEntity.ok(ApiResponse.success(service.version(id, versionNo), "RESUME_DETAIL_SUCCESS"));
-    }
-
-    @PostMapping("/{id}/versions/{versionNo}/restore")
-    public ResponseEntity<ApiResponse<ResumeDetailResponse>> restore(@PathVariable Long id, @PathVariable int versionNo,
-            @Valid @RequestBody RestoreResumeRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(service.restore(id, versionNo, request), "RESUME_RESTORE_SUCCESS"));
     }
 }

@@ -1,0 +1,143 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0028-remove-resume-versions
+      author: smart-job
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: Every resume must point to a current version before resume versions can be removed
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM resumes WHERE current_version_id IS NULL
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resumes
+                ADD COLUMN version_no INT,
+                ADD COLUMN template_revision_id BIGINT REFERENCES resume_template_revisions(id),
+                ADD COLUMN html TEXT,
+                ADD COLUMN full_name VARCHAR(100),
+                ADD COLUMN headline VARCHAR(150),
+                ADD COLUMN avatar_file_id BIGINT REFERENCES common_files(id),
+                ADD COLUMN email VARCHAR(100),
+                ADD COLUMN phone VARCHAR(20),
+                ADD COLUMN date_of_birth DATE,
+                ADD COLUMN gender_text VARCHAR(50),
+                ADD COLUMN location_text VARCHAR(150),
+                ADD COLUMN address_detail VARCHAR(255),
+                ADD COLUMN summary TEXT;
+              UPDATE resumes r SET
+                version_no = v.version_no, template_revision_id = v.template_revision_id, html = v.html,
+                full_name = v.full_name, headline = v.headline, avatar_file_id = v.avatar_file_id,
+                email = v.email, phone = v.phone, date_of_birth = v.date_of_birth, gender_text = v.gender_text,
+                location_text = v.location_text, address_detail = v.address_detail, summary = v.summary
+              FROM resume_versions v WHERE v.id = r.current_version_id;
+              ALTER TABLE resumes ALTER COLUMN version_no SET NOT NULL, ALTER COLUMN template_revision_id SET NOT NULL;
+
+              ALTER TABLE applications ADD COLUMN resume_version_no INT, ADD COLUMN resume_snapshot JSONB;
+              UPDATE applications a SET resume_version_no = v.version_no, resume_snapshot = jsonb_build_object(
+                'schemaVersion', 1,
+                'versionNo', v.version_no,
+                'templateRevisionId', v.template_revision_id,
+                'html', v.html,
+                'profile', jsonb_build_object(
+                  'fullName', v.full_name, 'headline', v.headline, 'avatarFileId', v.avatar_file_id,
+                  'email', v.email, 'phone', v.phone, 'dateOfBirth', to_char(v.date_of_birth, 'YYYY-MM-DD'),
+                  'genderText', v.gender_text, 'locationText', v.location_text,
+                  'addressDetail', v.address_detail, 'summary', v.summary),
+                'links', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'label', c.label, 'url', c.url) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_links c WHERE c.resume_version_id = v.id),
+                'experiences', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'companyName', c.company_name, 'position', c.position,
+                    'startDate', to_char(c.start_date, CASE c.start_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'endDate', to_char(c.end_date, CASE c.end_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'current', c.is_current, 'description', c.description) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_experiences c WHERE c.resume_version_id = v.id),
+                'educations', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'schoolName', c.school_name, 'major', c.major, 'degreeName', c.degree_name,
+                    'gpa', c.gpa, 'gpaScale', c.gpa_scale,
+                    'startDate', to_char(c.start_date, CASE c.start_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'endDate', to_char(c.end_date, CASE c.end_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'current', c.is_current, 'description', c.description) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_educations c WHERE c.resume_version_id = v.id),
+                'skills', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'name', c.name) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_skills c WHERE c.resume_version_id = v.id),
+                'projects', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'name', c.name, 'role', c.role, 'url', c.url,
+                    'startDate', to_char(c.start_date, CASE c.start_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'endDate', to_char(c.end_date, CASE c.end_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'current', c.is_current, 'description', c.description) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_projects c WHERE c.resume_version_id = v.id),
+                'certificates', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'name', c.name, 'issuer', c.issuer,
+                    'issuedDate', to_char(c.issued_date, CASE c.issued_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'expiredDate', to_char(c.expired_date, CASE c.expired_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                    'url', c.url) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_certificates c WHERE c.resume_version_id = v.id),
+                'languages', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'id', c.id, 'languageName', c.language_name, 'proficiencyText', c.proficiency_text,
+                    'certificateName', c.certificate_name, 'score', c.score) ORDER BY c.id), '[]'::jsonb)
+                  FROM resume_languages c WHERE c.resume_version_id = v.id),
+                'sectionItems', (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                    'sectionCode', g.section_code, 'items', g.items) ORDER BY g.first_id), '[]'::jsonb)
+                  FROM (SELECT c.section_code, MIN(c.id) AS first_id, jsonb_agg(jsonb_build_object(
+                      'id', c.id, 'title', c.title, 'subtitle', c.subtitle,
+                      'startDate', to_char(c.start_date, CASE c.start_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                      'endDate', to_char(c.end_date, CASE c.end_precision WHEN 'YEAR' THEN 'YYYY' WHEN 'MONTH' THEN 'YYYY-MM' ELSE 'YYYY-MM-DD' END),
+                      'url', c.url, 'description', c.description) ORDER BY c.id) AS items
+                    FROM resume_section_items c WHERE c.resume_version_id = v.id
+                    GROUP BY c.section_code) g))
+              FROM resume_versions v WHERE v.id = a.resume_version_id;
+              ALTER TABLE applications ALTER COLUMN resume_version_no SET NOT NULL, ALTER COLUMN resume_snapshot SET NOT NULL;
+              ALTER TABLE applications DROP COLUMN resume_version_id;
+
+              DELETE FROM resume_links c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_experiences c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_educations c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_skills c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_projects c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_certificates c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_languages c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+              DELETE FROM resume_section_items c WHERE NOT EXISTS (SELECT 1 FROM resumes r WHERE r.current_version_id = c.resume_version_id);
+
+              ALTER TABLE resume_links ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_experiences ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_educations ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_skills ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_projects ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_certificates ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_languages ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+              ALTER TABLE resume_section_items ADD COLUMN resume_id BIGINT REFERENCES resumes(id) ON DELETE CASCADE;
+
+              UPDATE resume_links c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_experiences c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_educations c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_skills c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_projects c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_certificates c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_languages c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+              UPDATE resume_section_items c SET resume_id = v.resume_id FROM resume_versions v WHERE v.id = c.resume_version_id;
+
+              ALTER TABLE resume_links ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_experiences ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_educations ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_skills ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_projects ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_certificates ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_languages ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+              ALTER TABLE resume_section_items ALTER COLUMN resume_id SET NOT NULL, DROP COLUMN resume_version_id;
+
+              CREATE INDEX idx_resume_links_resume ON resume_links(resume_id);
+              CREATE INDEX idx_resume_experiences_resume ON resume_experiences(resume_id);
+              CREATE INDEX idx_resume_educations_resume ON resume_educations(resume_id);
+              CREATE INDEX idx_resume_skills_resume ON resume_skills(resume_id);
+              CREATE INDEX idx_resume_projects_resume ON resume_projects(resume_id);
+              CREATE INDEX idx_resume_certificates_resume ON resume_certificates(resume_id);
+              CREATE INDEX idx_resume_languages_resume ON resume_languages(resume_id);
+              CREATE INDEX idx_resume_section_items_code ON resume_section_items(resume_id, section_code, id);
+
+              ALTER TABLE resumes DROP COLUMN current_version_id;
+              DROP TABLE resume_versions;
+            splitStatements: true
+      # No rollback: version history is deleted here and cannot be rebuilt, restore from a backup instead.

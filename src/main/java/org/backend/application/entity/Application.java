@@ -22,6 +22,8 @@ import org.backend.application.enums.ApplicationStatus;
 import org.backend.common.entity.SoftDeleteEntity;
 import org.backend.post.entity.EmployerPost;
 import org.backend.user.entity.User;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -54,8 +56,12 @@ public class Application extends SoftDeleteEntity {
     @Column(name = "resume_id", nullable = false)
     private Long resumeId;
 
-    @Column(name = "resume_version_id", nullable = false)
-    private Long resumeVersionId;
+    @Column(name = "resume_version_no", nullable = false)
+    private Integer resumeVersionNo;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "resume_snapshot", nullable = false)
+    private String resumeSnapshot;
 
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
