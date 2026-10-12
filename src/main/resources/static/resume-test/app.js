@@ -10,8 +10,7 @@ const state = {
   templates: [],
   sections: [],
   adminTemplates: [],
-  currentId: null,
-  currentVersionNo: null
+  currentId: null
 };
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +36,7 @@ function roundtripStatus(id, message, matches = null) {
 
 function compareHtml(kind, sent, returned) {
   const version = kind === "version";
-  const label = version ? "HTML version" : "HTML template";
+  const label = version ? "HTML CV" : "HTML template";
   const stored = typeof returned === "string" ? returned : "";
   $(version ? "html-returned" : "template-returned").value = stored;
   const matches = typeof returned === "string" && sent === returned;
@@ -196,7 +195,7 @@ async function refreshResumes() {
     return "Đã tải danh sách CV trống.";
   }
   for (const item of items) {
-    addListRow(container, `#${item.id} ${item.title}`, `v${item.currentVersionNo}${item.primary ? " · CV chính" : ""}`,
+    addListRow(container, `#${item.id} ${item.title}`, `${new Date(item.lastSavedAt).toLocaleString()}${item.primary ? " · CV chính" : ""}`,
       () => openResume(item.id), item.id === state.currentId);
   }
   return `Đã tải ${items.length} CV.`;
@@ -213,11 +212,9 @@ function defaultCollections() {
 
 function applyDetail(detail) {
   state.currentId = detail.id;
-  state.currentVersionNo = detail.version.versionNo;
-  $("current-resume").textContent = `#${detail.id} · v${detail.version.versionNo}${detail.primary ? " · CV chính" : ""}`;
+  $("current-resume").textContent = `#${detail.id}${detail.primary ? " · CV chính" : ""}`;
   $("rename-title").value = detail.title;
   $("create-title").value = detail.title;
-  $("base-version").value = detail.version.versionNo;
   $("revision-id").value = detail.version.templateRevisionId;
   $("profile-json").value = JSON.stringify(detail.version.profile || {}, null, 2);
   const collections = Object.fromEntries(COLLECTION_KEYS.map((key) => [key, detail.version[key] || []]));
@@ -226,8 +223,8 @@ function applyDetail(detail) {
   $("html-editor").value = html;
   $("html-returned").value = html;
   roundtripStatus("html-roundtrip", detail.version.html === null
-    ? "Version 1 chưa có HTML snapshot; đang hiển thị HTML template."
-    : "Đã tải HTML version từ API; có thể đối chiếu với nội dung đang sửa.");
+    ? "CV chưa lưu lần nào; đang hiển thị HTML template."
+    : "Đã tải HTML CV từ API; có thể đối chiếu với nội dung đang sửa.");
   const option = [...$("template-select").options].find((item) => Number(item.value) === detail.version.templateRevisionId);
   if (option) $("template-select").value = option.value;
   previewHtml();
@@ -236,7 +233,6 @@ function applyDetail(detail) {
 async function openResume(id) {
   const detail = await api("job", "GET", `/resumes/${id}`);
   applyDetail(detail);
-  await refreshVersions();
   await refreshResumes();
   return `Đã mở CV #${id}.`;
 }
@@ -249,8 +245,8 @@ async function createResume() {
   };
   const detail = await api("job", "POST", "/resumes", body);
   applyDetail(detail);
-  await Promise.all([refreshResumes(), refreshVersions()]);
-  return `Đã tạo CV #${detail.id}, version 1.`;
+  await refreshResumes();
+  return `Đã tạo CV #${detail.id}.`;
 }
 
 async function renameResume() {
@@ -275,7 +271,7 @@ async function duplicateResume() {
   if (title === null) return;
   const detail = await api("job", "POST", `/resumes/${id}/duplicate`, title.trim() ? { title: title.trim() } : {});
   applyDetail(detail);
-  await Promise.all([refreshResumes(), refreshVersions()]);
+  await refreshResumes();
   return `Đã nhân bản thành CV #${detail.id}.`;
 }
 
@@ -284,57 +280,14 @@ async function deleteResume() {
   if (!window.confirm(`Xóa CV #${id}?`)) return;
   await api("job", "DELETE", `/resumes/${id}`);
   state.currentId = null;
-  state.currentVersionNo = null;
   $("current-resume").textContent = "Chưa chọn";
-  $("version-select").replaceChildren(new Option("Chọn version", ""));
-  $("version-info").textContent = "Chưa chọn version.";
-  $("base-version").value = "";
   $("revision-id").value = "";
   $("html-editor").value = "";
   $("html-returned").value = "";
-  roundtripStatus("html-roundtrip", "Chưa đối chiếu HTML version.");
+  roundtripStatus("html-roundtrip", "Chưa đối chiếu HTML CV.");
   $("resume-preview").srcdoc = "";
   await refreshResumes();
   return `Đã xóa CV #${id}.`;
-}
-
-async function refreshVersions() {
-  const id = currentResumeId();
-  const versions = await searchAll("job", `/resumes/${id}/versions/search`);
-  const select = $("version-select");
-  select.replaceChildren(new Option("Chọn version", ""));
-  for (const item of versions || []) {
-    select.add(new Option(`Version ${item.versionNo}${item.current ? " (hiện tại)" : ""}${item.restoredFromVersionNo ? ` · khôi phục từ ${item.restoredFromVersionNo}` : ""}`, String(item.versionNo)));
-  }
-  if (state.currentVersionNo) select.value = String(state.currentVersionNo);
-  return `Đã tải ${versions?.length || 0} version.`;
-}
-
-async function viewVersion() {
-  const id = currentResumeId();
-  const versionNo = numberValue("version-select", "Version");
-  const version = await api("job", "GET", `/resumes/${id}/versions/${versionNo}`);
-  $("version-info").textContent = JSON.stringify({
-    versionNo: version.versionNo,
-    createdAt: version.createdAt,
-    restoredFromVersionNo: version.restoredFromVersionNo,
-    templateRevisionId: version.templateRevisionId,
-    profile: version.profile,
-    itemCounts: Object.fromEntries(COLLECTION_KEYS.map((key) => [key, version[key]?.length || 0]))
-  }, null, 2);
-  previewHtml(version.html || version.templateHtml || "");
-  return `Đang xem version ${versionNo}; nội dung editor hiện tại chưa thay đổi.`;
-}
-
-async function restoreVersion() {
-  const id = currentResumeId();
-  const versionNo = numberValue("version-select", "Version");
-  const baseVersionNo = numberValue("base-version", "baseVersionNo");
-  if (!window.confirm(`Khôi phục version ${versionNo} thành version mới của CV #${id}?`)) return;
-  const detail = await api("job", "POST", `/resumes/${id}/versions/${versionNo}/restore`, { baseVersionNo });
-  applyDetail(detail);
-  await Promise.all([refreshVersions(), refreshResumes()]);
-  return `Đã khôi phục thành version ${detail.version.versionNo}.`;
 }
 
 function parseObject(id, label) {
@@ -349,7 +302,6 @@ function snapshotPayload() {
   const profile = parseObject("profile-json", "Profile");
   const collections = parseObject("collections-json", "Các danh sách");
   const body = {
-    baseVersionNo: numberValue("base-version", "baseVersionNo"),
     templateRevisionId: numberValue("revision-id", "templateRevisionId"),
     html: $("html-editor").value,
     profile
@@ -369,18 +321,18 @@ async function saveVersion() {
   applyDetail(persisted);
   const matches = compareHtml("version", payload.html, persisted.version.html);
   if (!matches) $("html-editor").value = payload.html;
-  await Promise.all([refreshVersions(), refreshResumes()]);
-  if (!matches) throw new Error(`Đã lưu version ${persisted.version.versionNo}, nhưng HTML đọc lại khác chuỗi đã gửi.`);
-  return `Đã lưu version ${persisted.version.versionNo}; HTML đọc lại khớp chính xác.`;
+  await refreshResumes();
+  if (!matches) throw new Error("Đã lưu CV, nhưng HTML đọc lại khác chuỗi đã gửi.");
+  return "Đã lưu CV; HTML đọc lại khớp chính xác.";
 }
 
 async function compareCurrentVersionHtml() {
   const id = currentResumeId();
   const detail = await api("job", "GET", `/resumes/${id}`);
-  if (detail.version.html === null) throw new Error("Version 1 chưa có HTML snapshot. Hãy lưu version mới trước.");
+  if (detail.version.html === null) throw new Error("CV chưa lưu lần nào. Hãy lưu CV trước.");
   const matches = compareHtml("version", $("html-editor").value, detail.version.html);
-  if (!matches) throw new Error("HTML đang sửa khác HTML version hiện tại đã lưu.");
-  return "HTML đang sửa khớp chính xác với version hiện tại đã lưu.";
+  if (!matches) throw new Error("HTML đang sửa khác HTML CV đã lưu.");
+  return "HTML đang sửa khớp chính xác với CV đã lưu.";
 }
 
 async function useTemplate() {
@@ -390,7 +342,7 @@ async function useTemplate() {
   const template = await api("job", "GET", `/resume-templates/${listed.id}`);
   $("revision-id").value = template.revisionId;
   $("html-editor").value = template.templateHtml;
-  roundtripStatus("html-roundtrip", "Đã nạp HTML template vào editor; chưa lưu thành version.");
+  roundtripStatus("html-roundtrip", "Đã nạp HTML template vào editor; chưa lưu CV.");
   previewHtml();
   return `Đã nạp HTML của ${template.code} revision ${template.revisionNo}.`;
 }
@@ -438,9 +390,9 @@ function generateHtml() {
     parts.push(htmlRows(group.sectionCode, group.sectionCode, `sectionItems.${group.sectionCode}`, group.items || [], [["title", "h3"], ["subtitle", "span"], ["description", "p"]]));
   }
   $("html-editor").value = `<div class="cv-page" data-cv-format="1"><style>.cv-page{font:14px Arial,sans-serif;max-width:210mm;padding:16mm;color:#243447}.cv-page h1{font-size:28px;margin:0}.cv-page h2{font-size:17px;border-bottom:1px solid #bbc8d3;padding-bottom:4px}.cv-page article{margin:9px 0}.cv-page p{margin:6px 0}</style>${parts.join("")}</div>`;
-  roundtripStatus("html-roundtrip", "Đã tạo HTML trong editor; chưa lưu thành version.");
+  roundtripStatus("html-roundtrip", "Đã tạo HTML trong editor; chưa lưu CV.");
   previewHtml();
-  return "Đã tạo HTML tối giản từ JSON; hãy xem trước rồi lưu version.";
+  return "Đã tạo HTML tối giản từ JSON; hãy xem trước rồi lưu CV.";
 }
 
 async function uploadAvatar() {
@@ -453,7 +405,7 @@ async function uploadAvatar() {
   const profile = parseObject("profile-json", "Profile");
   profile.avatarFileId = uploaded.id;
   $("profile-json").value = JSON.stringify(profile, null, 2);
-  return `Đã upload ảnh #${uploaded.id} và gắn vào Profile JSON. Bấm lưu version để sử dụng.`;
+  return `Đã upload ảnh #${uploaded.id} và gắn vào Profile JSON. Bấm lưu CV để sử dụng.`;
 }
 
 async function refreshAdmin() {
@@ -597,9 +549,6 @@ function init() {
   bind("primary-resume", "click", setPrimary);
   bind("duplicate-resume", "click", duplicateResume);
   bind("delete-resume", "click", deleteResume);
-  bind("refresh-versions", "click", refreshVersions);
-  bind("view-version", "click", viewVersion);
-  bind("restore-version", "click", restoreVersion);
   bind("use-template", "click", useTemplate);
   bind("generate-html", "click", generateHtml);
   bind("preview-html", "click", () => previewHtml());
@@ -612,7 +561,7 @@ function init() {
   bind("compare-template-html", "click", compareCurrentTemplateHtml);
   bind("toggle-template", "click", toggleTemplate);
   bind("clear-template", "click", clearTemplate);
-  $("html-editor").addEventListener("input", () => roundtripStatus("html-roundtrip", "HTML đang sửa chưa được đối chiếu với version đã lưu."));
+  $("html-editor").addEventListener("input", () => roundtripStatus("html-roundtrip", "HTML đang sửa chưa được đối chiếu với CV đã lưu."));
   $("template-html").addEventListener("input", () => roundtripStatus("template-roundtrip", "HTML template đang sửa chưa được đối chiếu với revision đã publish."));
   bind("clear-log", "click", () => { $("api-log").textContent = "Chưa có request."; return "Đã xóa nhật ký API trên trang."; });
 }

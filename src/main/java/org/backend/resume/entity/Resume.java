@@ -42,9 +42,6 @@ public class Resume extends SoftDeleteEntity {
     @Column(name = "is_primary", nullable = false)
     private boolean primary;
 
-    @Column(name = "version_no", nullable = false)
-    private int versionNo;
-
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "template_revision_id", nullable = false)
     private ResumeTemplateRevision templateRevision;

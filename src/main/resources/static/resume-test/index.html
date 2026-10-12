@@ -70,7 +70,6 @@
           <div class="section-heading"><h3>CV đang mở</h3><span id="current-resume" class="badge">Chưa chọn</span></div>
           <label>Đổi tên<input id="rename-title" maxlength="150" placeholder="Tên CV mới"></label>
           <div class="form-grid">
-            <label>baseVersionNo<input id="base-version" type="number" min="1" placeholder="Sau khi mở CV"></label>
             <label>templateRevisionId<input id="revision-id" type="number" min="1" placeholder="Revision đang dùng"></label>
           </div>
           <div class="actions">
@@ -79,14 +78,6 @@
             <button id="duplicate-resume" type="button" class="secondary">Nhân bản</button>
             <button id="delete-resume" type="button" class="danger">Xóa CV</button>
           </div>
-          <hr>
-          <div class="section-heading"><h3>Lịch sử version</h3><button id="refresh-versions" type="button" class="secondary">Tải lịch sử</button></div>
-          <label>Version<select id="version-select"><option value="">Chọn version</option></select></label>
-          <div class="actions">
-            <button id="view-version" type="button" class="secondary">Xem version</button>
-            <button id="restore-version" type="button">Khôi phục thành version mới</button>
-          </div>
-          <pre id="version-info" class="small-output">Chưa chọn version.</pre>
         </article>
       </div>
 
@@ -103,7 +94,7 @@
           <div class="actions">
             <button id="use-template" type="button" class="secondary">Dùng HTML template đã chọn</button>
             <button id="generate-html" type="button" class="secondary">Tạo HTML tối giản từ JSON</button>
-            <button id="save-version" type="button">Cập nhật CV (tạo version mới)</button>
+            <button id="save-version" type="button">Lưu CV</button>
           </div>
         </article>
 
@@ -112,7 +103,7 @@
           <label>HTML gửi xuống backend<textarea id="html-editor" rows="22" spellcheck="false" placeholder="<div class=&quot;cv-page&quot; data-cv-format=&quot;1&quot;>...</div>"></textarea></label>
           <p class="hint">BE lưu nguyên chuỗi HTML. HTML cần root <code>.cv-page</code>, <code>data-cv-format</code>, mục <code>PERSONAL</code>, mã đầu mục hợp lệ và không quá 1 MB. Bản xem trước chạy trong iframe sandbox.</p>
           <div class="actions"><button id="compare-version-html" type="button" class="secondary">Đối chiếu với CV đã lưu</button></div>
-          <p id="html-roundtrip" class="roundtrip-status" role="status" aria-live="polite">Chưa đối chiếu HTML version.</p>
+          <p id="html-roundtrip" class="roundtrip-status" role="status" aria-live="polite">Chưa đối chiếu HTML CV.</p>
           <label>HTML BE trả về<textarea id="html-returned" rows="8" spellcheck="false" readonly></textarea></label>
           <p class="hint">Nút “Dùng HTML template” lấy revision đang chọn. Nút “Tạo HTML tối giản” tạo trang để kiểm tra dữ liệu, không thay thế renderer của FE.</p>
           <iframe id="resume-preview" title="Xem trước CV" sandbox=""></iframe>

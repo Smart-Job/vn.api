@@ -18,7 +18,6 @@ import java.util.List;
 @Getter
 @Builder
 public class ResumeContentResponse {
-    private int versionNo;
     private Long templateRevisionId;
     private String html;
     private String templateHtml;
@@ -36,7 +35,6 @@ public class ResumeContentResponse {
     public static ResumeContentResponse from(ResumeSnapshot snapshot, String templateHtml,
                                              List<ResumeSectionResponse> sections) {
         return ResumeContentResponse.builder()
-                .versionNo(snapshot.getVersionNo())
                 .templateRevisionId(snapshot.getTemplateRevisionId())
                 .html(snapshot.getHtml())
                 .templateHtml(templateHtml)

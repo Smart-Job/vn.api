@@ -11,7 +11,7 @@ Mục 10 là danh sách các điểm bạn cần xác nhận.
 | Chủ đề | Đã làm |
 | --- | --- |
 | Nguồn CV | Chỉ CV tạo bằng builder (`BUILDER`). Chưa làm CV tải lên dạng PDF |
-| CV snapshot | Lúc nộp, đơn chụp lại toàn bộ nội dung CV vào `resume_snapshot` (JSONB) kèm `resume_version_no`. Ứng viên sửa hoặc xóa CV gốc thì đơn vẫn giữ nguyên bản đã nộp |
+| CV snapshot | Lúc nộp, đơn chụp lại toàn bộ nội dung CV vào `resume_snapshot` (JSONB). Ứng viên sửa hoặc xóa CV gốc thì đơn vẫn giữ nguyên bản đã nộp |
 | Số đơn trên một tin | Mỗi ứng viên chỉ có **1 đơn đang xử lý** trên một tin. Chặn ở DB, gửi 2 request cùng lúc chỉ tạo 1 đơn |
 | Nộp lại | Rút đơn thì nộp lại được ngay. Bị từ chối thì phải chờ **14 ngày** (cấu hình được). Đã trúng tuyển thì không nộp lại |
 | NTD mở đơn lần đầu | Hệ thống đánh dấu "đã xem" và tự chuyển `APPLIED → REVIEWING`, rồi gửi email cho ứng viên |
@@ -178,7 +178,7 @@ Response — được phép nộp:
     "reapplyAvailableAt": null,
     "resumes": [
       { "id": 1, "title": "CV Backend", "primary": true, "templateCode": "basic",
-        "currentVersionNo": 2, "lastSavedAt": "2026-10-09T10:10:30Z" }
+        "lastSavedAt": "2026-10-09T10:10:30Z" }
     ],
     "fullName": "Nguyễn Văn A",
     "email": "a@mail.local",
@@ -201,7 +201,7 @@ Response — đang trong thời gian chờ nộp lại:
     "reapplyAvailableAt": "2026-10-23T10:11:27Z",
     "resumes": [
       { "id": 2, "title": "CV B", "primary": true, "templateCode": "basic",
-        "currentVersionNo": 2, "lastSavedAt": "2026-10-09T10:10:31Z" }
+        "lastSavedAt": "2026-10-09T10:10:31Z" }
     ],
     "fullName": "Trần Văn B",
     "email": "b@mail.local",
@@ -230,7 +230,6 @@ Request:
 {
   "resumeSource": "BUILDER",
   "resumeId": 1,
-  "versionNo": 2,
   "fullName": "Nguyễn Văn A",
   "email": "a@mail.local",
   "phone": "0912345678",
@@ -242,7 +241,6 @@ Request:
 | --- | --- |
 | `resumeSource` | Tùy chọn, mặc định `BUILDER` |
 | `resumeId` | Bắt buộc. CV của chính người gọi, chưa bị xóa |
-| `versionNo` | Bắt buộc. Phải đúng version **hiện tại** của CV, tức bản ứng viên vừa xem trước |
 | `fullName` | Bắt buộc, tối đa 100 ký tự |
 | `email` | Bắt buộc, đúng định dạng, tối đa 100 ký tự |
 | `phone` | Bắt buộc, khớp `^(0\|\+84)[0-9]{9,10}$` |
@@ -261,7 +259,6 @@ Lỗi:
 | 400 | `APPLICATION_REAPPLY_TOO_SOON` | "Bạn có thể ứng tuyển lại từ ngày 23/10/2026" |
 | 404 | `APPLICATION_RESUME_NOT_FOUND` | CV không thuộc người gọi hoặc đã bị xóa |
 | 400 | `APPLICATION_RESUME_NOT_READY` | CV chưa lưu nội dung lần nào |
-| 409 | `APPLICATION_RESUME_VERSION_CHANGED` | `versionNo` lệch với version hiện tại |
 | 400 | `APPLICATION_VALID_*` | Lỗi validate từng trường |
 | 403 | `COMMON_FORBIDDEN` | Tài khoản không phải `JOB_SEEKER` |
 
@@ -308,8 +305,7 @@ Response: mỗi phần tử là `ApplicationResponse` dạng rút gọn:
         "fullName": "TranB",
         "email": "b@mail.local",
         "phone": "0912345678",
-        "resumeId": 2,
-        "resumeVersionNo": 4
+        "resumeId": 2
       }
     ],
     "page": 0, "size": 20, "totalItems": 3, "totalPages": 1, "first": true, "last": true
@@ -342,12 +338,10 @@ Response — `ApplicationResponse` dạng chi tiết. Field `null` không đư�
     "email": "b@mail.local",
     "phone": "0912345678",
     "resumeId": 2,
-    "resumeVersionNo": 4,
     "coverLetter": "Xin ứng tuyển vị trí này",
     "rejectionReasonCode": "SKILLS_NOT_MATCH",
     "rejectionNote": "Cần kinh nghiệm Spring Boot",
     "reapplyAvailableAt": "2026-10-23T10:11:27Z",
-    "hasNewerResumeVersion": false,
     "canChangeResume": false,
     "canWithdraw": false,
     "histories": [
@@ -366,8 +360,6 @@ Response — `ApplicationResponse` dạng chi tiết. Field `null` không đư�
 | `viewed` | NTD đã mở đơn hay chưa. Không trả thời điểm xem |
 | `rejectionReasonCode`, `rejectionNote` | Chỉ trả khi NTD chọn chia sẻ. Không chia sẻ thì cả hai vắng mặt, kể cả trong `histories` |
 | `reapplyAvailableAt` | Chỉ có khi đơn `REJECTED` |
-| `resumeVersionNo` | Số lần lưu (`versionNo`) của CV tại thời điểm chụp snapshot |
-| `hasNewerResumeVersion` | CV gốc đã được lưu lại sau khi nộp (`versionNo` của CV lớn hơn `resumeVersionNo`). Đổi tên hay đặt CV chính không tính. CV gốc đã bị xóa thì là `false` |
 | `canChangeResume` | `true` khi đơn `APPLIED` và NTD chưa xem |
 | `canWithdraw` | `true` khi đơn chưa kết thúc |
 | `histories[].actorName` | Không trả cho ứng viên |
@@ -383,7 +375,6 @@ Response: `ResumeContentResponse` dựng từ snapshot của **bản đã nộp*
 ```json
 {
   "data": {
-    "versionNo": 3,
     "templateRevisionId": 2,
     "html": "<div class=\"cv-page\" data-cv-format=\"1\">...</div>",
     "sectionDefinitions": [ { "code": "PERSONAL", "name": "Thông tin cá nhân" } ],
@@ -402,16 +393,15 @@ Không đọc bảng CV nên vẫn xem được sau khi ứng viên sửa hoặc
 Request:
 
 ```json
-{ "resumeId": 1, "versionNo": 3, "version": 0 }
+{ "resumeId": 1, "version": 0 }
 ```
 
-- Có thể chọn CV khác, hoặc chính CV đó sau khi đã lưu lại.
-- `versionNo` phải là `versionNo` hiện tại của CV được chọn.
+- Có thể chọn CV khác, hoặc chính CV đó (ví dụ sau khi đã sửa). Lần nào cũng chụp lại snapshot mới từ nội dung hiện tại của CV.
 
-Response: `ApplicationResponse` chi tiết. Đơn được chụp snapshot mới, cập nhật `resumeId`/`resumeVersionNo`, `version` tăng 1, và lịch sử thêm một dòng:
+Response: `ApplicationResponse` chi tiết. Đơn được chụp snapshot mới, cập nhật `resumeId`, `version` tăng 1, và lịch sử thêm một dòng:
 
 ```json
-{ "action": "RESUME_CHANGED", "fromStatus": "APPLIED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "note": "v3" }
+{ "action": "RESUME_CHANGED", "fromStatus": "APPLIED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "note": null }
 ```
 
 Lỗi:
@@ -419,8 +409,7 @@ Lỗi:
 | HTTP | Mã | Khi nào |
 | --- | --- | --- |
 | 400 | `APPLICATION_RESUME_CHANGE_NOT_ALLOWED` | Đơn không còn `APPLIED`, hoặc NTD đã xem |
-| 400 | `APPLICATION_RESUME_UNCHANGED` | Cùng CV và cùng `versionNo` với bản đang gắn |
-| 404 / 400 / 409 | `APPLICATION_RESUME_NOT_FOUND` / `_NOT_READY` / `_VERSION_CHANGED` | Như 5.2 |
+| 404 / 400 | `APPLICATION_RESUME_NOT_FOUND` / `_NOT_READY` | Như 5.2 |
 | 409 | `APPLICATION_MODIFIED` | `version` cũ |
 
 Thao tác này không gửi email, vì NTD chưa xem đơn.
@@ -517,7 +506,7 @@ Response — `ApplicationResponse` chi tiết, gồm thêm các trường riêng
     "postId": 1, "postTitle": "Backend Java Intern", "postStatus": "ACTIVE",
     "company": { "id": 1, "name": "Cong ty ABC" },
     "candidateId": 3, "fullName": "TranB", "email": "b@mail.local", "phone": "0912345678",
-    "resumeId": 2, "resumeVersionNo": 4,
+    "resumeId": 2,
     "coverLetter": "Xin ứng tuyển vị trí này",
     "allowedNextStatuses": ["INTERVIEW", "REJECTED"],
     "previousApplications": [
@@ -680,7 +669,7 @@ Email được gửi sau khi lưu xong và chạy nền. Ngôn ngữ theo cài �
 
 | Bảng | Nội dung chính |
 | --- | --- |
-| `applications` | `post_id`, `candidate_id`, `resume_source`, `resume_id`, `resume_version_no`, `resume_snapshot` (JSONB, từ `0028`), `full_name`, `email`, `phone`, `cover_letter`, `status`, `status_changed_at`, `employer_viewed_at`, `rejection_reason_code`, `rejection_note`, `rejection_shared`, `withdraw_reason`, `version`, audit, `is_deleted` |
+| `applications` | `post_id`, `candidate_id`, `resume_source`, `resume_id`, `resume_snapshot` (JSONB, từ `0028`), `full_name`, `email`, `phone`, `cover_letter`, `status`, `status_changed_at`, `employer_viewed_at`, `rejection_reason_code`, `rejection_note`, `rejection_shared`, `withdraw_reason`, `version`, audit, `is_deleted` |
 | `application_status_histories` | `application_id`, `action`, `from_status`, `to_status`, `actor_type`, `actor_user_id`, `reason_code`, `note`, audit. Chỉ thêm, không sửa |
 | `application_notes` | `application_id`, `author_id`, `content`, audit, `is_deleted` |
 

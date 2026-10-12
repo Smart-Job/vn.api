@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0029-remove-resume-version-no
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resumes DROP COLUMN version_no;
+              ALTER TABLE applications DROP COLUMN resume_version_no;
+              UPDATE applications SET resume_snapshot = resume_snapshot - 'versionNo';
+            splitStatements: true
+      rollback:
+        - sql:
+            sql: |
+              ALTER TABLE resumes ADD COLUMN version_no INT NOT NULL DEFAULT 1;
+              ALTER TABLE applications ADD COLUMN resume_version_no INT NOT NULL DEFAULT 1;
+            splitStatements: true

@@ -22,9 +22,6 @@ public class SubmitApplicationRequest {
     @NotNull(message = "APPLICATION_VALID_RESUME_REQUIRED")
     private Long resumeId;
 
-    @NotNull(message = "APPLICATION_VALID_RESUME_VERSION_REQUIRED")
-    private Integer versionNo;
-
     @NotBlank(message = "APPLICATION_VALID_FULL_NAME_REQUIRED")
     @Size(max = 100, message = "APPLICATION_VALID_FULL_NAME_MAX_100")
     private String fullName;

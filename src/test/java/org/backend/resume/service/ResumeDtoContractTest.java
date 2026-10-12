@@ -15,7 +15,6 @@ class ResumeDtoContractTest {
     void bindsStructuredDataWithoutUntypedMaps() throws Exception {
         String json = """
                 {
-                  "baseVersionNo": 1,
                   "templateRevisionId": 3,
                   "html": "<div class='cv-page' data-cv-format='1'><section data-section-code='PERSONAL'></section></div>",
                   "profile": { "fullName": "A", "summary": "<p>Nguyên bản</p>" },

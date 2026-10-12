@@ -33,7 +33,6 @@ public class ApplicationResponse {
     private String email;
     private String phone;
     private Long resumeId;
-    private Integer resumeVersionNo;
 
     private String coverLetter;
     private String rejectionReasonCode;
@@ -42,7 +41,6 @@ public class ApplicationResponse {
     private String withdrawReason;
     private Instant reapplyAvailableAt;
 
-    private Boolean hasNewerResumeVersion;
     private Boolean canChangeResume;
     private Boolean canWithdraw;
     private Set<ApplicationStatus> allowedNextStatuses;
@@ -67,7 +65,6 @@ public class ApplicationResponse {
                 .email(application.getEmail())
                 .phone(application.getPhone())
                 .resumeId(application.getResumeId())
-                .resumeVersionNo(application.getResumeVersionNo())
                 .build();
     }
 }

@@ -24,7 +24,6 @@ public class ResumeSnapshot {
     public static final int SCHEMA_VERSION = 1;
 
     private int schemaVersion;
-    private int versionNo;
     private Long templateRevisionId;
     private String html;
     private ResumeProfileDto profile;
@@ -40,7 +39,6 @@ public class ResumeSnapshot {
     public static ResumeSnapshot of(Resume resume, ResumeChildrenDto children) {
         return ResumeSnapshot.builder()
                 .schemaVersion(SCHEMA_VERSION)
-                .versionNo(resume.getVersionNo())
                 .templateRevisionId(resume.getTemplateRevision().getId())
                 .html(resume.getHtml())
                 .profile(new ResumeProfileDto(resume.getFullName(), resume.getHeadline(),

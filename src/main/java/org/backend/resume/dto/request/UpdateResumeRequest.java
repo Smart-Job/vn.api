@@ -26,9 +26,6 @@ import java.util.List;
 public class UpdateResumeRequest {
 
     @NotNull
-    private Integer baseVersionNo;
-
-    @NotNull
     private Long templateRevisionId;
 
     @NotBlank

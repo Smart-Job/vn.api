@@ -13,13 +13,12 @@ public class ResumeSummaryResponse {
     private String title;
     private boolean primary;
     private String templateCode;
-    private int currentVersionNo;
     private Instant lastSavedAt;
 
     public static ResumeSummaryResponse from(Resume resume) {
         return ResumeSummaryResponse.builder()
                 .id(resume.getId()).title(resume.getTitle()).primary(resume.isPrimary())
                 .templateCode(resume.getTemplateRevision().getTemplate().getCode())
-                .currentVersionNo(resume.getVersionNo()).lastSavedAt(resume.getLastModifiedAt()).build();
+                .lastSavedAt(resume.getLastModifiedAt()).build();
     }
 }

@@ -36,7 +36,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,7 +55,7 @@ class ApplicationServiceTest {
     private final ApplicationService service = new ApplicationServiceImpl(applications, histories, posts, resumes,
             resumeService, users, properties, mock(ApplicationEventPublisher.class));
     private final User candidate = User.builder().id(7L).fullName("A").email("a@mail.local").build();
-    private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, 2, "A",
+    private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, "A",
             "a@mail.local", "0912345678", null);
 
     @Test
@@ -90,7 +89,7 @@ class ApplicationServiceTest {
                 Application.builder().status(ApplicationStatus.REJECTED)
                         .statusChangedAt(Instant.now().minus(15, ChronoUnit.DAYS)).build()));
         when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(
-                Resume.builder().id(3L).versionNo(2).html("<div></div>").build()));
+                Resume.builder().id(3L).html("<div></div>").build()));
         when(applications.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
         ConflictException exception = assertThrows(ConflictException.class, () -> service.submit(1L, request));
@@ -100,11 +99,11 @@ class ApplicationServiceTest {
     }
 
     @Test
-    void submitStoresSnapshotOfTheResumeVersionTheCandidateReviewed() {
+    void submitStoresSnapshotOfTheResume() {
         givenOpenPost();
-        Resume resume = Resume.builder().id(3L).versionNo(2).html("<div></div>").build();
+        Resume resume = Resume.builder().id(3L).html("<div></div>").build();
         when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(resume));
-        when(resumeService.snapshot(resume)).thenReturn("{\"versionNo\":2}");
+        when(resumeService.snapshot(resume)).thenReturn("{\"html\":\"<div></div>\"}");
         when(applications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service.submit(1L, request);
@@ -112,45 +111,34 @@ class ApplicationServiceTest {
         ArgumentCaptor<Application> saved = ArgumentCaptor.forClass(Application.class);
         verify(applications).saveAndFlush(saved.capture());
         assertEquals(3L, saved.getValue().getResumeId());
-        assertEquals(2, saved.getValue().getResumeVersionNo());
-        assertEquals("{\"versionNo\":2}", saved.getValue().getResumeSnapshot());
-        assertEquals(2, response.getResumeVersionNo());
-        assertFalse(response.getHasNewerResumeVersion());
+        assertEquals("{\"html\":\"<div></div>\"}", saved.getValue().getResumeSnapshot());
+        assertEquals(3L, response.getResumeId());
     }
 
     @Test
-    void submitRejectsResumeSavedAfterCandidateOpenedTheForm() {
+    void submitRejectsResumeThatWasNeverSaved() {
         givenOpenPost();
-        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(
-                Resume.builder().id(3L).versionNo(3).html("<div></div>").build()));
+        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(Resume.builder().id(3L).build()));
 
-        ConflictException exception = assertThrows(ConflictException.class, () -> service.submit(1L, request));
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> service.submit(1L, request));
 
-        assertEquals(ErrorMessage.APPLICATION_RESUME_VERSION_CHANGED, exception.getErrorMessage());
+        assertEquals(ErrorMessage.APPLICATION_RESUME_NOT_READY, exception.getErrorMessage());
         verify(applications, never()).saveAndFlush(any());
     }
 
     @Test
-    void detailFlagsNewerResumeAfterCandidateSavesAgain() {
+    void changeResumeTakesAFreshSnapshotEvenForTheSameResume() {
         givenOpenPost();
         Application application = givenApplication();
-        when(resumes.findById(3L)).thenReturn(Optional.of(Resume.builder().id(3L).versionNo(3).build()));
+        Resume resume = Resume.builder().id(3L).html("<div>edited</div>").build();
+        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(resume));
+        when(resumeService.snapshot(resume)).thenReturn("{\"html\":\"<div>edited</div>\"}");
+        when(applications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertTrue(service.get(application.getId()).getHasNewerResumeVersion());
-    }
+        service.changeResume(application.getId(), new ChangeApplicationResumeRequest(3L, 0L));
 
-    @Test
-    void changeResumeRejectsTheSameResumeVersion() {
-        givenOpenPost();
-        Application application = givenApplication();
-        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(
-                Resume.builder().id(3L).versionNo(2).html("<div></div>").build()));
-
-        BadRequestException exception = assertThrows(BadRequestException.class, () -> service.changeResume(
-                application.getId(), new ChangeApplicationResumeRequest(3L, 2, 0L)));
-
-        assertEquals(ErrorMessage.APPLICATION_RESUME_UNCHANGED, exception.getErrorMessage());
-        verify(resumeService, never()).snapshot(any());
+        assertEquals("{\"html\":\"<div>edited</div>\"}", application.getResumeSnapshot());
+        verify(histories).save(any());
     }
 
     @Test
@@ -172,7 +160,7 @@ class ApplicationServiceTest {
     private Application givenApplication() {
         Application application = Application.builder().id(9L).candidate(candidate)
                 .post(posts.findById(1L).orElseThrow()).status(ApplicationStatus.APPLIED)
-                .resumeId(3L).resumeVersionNo(2).resumeSnapshot("{}").version(0L).build();
+                .resumeId(3L).resumeSnapshot("{}").version(0L).build();
         when(applications.findByIdAndCandidate_Id(9L, 7L)).thenReturn(Optional.of(application));
         return application;
     }

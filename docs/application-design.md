@@ -212,8 +212,7 @@ API chỉ trả enum `status`, không trả nhãn; FE tự map enum sang chữ (
 | BR-03 | Không dựa vào scheduler: tin quá `expireDate` mà vẫn `ACTIVE` được coi là không nhận đơn | như BR-02 |
 | BR-04 | `resumeId` thuộc ứng viên và chưa bị xóa | `404 APPLICATION_RESUME_NOT_FOUND` |
 | BR-05 | CV đã lưu nội dung: `resume.html` khác null (CV mới tạo có `html = null`) | `400 APPLICATION_RESUME_NOT_READY` |
-| BR-06 | `versionNo` trong request = `resume.versionNo` (bộ đếm số lần lưu) — đảm bảo nộp đúng bản ứng viên vừa xem trước | `409 APPLICATION_RESUME_VERSION_CHANGED` |
-| BR-07 | Đơn lưu `resume_version_no = resume.versionNo` và `resume_snapshot` = JSON toàn bộ nội dung CV; nộp xong sửa CV gốc không ảnh hưởng đơn | — |
+| BR-07 | Đơn lưu `resume_snapshot` = JSON toàn bộ nội dung CV tại lúc nộp; nộp xong sửa CV gốc không ảnh hưởng đơn | — |
 | BR-08 | Thông tin liên hệ: `fullName` bắt buộc ≤ 100; `email` bắt buộc, đúng định dạng, ≤ 100; `phone` bắt buộc, `^(0\|\+84)[0-9]{9,10}$` | `400 COMMON_VALIDATION_FAILED` |
 | BR-09 | `coverLetter` tuỳ chọn, text thuần, ≤ 3000 ký tự; FE hiển thị dạng text (không render HTML) | 400 validation |
 | BR-10 | Đơn mới có `status = APPLIED`, `resume_source = BUILDER`, `status_changed_at = now`; ghi lịch sử `SUBMITTED` | — |
@@ -252,11 +251,10 @@ app:
 | Mã | Quy tắc | Vi phạm |
 | --- | --- | --- |
 | BR-15 | Chỉ khi đơn `APPLIED` **và** `employer_viewed_at` null | `400 APPLICATION_RESUME_CHANGE_NOT_ALLOWED` |
-| BR-16 | CV mới phải thoả BR-04 … BR-06 (có thể là CV khác hoặc cùng CV sau khi đã lưu lại) | như BR-04 … BR-06 |
-| BR-17 | Không cho đổi sang cùng CV với cùng `versionNo` đang gắn | `400 APPLICATION_RESUME_UNCHANGED` |
+| BR-16 | CV mới phải thoả BR-04, BR-05 (có thể là CV khác hoặc chính CV đó); luôn chụp lại snapshot mới | như BR-04, BR-05 |
 | BR-18 | Ghi lịch sử `RESUME_CHANGED` (from = to = `APPLIED`, note = "v3 → v5"); **không** gửi email (NTD chưa xem nên không cần báo) | — |
 
-Chi tiết đơn của ứng viên trả `hasNewerResumeVersion = (resume.versionNo > application.resumeVersionNo && resume chưa xóa)` để FE hiện "CV đã có bản mới hơn" và nút cập nhật khi BR-15 thoả.
+Chi tiết đơn không báo CV gốc đã đổi sau khi nộp; FE hiện nút cập nhật CV khi `canChangeResume = true` (BR-15).
 
 ### 6.4. Rút đơn
 
@@ -299,7 +297,6 @@ Chi tiết đơn của ứng viên trả `hasNewerResumeVersion = (resume.versio
 | `candidate_id` | `BIGINT` | NOT NULL, FK `users(id)` | |
 | `resume_source` | `VARCHAR(20)` | NOT NULL, DEFAULT `'BUILDER'` | Đợt 1 chỉ `BUILDER` |
 | `resume_id` | `BIGINT` | NOT NULL, FK `resumes(id)` | Tên CV, gợi ý "có bản mới" |
-| `resume_version_no` | `INT` | NOT NULL | `versionNo` của CV lúc chụp snapshot (từ `0028`) |
 | `resume_snapshot` | `JSONB` | NOT NULL | **Snapshot** nội dung CV (từ `0028`, thay cho `resume_version_id`) |
 | `full_name` | `VARCHAR(100)` | NOT NULL | Snapshot liên hệ |
 | `email` | `VARCHAR(100)` | NOT NULL | |
@@ -375,7 +372,7 @@ Index: `(application_id, created_at)`.
 
 ### 7.5. Migration
 
-File `0027-create-applications.yaml`, cùng phong cách SQL thuần như `0021-create-resumes.yaml`. Sau đó `0028-remove-resume-versions.yaml` thay `resume_version_id` bằng `resume_version_no` + `resume_snapshot JSONB` (mục 7.1):
+File `0027-create-applications.yaml`, cùng phong cách SQL thuần như `0021-create-resumes.yaml`. Sau đó `0028-remove-resume-versions.yaml` thay `resume_version_id` bằng `resume_snapshot JSONB` (mục 7.1):
 
 ```sql
 CREATE TABLE applications (
@@ -478,7 +475,7 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
   "existingApplicationId": 41,
   "reapplyAvailableAt": "2026-10-23T03:00:00Z",
   "resumes": [
-    { "id": 12, "title": "CV Backend Java", "primary": true, "currentVersionNo": 4,
+    { "id": 12, "title": "CV Backend Java", "primary": true,
       "lastModifiedAt": "2026-10-08T10:00:00Z", "ready": true }
   ],
   "prefill": { "fullName": "Nguyễn Văn A", "email": "a@example.com", "phone": "0912345678" }
@@ -504,7 +501,6 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
 {
   "resumeSource": "BUILDER",
   "resumeId": 12,
-  "versionNo": 4,
   "fullName": "Nguyễn Văn A",
   "email": "a@example.com",
   "phone": "0912345678",
@@ -512,7 +508,7 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
 }
 ```
 
-Response: `CandidateApplicationDetailResponse`. Lỗi: `APPLICATION_POST_NOT_OPEN`, `APPLICATION_RESUME_NOT_FOUND`, `APPLICATION_RESUME_NOT_READY`, `APPLICATION_RESUME_VERSION_CHANGED`, `APPLICATION_ALREADY_EXISTS`, `APPLICATION_ALREADY_HIRED`, `APPLICATION_REAPPLY_TOO_SOON`, validation.
+Response: `CandidateApplicationDetailResponse`. Lỗi: `APPLICATION_POST_NOT_OPEN`, `APPLICATION_RESUME_NOT_FOUND`, `APPLICATION_RESUME_NOT_READY`, `APPLICATION_ALREADY_EXISTS`, `APPLICATION_ALREADY_HIRED`, `APPLICATION_REAPPLY_TOO_SOON`, validation.
 
 #### `POST /api/v1/applications/search`
 
@@ -528,13 +524,13 @@ Filter: `statuses[]`, `keyword` (tiêu đề tin, tên công ty), `page`, `size`
   "statusChangedAt": "2026-10-09T05:30:00Z",
   "post": { "id": 7, "title": "Backend Java Intern", "acceptingApplications": true },
   "company": { "id": 3, "name": "Công ty ABC", "logoUrl": "..." },
-  "resume": { "id": 12, "title": "CV Backend Java", "versionNo": 4 }
+  "resume": { "id": 12, "title": "CV Backend Java" }
 }
 ```
 
 #### `GET /api/v1/applications/{id}`
 
-`CandidateApplicationDetailResponse` = summary + `fullName`, `email`, `phone`, `coverLetter`, `employerViewed` (boolean, không trả thời điểm), `hasNewerResumeVersion`, `canChangeResume`, `canWithdraw`, `rejection` (`{ reasonCode, reasonLabel, note }` — chỉ khi `rejection_shared`), `reapplyAvailableAt` (khi `REJECTED`), `histories[]` (đã lọc theo 7.2), `version`.
+`CandidateApplicationDetailResponse` = summary + `fullName`, `email`, `phone`, `coverLetter`, `employerViewed` (boolean, không trả thời điểm), `canChangeResume`, `canWithdraw`, `rejection` (`{ reasonCode, reasonLabel, note }` — chỉ khi `rejection_shared`), `reapplyAvailableAt` (khi `REJECTED`), `histories[]` (đã lọc theo 7.2), `version`.
 
 #### `GET /api/v1/applications/{id}/resume`
 
@@ -543,10 +539,10 @@ Trả `ResumeContentResponse` (tái dùng DTO module resume) dựng từ `resume
 #### `PATCH /api/v1/applications/{id}/resume`
 
 ```json
-{ "resumeId": 15, "versionNo": 2, "version": 0 }
+{ "resumeId": 15, "version": 0 }
 ```
 
-Lỗi: `APPLICATION_RESUME_CHANGE_NOT_ALLOWED`, `APPLICATION_RESUME_UNCHANGED`, các lỗi BR-04 … BR-06, `APPLICATION_MODIFIED`.
+Lỗi: `APPLICATION_RESUME_CHANGE_NOT_ALLOWED`, các lỗi BR-04, BR-05, `APPLICATION_MODIFIED`.
 
 #### `POST /api/v1/applications/{id}/withdraw`
 
@@ -578,7 +574,7 @@ Lỗi: `APPLICATION_WITHDRAW_NOT_ALLOWED`, `APPLICATION_MODIFIED`.
 - `keyword` tìm trong `full_name`, `email`, `phone` của đơn.
 - Sắp xếp cố định: mới nộp trước (`created_at DESC, id DESC`).
 
-Mỗi phần tử là `ApplicationResponse` rút gọn: `id`, `status`, `appliedAt`, `statusChangedAt`, `viewed`, `version`, `postId`, `postTitle`, `postStatus`, `company`, `candidateId`, `fullName`, `email`, `phone`, `resumeId`, `resumeVersionNo`.
+Mỗi phần tử là `ApplicationResponse` rút gọn: `id`, `status`, `appliedAt`, `statusChangedAt`, `viewed`, `version`, `postId`, `postTitle`, `postStatus`, `company`, `candidateId`, `fullName`, `email`, `phone`, `resumeId`.
 
 #### `GET /api/v1/employer/applications/overview?postId=7`
 
@@ -648,9 +644,7 @@ Thêm vào `ErrorMessage` và `messages-vi/en.properties`. `BaseException` đã 
 | `APPLICATION_REAPPLY_TOO_SOON` | 400 | BR-14 | Bạn có thể ứng tuyển lại từ ngày {0} |
 | `APPLICATION_RESUME_NOT_FOUND` | 404 | BR-04 | Không tìm thấy CV |
 | `APPLICATION_RESUME_NOT_READY` | 400 | BR-05 | CV chưa có nội dung, vui lòng hoàn thiện và lưu CV |
-| `APPLICATION_RESUME_VERSION_CHANGED` | 409 | BR-06 | CV vừa được cập nhật, vui lòng xem lại trước khi nộp |
 | `APPLICATION_RESUME_CHANGE_NOT_ALLOWED` | 400 | BR-15 | Không thể đổi CV vì nhà tuyển dụng đã xem hồ sơ |
-| `APPLICATION_RESUME_UNCHANGED` | 400 | BR-17 | CV được chọn trùng với CV đã nộp |
 | `APPLICATION_WITHDRAW_NOT_ALLOWED` | 400 | BR-19 | Đơn đã kết thúc, không thể rút |
 | `APPLICATION_INVALID_STATUS_TRANSITION` | 400 | 5.3 | Không thể chuyển từ {0} sang {1} |
 | `APPLICATION_REJECTION_REASON_REQUIRED` | 400 | BR-21 | Vui lòng chọn lý do từ chối |
@@ -741,22 +735,21 @@ Request đầu tạo đơn; request sau vấp unique index → `409 APPLICATION_
 
 ### KB-04 — CV vừa được sửa ở tab khác
 
-Ứng viên xem trước v4, tab khác lưu v5, rồi bấm nộp với `versionNo = 4` → `409 APPLICATION_RESUME_VERSION_CHANGED`; FE tải lại xem trước v5.
+Không chặn: đơn chụp nội dung CV tại thời điểm bấm nộp, kể cả khi tab khác vừa lưu sau lúc xem trước.
 
 ### KB-05 — CV chưa có nội dung
 
-CV mới tạo (version 1, `html = null`) → eligibility đánh dấu `ready = false`; nộp → `400 APPLICATION_RESUME_NOT_READY`.
+CV mới tạo (`html = null`) → eligibility đánh dấu `ready = false`; nộp → `400 APPLICATION_RESUME_NOT_READY`.
 
 ### KB-06 — Sửa CV sau khi nộp
 
-1. Ứng viên nộp v4, sau đó sửa CV thành v5. NTD vẫn thấy v4.
-2. Chi tiết đơn của ứng viên: `hasNewerResumeVersion = true`.
-3. NTD chưa xem → `canChangeResume = true` → ứng viên bấm **Cập nhật CV đã nộp** → đơn gắn v5, lịch sử `RESUME_CHANGED`.
-4. NTD đã xem → chỉ hiện thông báo, không có nút.
+1. Ứng viên nộp CV, sau đó sửa CV. NTD vẫn thấy bản đã nộp (snapshot).
+2. NTD chưa xem → `canChangeResume = true` → ứng viên bấm **Cập nhật CV đã nộp** → đơn chụp snapshot mới, lịch sử `RESUME_CHANGED`.
+3. NTD đã xem → không có nút.
 
 ### KB-07 — Xóa CV gốc sau khi nộp
 
-Đơn vẫn mở được CV đã nộp cho cả ứng viên và NTD (P-03). `hasNewerResumeVersion = false`, `canChangeResume = false` với CV đã xóa.
+Đơn vẫn mở được CV đã nộp cho cả ứng viên và NTD (P-03). `canChangeResume = false` với CV đã xóa.
 
 ### KB-08 — NTD xử lý đơn
 
@@ -829,11 +822,10 @@ Tin của công ty không còn nhận đơn mới; NTD vẫn xử lý các đơn
 | T-06 | Service | Tin quá `expireDate`, tin `CLOSED`, công ty chưa `VERIFIED`, `activeDate` tương lai | `APPLICATION_POST_NOT_OPEN` |
 | T-07 | Service | CV của người khác / CV đã xóa | `APPLICATION_RESUME_NOT_FOUND` |
 | T-08 | Service | CV `html = null` | `APPLICATION_RESUME_NOT_READY` |
-| T-09 | Service | `versionNo` lệch | `APPLICATION_RESUME_VERSION_CHANGED` |
 | T-10 | Service | Nộp lại sau `WITHDRAWN` / `REJECTED` < 14 ngày / ≥ 14 ngày / `HIRED` | Được / `REAPPLY_TOO_SOON` / Được / `ALREADY_HIRED` |
 | T-11 | Integration | Sửa hoặc xóa CV gốc rồi NTD mở CV đã nộp | Trả đúng HTML + dữ liệu lúc nộp |
 | T-12 | Service | NTD mở chi tiết lần đầu / lần 2 | Lần đầu set cờ + `REVIEWING` + 1 event; lần 2 không đổi |
-| T-13 | Service | Đổi CV khi đã xem / chưa xem / cùng version | `CHANGE_NOT_ALLOWED` / thành công / `RESUME_UNCHANGED` |
+| T-13 | Service | Đổi CV khi đã xem / chưa xem / cùng CV | `CHANGE_NOT_ALLOWED` / thành công / thành công, snapshot mới |
 | T-14 | Service | Từ chối thiếu lý do / code sai / `OTHER` không note | 3 mã lỗi tương ứng |
 | T-15 | Service | `rejection_shared = false` | API ứng viên không có `rejection`, lịch sử ẩn note |
 | T-16 | Service | Version cũ khi đổi trạng thái / rút / đổi CV | `APPLICATION_MODIFIED` |
@@ -885,7 +877,7 @@ Chuẩn bị:
 
 | Tính năng | Thay đổi dự kiến |
 | --- | --- |
-| CV tải lên (`UPLOADED`) | Thêm `resume_file_id` (FK `common_files`), bỏ NOT NULL `resume_version_no`, `resume_snapshot`, CHECK theo `resume_source`; `FileType.RESUME_DOCUMENT` riêng tư (chỉ chủ file và NTD có đơn dùng file); chỉ nhận PDF ≤ 5MB; không cho xóa file đang gắn đơn chưa kết thúc. Đồng thời sửa `ensureDownloadAllowed` vì hiện mọi user đã đăng nhập đều tải được file loại tài liệu |
+| CV tải lên (`UPLOADED`) | Thêm `resume_file_id` (FK `common_files`), bỏ NOT NULL `resume_snapshot`, CHECK theo `resume_source`; `FileType.RESUME_DOCUMENT` riêng tư (chỉ chủ file và NTD có đơn dùng file); chỉ nhận PDF ≤ 5MB; không cho xóa file đang gắn đơn chưa kết thúc. Đồng thời sửa `ensureDownloadAllowed` vì hiện mọi user đã đăng nhập đều tải được file loại tài liệu |
 | AI Screening (Luồng 6) | Listener `ApplicationEvent(SUBMITTED)`; bảng `application_screenings` (điểm thành phần, điểm mạnh/thiếu); thêm `ai_screening_status`, `ai_match_score` vào `applications` để sort; **không** tự từ chối theo điểm |
 | Interview / Offer (Luồng 8) | Tạo interview → `INTERVIEW` (SYSTEM); feedback PASS → `OFFER`; ứng viên chấp nhận → `HIRED`, từ chối → `REJECTED` (`CANDIDATE_DECLINED_OFFER`) — dùng chung luật trong `ApplicationStatus` |
 | Thông báo trong web | Bảng `notifications (user_id, type, title, payload, read_at)` + listener các event ở mục 11 |
@@ -929,7 +921,7 @@ Chuẩn bị:
 | `POST_HAS_APPLICATIONS` | `EMPLOYER_POST_HAS_APPLICATIONS` | Theo tiền tố mã lỗi module post |
 | `app.frontend-url` | `app.application.candidate-url`, `employer-url` | Hai giao diện có đường dẫn khác nhau |
 | Count trên `EmployerPostResponse` | Chưa làm | Dùng `overview?postId=` |
-| Đơn gắn `resume_version_id` (CV lưu nhiều version bất biến) | Đơn lưu `resume_snapshot` JSONB + `resume_version_no`; CV chỉ giữ bản hiện tại (`0028`) | Mỗi lần lưu CV tạo một version và chép lại toàn bộ bảng con, trong khi chỉ bản đã nộp cần giữ. Số snapshot giờ bằng số đơn. API `resumeVersionId` → `resumeVersionNo` |
+| Đơn gắn `resume_version_id` (CV lưu nhiều version bất biến) | Đơn lưu `resume_snapshot` JSONB; CV chỉ giữ bản hiện tại, không số version (`0028`, `0029`) | Mỗi lần lưu CV tạo một version và chép lại toàn bộ bảng con, trong khi chỉ bản đã nộp cần giữ. Số snapshot giờ bằng số đơn. API bỏ `resumeVersionId`, `hasNewerResumeVersion`; request bỏ `versionNo`/`baseVersionNo` |
 
 ### 18.2. Thay đổi ngoài module application
 
@@ -958,7 +950,7 @@ Chuẩn bị:
 | Điểm | Mono | Smart Job |
 | --- | --- | --- |
 | Snapshot CV | Copy cả resume khi nộp, xóa snapshot khi rút | Copy nội dung CV thành JSON trong đơn (từ `0028`); giữ snapshot khi rút |
-| Đổi CV đã nộp | Khi `APPLY`; cờ `canUpdateResume` | Khi `APPLIED` **và** NTD chưa xem; `hasNewerResumeVersion` |
+| Đổi CV đã nộp | Khi `APPLY`; cờ `canUpdateResume` | Khi `APPLIED` **và** NTD chưa xem |
 | Trạng thái | `String` tự do, không kiểm tra luật | Enum `ApplicationStatus` chứa luật chuyển |
 | Lịch sử | Không có | `application_status_histories` |
 | Rút đơn | Xóa cứng | Trạng thái `WITHDRAWN` |
@@ -987,5 +979,6 @@ Chuẩn bị:
 | 09/10/2026 | Thông báo đợt 1 chỉ qua email; thông báo trong web làm sau |
 | 12/10/2026 | Bỏ toàn bộ API admin cho đơn ứng tuyển và quyền `application_view` — phần admin không thuộc phạm vi của người phụ trách module này |
 | 12/10/2026 | API không trả `statusLabel`, chỉ trả enum `status`; FE tự map sang chữ. Nhãn i18n chỉ còn dùng trong email |
-| 12/10/2026 | Bỏ lịch sử version của CV: lưu CV là ghi đè (`versionNo` chỉ còn là bộ đếm chống ghi đè); đơn ứng tuyển tự giữ bản sao JSON của CV đã nộp. Bỏ 3 API xem/khôi phục version |
+| 12/10/2026 | Bỏ lịch sử version của CV: lưu CV là ghi đè; đơn ứng tuyển tự giữ bản sao JSON của CV đã nộp. Bỏ 3 API xem/khôi phục version |
+| 12/10/2026 | Bỏ luôn số `versionNo`: FE không phải gửi `baseVersionNo`/`versionNo`; bỏ `hasNewerResumeVersion`, `APPLICATION_RESUME_VERSION_CHANGED`, `APPLICATION_RESUME_UNCHANGED`. Lưu CV cùng lúc thì lần sau thắng; nộp đơn chụp nội dung tại lúc bấm nộp |
 | 12/10/2026 | Bỏ trạng thái `SHORTLISTED`: bước bắt buộc nhưng không kéo theo hành động nào, trùng ý nghĩa với `REVIEWING`. NTD mời phỏng vấn thẳng từ `APPLIED`/`REVIEWING`. Nhu cầu đánh dấu ứng viên tiềm năng để sau (lưu/tag ứng viên). Luồng 8: tạo lịch phỏng vấn yêu cầu đơn `REVIEWING` thay cho `SHORTLISTED` |

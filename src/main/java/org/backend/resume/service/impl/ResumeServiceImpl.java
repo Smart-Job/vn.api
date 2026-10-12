@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.BadRequestException;
-import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
@@ -27,6 +26,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -70,7 +70,7 @@ public class ResumeServiceImpl implements ResumeService {
         ResumeTemplateRevision revision = selectableRevision(request.getTemplateRevisionId());
         boolean first = resumeRepository.countByUser_Id(user.getId()) == 0;
         Resume resume = resumeRepository.save(Resume.builder().user(user)
-                .title(request.getTitle().trim()).primary(first).versionNo(1).templateRevision(revision)
+                .title(request.getTitle().trim()).primary(first).templateRevision(revision)
                 .fullName(user.getFullName()).email(user.getEmail()).build());
         return detail(resume);
     }
@@ -85,7 +85,6 @@ public class ResumeServiceImpl implements ResumeService {
     @Transactional
     public ResumeDetailResponse update(Long id, UpdateResumeRequest request) {
         Resume resume = ownedForUpdate(id);
-        requireCurrentVersion(resume, request.getBaseVersionNo());
         writeContent(resume, request);
         return detail(resume);
     }
@@ -134,7 +133,7 @@ public class ResumeServiceImpl implements ResumeService {
         String title = request == null || request.getTitle() == null || request.getTitle().isBlank()
                 ? source.getTitle() + " (bản sao)" : request.getTitle().trim();
         if (title.length() > 150) throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-        Resume target = resumeRepository.save(Resume.builder().user(user).title(title).primary(false).versionNo(1)
+        Resume target = resumeRepository.save(Resume.builder().user(user).title(title).primary(false)
                 .templateRevision(source.getTemplateRevision()).html(source.getHtml())
                 .fullName(source.getFullName()).headline(source.getHeadline()).avatarFileId(source.getAvatarFileId())
                 .email(source.getEmail()).phone(source.getPhone()).dateOfBirth(source.getDateOfBirth())
@@ -196,7 +195,8 @@ public class ResumeServiceImpl implements ResumeService {
         resume.setSummary(profile.getSummary());
         childStore.deleteAll(resume.getId());
         childStore.saveAll(resume.getId(), request);
-        resume.setVersionNo(resume.getVersionNo() + 1);
+        // Child rows live outside the entity; touching the timestamp makes the save show up in lastSavedAt.
+        resume.setLastModifiedAt(Instant.now());
     }
 
     private void validateSections(UpdateResumeRequest request) {
@@ -261,12 +261,6 @@ public class ResumeServiceImpl implements ResumeService {
     private Resume ownedForUpdate(Long id) {
         return resumeRepository.findOwnedForUpdate(id, currentUserId())
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_NOT_FOUND));
-    }
-
-    private void requireCurrentVersion(Resume resume, int baseVersionNo) {
-        if (resume.getVersionNo() != baseVersionNo) {
-            throw new ConflictException(ErrorMessage.RESUME_VERSION_CONFLICT);
-        }
     }
 
     private Long currentUserId() { return userService.getCurrentUserLogin().getId(); }

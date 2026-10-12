@@ -55,3 +55,5 @@ databaseChangeLog:
       file: db/changelog/changes/0027-create-applications.yaml
   - include:
       file: db/changelog/changes/0028-remove-resume-versions.yaml
+  - include:
+      file: db/changelog/changes/0029-remove-resume-version-no.yaml

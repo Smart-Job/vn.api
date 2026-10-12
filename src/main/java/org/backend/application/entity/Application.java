@@ -56,9 +56,6 @@ public class Application extends SoftDeleteEntity {
     @Column(name = "resume_id", nullable = false)
     private Long resumeId;
 
-    @Column(name = "resume_version_no", nullable = false)
-    private Integer resumeVersionNo;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "resume_snapshot", nullable = false)
     private String resumeSnapshot;

@@ -1,7 +1,6 @@
 package org.backend.resume.service;
 
 import org.backend.file.repository.CommonFileRepository;
-import org.backend.common.exception.ConflictException;
 import org.backend.resume.dto.ResumeChildrenDto;
 import org.backend.resume.dto.*;
 import org.backend.resume.dto.request.UpdateResumeRequest;
@@ -25,8 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -42,21 +41,10 @@ class ResumeServiceTest {
     private final User user = User.builder().id(7L).build();
 
     @Test
-    void updateRejectsStaleBaseVersionWithoutWriting() {
-        when(users.getCurrentUserLogin()).thenReturn(user);
-        when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(Resume.builder().versionNo(2).build()));
-        UpdateResumeRequest request = new UpdateResumeRequest(1, 3L, "<div></div>",
-                new ResumeProfileDto(), null, null, null, null, null, null, null, null);
-
-        assertThrows(ConflictException.class, () -> service.update(9L, request));
-        verifyNoInteractions(revisions, children);
-    }
-
-    @Test
     void searchUsesCurrentUserAndRequestFilters() {
         ResumeTemplate template = ResumeTemplate.builder().code("basic").build();
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().template(template).build();
-        Resume resume = Resume.builder().id(9L).title("CV Backend").versionNo(2).templateRevision(revision).build();
+        Resume resume = Resume.builder().id(9L).title("CV Backend").templateRevision(revision).build();
         ResumeFilterRequest filter = new ResumeFilterRequest();
         filter.setKeyword(" Backend ");
         filter.setPrimary(true);
@@ -72,14 +60,13 @@ class ResumeServiceTest {
         assertEquals(3, result.getTotalItems());
         assertEquals(1, result.getPage());
         assertEquals("CV Backend", result.getItems().getFirst().getTitle());
-        assertEquals(2, result.getItems().getFirst().getCurrentVersionNo());
     }
 
     @Test
-    void updateOverwritesResumeInPlaceAndCountsTheSave() {
+    void updateOverwritesResumeInPlace() {
         ResumeTemplate template = ResumeTemplate.builder().code("basic").active(true).build();
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).template(template).build();
-        Resume resume = Resume.builder().id(9L).user(user).versionNo(1).templateRevision(revision).build();
+        Resume resume = Resume.builder().id(9L).user(user).templateRevision(revision).build();
         when(users.getCurrentUserLogin()).thenReturn(user);
         when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(resume));
         when(revisions.findById(3L)).thenReturn(Optional.of(revision));
@@ -87,7 +74,7 @@ class ResumeServiceTest {
 
         String html = "<main><h1>CV tùy chỉnh</h1></main>";
         String summary = "  <p onclick=\"edit()\">Tóm tắt</p>\n";
-        UpdateResumeRequest request = new UpdateResumeRequest(1, 3L, html,
+        UpdateResumeRequest request = new UpdateResumeRequest(3L, html,
                 new ResumeProfileDto("A", null, null, null, null, null, null, null, null, summary),
                 null, null, null, List.of(new ResumeSkillDto(null, "Java")),
                 null, null, null, List.of(new ResumeSectionGroupDto("ACTIVITY", List.of(
@@ -97,9 +84,8 @@ class ResumeServiceTest {
 
         assertEquals(html, resume.getHtml());
         assertEquals(summary, resume.getSummary());
-        assertEquals(2, resume.getVersionNo());
+        assertNotNull(resume.getLastModifiedAt());
         assertEquals(html, response.getVersion().getHtml());
-        assertEquals(2, response.getVersion().getVersionNo());
         InOrder order = inOrder(children);
         order.verify(children).deleteAll(9L);
         order.verify(children).saveAll(eq(9L), same(request));
@@ -110,7 +96,7 @@ class ResumeServiceTest {
     void duplicateCopiesHtmlAndStructuredRowsTogether() {
         String html = "<div class='cv-page' data-cv-format='1'><section data-section-code='PERSONAL'>A</section></div>";
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();
-        Resume source = Resume.builder().id(9L).user(user).title("CV A").versionNo(5)
+        Resume source = Resume.builder().id(9L).user(user).title("CV A")
                 .templateRevision(revision).html(html).fullName("A").build();
         ResumeChildrenDto data = new ResumeChildrenDto(
                 List.of(new ResumeLinkDto(1L, "Portfolio", "https://example.com")),
@@ -129,7 +115,6 @@ class ResumeServiceTest {
         var response = service.duplicate(9L, null);
 
         assertEquals(html, response.getVersion().getHtml());
-        assertEquals(1, response.getVersion().getVersionNo());
         assertEquals("Portfolio", response.getVersion().getLinks().getFirst().getLabel());
         verify(children).saveAll(10L, data);
     }
@@ -137,7 +122,7 @@ class ResumeServiceTest {
     @Test
     void snapshotKeepsContentAfterResumeIsEditedAgain() {
         String html = "<div class='cv-page' data-cv-format='1'><section data-section-code='SKILL'></section></div>";
-        Resume resume = Resume.builder().id(9L).versionNo(4).html(html).fullName("A")
+        Resume resume = Resume.builder().id(9L).html(html).fullName("A")
                 .templateRevision(ResumeTemplateRevision.builder().id(3L).build()).build();
         when(children.loadAll(9L)).thenReturn(new ResumeChildrenDto(
                 List.of(), List.of(), List.of(), List.of(new ResumeSkillDto(1L, "Java")),
@@ -145,11 +130,9 @@ class ResumeServiceTest {
 
         String snapshot = service.snapshot(resume);
         resume.setHtml("<div>changed</div>");
-        resume.setVersionNo(5);
         var content = service.renderSnapshot(snapshot);
 
         assertEquals(html, content.getHtml());
-        assertEquals(4, content.getVersionNo());
         assertEquals("A", content.getProfile().getFullName());
         assertEquals("Java", content.getSkills().getFirst().getName());
         assertEquals("SKILL", content.getSectionDefinitions().getFirst().getCode());
@@ -172,7 +155,7 @@ class ResumeServiceTest {
 
         var content = service.renderSnapshot(snapshot);
 
-        assertEquals(3, content.getVersionNo());
+        assertEquals(3L, content.getTemplateRevisionId());
         assertEquals("2000-01-31", content.getProfile().getDateOfBirth());
         assertTrue(content.getExperiences().getFirst().getCurrent());
         assertEquals(0, new BigDecimal("3.5").compareTo(content.getEducations().getFirst().getGpa()));
