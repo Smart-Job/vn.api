@@ -13,7 +13,7 @@ public class ApplicationProperties {
 
     private int reapplyCooldownDays = 14;
 
-    private String candidateUrl = "http://localhost:3000/applications";
+    private String candidateUrl = "https://web.phhjob.click/applications";
 
-    private String employerUrl = "http://localhost:3000/employer/applications";
+    private String employerUrl = "https://web.phhjob.click/employer/applications";
 }

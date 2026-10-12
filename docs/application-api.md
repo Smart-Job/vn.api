@@ -691,8 +691,8 @@ Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN
 | Biến môi trường | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `APP_APPLICATION_REAPPLY_COOLDOWN_DAYS` | `14` | Số ngày chờ nộp lại sau khi bị từ chối. `0` = nộp lại ngay (tiện khi demo) |
-| `APP_APPLICATION_CANDIDATE_URL` | `http://localhost:3000/applications` | Link trang chi tiết đơn phía ứng viên trong email |
-| `APP_APPLICATION_EMPLOYER_URL` | `http://localhost:3000/employer/applications` | Link trang chi tiết đơn phía NTD trong email |
+| `APP_APPLICATION_CANDIDATE_URL` | `https://web.phhjob.click/applications` | Link trang chi tiết đơn phía ứng viên trong email |
+| `APP_APPLICATION_EMPLOYER_URL` | `https://web.phhjob.click/employer/applications` | Link trang chi tiết đơn phía NTD trong email |
 
 ### 9.3. File mới
 
@@ -724,7 +724,7 @@ Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN
 
 | # | Điểm | Hiện tại | Lựa chọn khác |
 | --- | --- | --- | --- |
-| 1 | URL trong email | `http://localhost:3000/...` (tôi tự đặt) | Cho tôi domain và route FE thật |
+| 1 | URL trong email | Mặc định `https://web.phhjob.click/applications` và `/employer/applications` (đã chốt 12/10) | Frontend cần có 2 trang `/applications/:id` và `/employer/applications/:id`; chạy local thì ghi đè trong `.env` |
 | 2 | API tin công khai trả `EmployerPostResponse` | Có cả `employerId`, `receiveNotifyNewApplication`, `showContactInformation` | Tạo DTO công khai riêng để ẩn các trường này |
 | 3 | API tin công khai trả Spring `Page` (`content`, `totalElements`) | Giống `/employer/posts/search` | Đổi sang `PageResponse` (`items`, `totalItems`) giống API CV và ứng tuyển |
 | 4 | Số đơn trên từng tin trong danh sách tin của NTD | Chưa làm, FE gọi `overview?postId=` | Thêm `applicationCount`, `newApplicationCount` vào `EmployerPostResponse` |
