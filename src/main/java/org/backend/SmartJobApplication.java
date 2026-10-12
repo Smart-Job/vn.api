@@ -7,7 +7,9 @@ import org.backend.user.service.UserService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
+@EnableAsync
 @SpringBootApplication
 @RequiredArgsConstructor
 public class SmartJobApplication implements CommandLineRunner {

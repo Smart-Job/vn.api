@@ -1,6 +1,5 @@
 package org.backend.post.service.impl;
 
-import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
@@ -9,6 +8,7 @@ import org.backend.address.entity.Ward;
 import org.backend.address.repository.AddressRepository;
 import org.backend.address.repository.ProvinceRepository;
 import org.backend.address.repository.WardRepository;
+import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ForbiddenException;
@@ -25,6 +25,7 @@ import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostFilterRequest;
 import org.backend.post.dto.request.EmployerPostRequest;
 import org.backend.post.dto.request.EmployerSalaryRequest;
+import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
@@ -40,10 +41,6 @@ import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -65,7 +62,6 @@ import java.util.stream.Collectors;
 public class EmployerPostServiceImpl implements EmployerPostService {
 
     private static final int DEFAULT_EXPIRE_DAYS = 30;
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final EmployerPostRepository employerPostRepository;
     private final CompanyRepository companyRepository;
@@ -74,6 +70,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final AddressRepository addressRepository;
     private final ProvinceRepository provinceRepository;
     private final WardRepository wardRepository;
+    private final ApplicationRepository applicationRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -81,10 +78,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         User employer = getRequiredCurrentEmployer();
         Company company = getCurrentEmployerCompany(employer);
         EmployerPostFilterRequest filter = request == null ? new EmployerPostFilterRequest() : request;
-        Pageable pageable = PageRequest.of(resolvePage(filter.getPage()), resolveSize(filter.getSize()),
-                Sort.by(Sort.Direction.DESC, "lastModifiedAt"));
+        filter.setCompanyId(company.getId());
 
-        return employerPostRepository.findAll(toSpecification(company.getId(), filter), pageable)
+        return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable())
                 .map(this::toResponse);
     }
 
@@ -142,29 +138,26 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     public void deleteEmployerPost(Long id) {
         User employer = getRequiredCurrentEmployer();
         EmployerPost post = getOwnedPost(id, employer.getId());
+        if (applicationRepository.existsByPost_Id(post.getId())) {
+            throw new BadRequestException(ErrorMessage.EMPLOYER_POST_HAS_APPLICATIONS);
+        }
         employerPostRepository.delete(post);
     }
 
-    private Specification<EmployerPost> toSpecification(Long companyId, EmployerPostFilterRequest filter) {
-        return (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("company").get("id"), companyId));
+    @Override
+    @Transactional(readOnly = true)
+    public Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request) {
+        PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
+        return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
+    }
 
-            if (filter.getStatus() != null) {
-                predicates.add(cb.equal(root.get("status"), filter.getStatus()));
-            }
-
-            String keyword = normalizeOptional(filter.getKeyword());
-            if (keyword != null) {
-                String pattern = "%" + keyword.toLowerCase(Locale.ROOT) + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("title")), pattern),
-                        cb.like(cb.lower(root.get("description")), pattern)
-                ));
-            }
-
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
+    @Override
+    @Transactional(readOnly = true)
+    public EmployerPostResponse getPublicPost(Long id) {
+        return employerPostRepository.findById(id)
+                .filter(post -> post.getStatus() != PostStatus.DRAFT)
+                .map(this::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
     }
 
     private void applyRequest(EmployerPost post, EmployerPostRequest request, Company company, boolean create) {
@@ -415,17 +408,6 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         if (minExperience != null && maxExperience != null && minExperience > maxExperience) {
             throw new BadRequestException(ErrorMessage.EMPLOYER_POST_EXPERIENCE_RANGE_INVALID);
         }
-    }
-
-    private int resolvePage(Integer page) {
-        return page == null || page < 0 ? 0 : page;
-    }
-
-    private int resolveSize(Integer size) {
-        if (size == null || size < 1) {
-            return 20;
-        }
-        return Math.min(size, MAX_PAGE_SIZE);
     }
 
     private List<String> normalizeCodeList(List<String> values) {

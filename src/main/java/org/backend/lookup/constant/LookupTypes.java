@@ -10,6 +10,7 @@ public final class LookupTypes {
     public static final String POST_BENEFIT = "POST_BENEFIT";
     public static final String POST_JOB_POSITION = "POST_JOB_POSITION";
     public static final String POST_EXPERIENCE_LEVEL = "POST_EXPERIENCE_LEVEL";
+    public static final String APPLICATION_REJECTION_REASON = "APPLICATION_REJECTION_REASON";
 
     private LookupTypes() {
     }

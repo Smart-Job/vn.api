@@ -153,7 +153,71 @@ public enum EmailTemplateCode {
                       </body>
                     </html>
                     """,
-            List.of("platformName", "fullName", "verificationUrl", "expiresInMinutes", "supportEmail"));
+            List.of("platformName", "fullName", "verificationUrl", "expiresInMinutes", "supportEmail")),
+    APPLICATION_SUBMITTED(
+            "Bạn đã ứng tuyển {{postTitle}}",
+            "You applied for {{postTitle}}",
+            layout("vi", "Nộp hồ sơ thành công", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Hồ sơ của bạn cho vị trí <b>{{postTitle}}</b> tại <b>{{companyName}}</b> đã được gửi tới nhà tuyển dụng.</p>
+                    <p>Bạn sẽ nhận được email khi trạng thái hồ sơ thay đổi.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ đã nộp</a></p>
+                    """),
+            layout("en", "Application submitted", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your application for <b>{{postTitle}}</b> at <b>{{companyName}}</b> has been sent to the employer.</p>
+                    <p>We will email you when the application status changes.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "applicationUrl", "supportEmail")),
+    APPLICATION_NEW_CANDIDATE(
+            "Ứng viên mới cho {{postTitle}}",
+            "New candidate for {{postTitle}}",
+            layout("vi", "Có ứng viên mới", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> vừa ứng tuyển vị trí <b>{{postTitle}}</b>.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ</a></p>
+                    """),
+            layout("en", "New candidate", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> has just applied for <b>{{postTitle}}</b>.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "applicationUrl", "supportEmail")),
+    APPLICATION_STATUS_CHANGED(
+            "Cập nhật hồ sơ {{postTitle}}: {{statusLabel}}",
+            "Application update for {{postTitle}}: {{statusLabel}}",
+            layout("vi", "{{statusLabel}}", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Hồ sơ của bạn cho vị trí <b>{{postTitle}}</b> tại <b>{{companyName}}</b> đã chuyển sang trạng thái <b>{{statusLabel}}</b>.</p>
+                    <p>{{message}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ</a></p>
+                    """),
+            layout("en", "{{statusLabel}}", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your application for <b>{{postTitle}}</b> at <b>{{companyName}}</b> is now <b>{{statusLabel}}</b>.</p>
+                    <p>{{message}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "statusLabel", "message",
+                    "applicationUrl", "supportEmail")),
+    APPLICATION_WITHDRAWN(
+            "Ứng viên đã rút hồ sơ {{postTitle}}",
+            "Candidate withdrew from {{postTitle}}",
+            layout("vi", "Ứng viên rút hồ sơ", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> đã rút hồ sơ ứng tuyển vị trí <b>{{postTitle}}</b>.</p>
+                    <p>{{withdrawReason}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ</a></p>
+                    """),
+            layout("en", "Candidate withdrew", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> has withdrawn the application for <b>{{postTitle}}</b>.</p>
+                    <p>{{withdrawReason}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "withdrawReason",
+                    "applicationUrl", "supportEmail"));
 
     private final String title;
     private final String titleEn;
@@ -167,5 +231,48 @@ public enum EmailTemplateCode {
         this.content = content;
         this.contentEn = contentEn;
         this.placeHolders = placeHolders;
+    }
+
+    private static String layout(String language, String heading, String body) {
+        String footer = "en".equals(language)
+                ? "This is an automated email from {{platformName}}. Please do not reply.<br />Need help? Contact {{supportEmail}}."
+                : "Đây là email tự động từ {{platformName}}. Vui lòng không trả lời email này.<br />Khi cần hỗ trợ, liên hệ {{supportEmail}}.";
+        return """
+                <!doctype html>
+                <html lang="[[language]]">
+                  <head>
+                    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                    <style>
+                      body { margin: 0; padding: 0; background: #f5f8f1; font-family: Arial, Helvetica, sans-serif; color: #14210f; }
+                      a { text-decoration: none; }
+                      .wrapper { padding: 32px 12px; }
+                      .container { max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 14px 38px rgba(20, 33, 15, 0.12); }
+                      .brand { background: #1f4209; color: #ffffff; padding: 24px 32px; font-size: 28px; font-weight: 800; }
+                      .brand span { color: #a8f035; }
+                      .content { padding: 32px; font-size: 16px; line-height: 1.7; color: #52624a; }
+                      h1 { margin: 0 0 16px; font-size: 24px; color: #14210f; }
+                      .button { display: inline-block; background: #4b9709; color: #ffffff !important; font-weight: 700; padding: 12px 24px; border-radius: 10px; }
+                      .footer { font-size: 12px; color: #7b8974; margin-top: 28px; border-top: 1px solid #e5eadf; padding-top: 16px; }
+                    </style>
+                  </head>
+                  <body>
+                    <div class="wrapper">
+                      <div class="container">
+                        <div class="brand">Smart<span>Job</span></div>
+                        <div class="content">
+                          <h1>[[heading]]</h1>
+                          [[body]]
+                          <p class="footer">[[footer]]</p>
+                        </div>
+                      </div>
+                    </div>
+                  </body>
+                </html>
+                """
+                .replace("[[language]]", language)
+                .replace("[[heading]]", heading)
+                .replace("[[body]]", body)
+                .replace("[[footer]]", footer);
     }
 }

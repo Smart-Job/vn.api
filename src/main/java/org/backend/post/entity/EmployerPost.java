@@ -23,6 +23,7 @@ import org.backend.address.entity.Address;
 import org.backend.common.entity.SoftDeleteEntity;
 import org.backend.common.persistence.StringListJsonConverter;
 import org.backend.company.entity.Company;
+import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.post.enums.PostStatus;
 import org.backend.user.entity.User;
 import org.hibernate.annotations.NotFound;
@@ -117,4 +118,12 @@ public class EmployerPost extends SoftDeleteEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private PostStatus status = PostStatus.DRAFT;
+
+    public boolean isOpenForApplications(Instant now) {
+        return status == PostStatus.ACTIVE
+                && (activeDate == null || !activeDate.isAfter(now))
+                && (expireDate == null || expireDate.isAfter(now))
+                && company != null
+                && company.getVerificationStatus() == CompanyVerificationStatus.VERIFIED;
+    }
 }

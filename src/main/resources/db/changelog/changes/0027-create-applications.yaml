@@ -1,0 +1,87 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0027-create-applications
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE applications (
+              id BIGSERIAL PRIMARY KEY,
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              candidate_id BIGINT NOT NULL REFERENCES users(id),
+              resume_source VARCHAR(20) NOT NULL DEFAULT 'BUILDER',
+              resume_id BIGINT NOT NULL REFERENCES resumes(id),
+              resume_version_id BIGINT NOT NULL REFERENCES resume_versions(id),
+              full_name VARCHAR(100) NOT NULL,
+              email VARCHAR(100) NOT NULL,
+              phone VARCHAR(20) NOT NULL,
+              cover_letter TEXT,
+              status VARCHAR(30) NOT NULL,
+              status_changed_at TIMESTAMPTZ NOT NULL,
+              employer_viewed_at TIMESTAMPTZ,
+              rejection_reason_code VARCHAR(50),
+              rejection_note TEXT,
+              rejection_shared BOOLEAN NOT NULL DEFAULT FALSE,
+              withdraw_reason TEXT,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT ck_applications_status CHECK (status IN
+                ('APPLIED','REVIEWING','INTERVIEW','OFFER','HIRED','REJECTED','WITHDRAWN')),
+              CONSTRAINT ck_applications_resume_source CHECK (resume_source IN ('BUILDER'))
+              );
+              CREATE UNIQUE INDEX uk_applications_live_post_candidate ON applications(post_id, candidate_id)
+                WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted;
+              CREATE INDEX idx_applications_post_status ON applications(post_id, status);
+              CREATE INDEX idx_applications_post_candidate_created ON applications(post_id, candidate_id, created_at DESC);
+              CREATE INDEX idx_applications_candidate_created ON applications(candidate_id, created_at DESC);
+              CREATE TABLE application_status_histories (
+              id BIGSERIAL PRIMARY KEY,
+              application_id BIGINT NOT NULL REFERENCES applications(id),
+              action VARCHAR(30) NOT NULL,
+              from_status VARCHAR(30),
+              to_status VARCHAR(30) NOT NULL,
+              actor_type VARCHAR(20) NOT NULL,
+              actor_user_id BIGINT REFERENCES users(id),
+              reason_code VARCHAR(50),
+              note TEXT,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_application_histories_application ON application_status_histories(application_id, created_at);
+              CREATE TABLE application_notes (
+              id BIGSERIAL PRIMARY KEY,
+              application_id BIGINT NOT NULL REFERENCES applications(id),
+              author_id BIGINT NOT NULL REFERENCES users(id),
+              content VARCHAR(2000) NOT NULL,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE
+              );
+              CREATE INDEX idx_application_notes_application ON application_notes(application_id, created_at);
+            splitStatements: true
+  - changeSet:
+      id: 0027-seed-application-rejection-reasons
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO lookup_values(lookup_type, code, name, name_en, active, display_order, created_at, last_modified_at)
+              VALUES
+              ('APPLICATION_REJECTION_REASON', 'NOT_ENOUGH_EXPERIENCE', 'Chưa đủ kinh nghiệm', 'Not enough experience', TRUE, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'SKILLS_NOT_MATCH', 'Kỹ năng chưa phù hợp', 'Skills do not match', TRUE, 20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'EDUCATION_NOT_MATCH', 'Trình độ học vấn chưa phù hợp', 'Education does not match', TRUE, 30, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'SALARY_NOT_MATCH', 'Mức lương mong muốn chưa phù hợp', 'Salary expectation does not match', TRUE, 40, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'LOCATION_NOT_MATCH', 'Địa điểm làm việc chưa phù hợp', 'Location does not match', TRUE, 50, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'POSITION_FILLED', 'Vị trí đã tuyển đủ', 'Position already filled', TRUE, 60, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'FAILED_INTERVIEW', 'Chưa đạt vòng phỏng vấn', 'Did not pass the interview', TRUE, 70, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'CANDIDATE_DECLINED_OFFER', 'Ứng viên từ chối đề nghị', 'Candidate declined the offer', TRUE, 80, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'CANDIDATE_UNREACHABLE', 'Không liên lạc được với ứng viên', 'Candidate unreachable', TRUE, 90, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+              ('APPLICATION_REJECTION_REASON', 'OTHER', 'Lý do khác', 'Other', TRUE, 100, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

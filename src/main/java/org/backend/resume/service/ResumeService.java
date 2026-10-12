@@ -15,5 +15,6 @@ public interface ResumeService {
     ResumeDetailResponse duplicate(Long id, DuplicateResumeRequest request);
     PageResponse<ResumeVersionListResponse> searchVersions(Long id, ResumeVersionFilterRequest request);
     ResumeVersionResponse version(Long id, int versionNo);
+    ResumeVersionResponse versionSnapshot(Long versionId);
     ResumeDetailResponse restore(Long id, int versionNo, RestoreResumeRequest request);
 }

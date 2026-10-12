@@ -2,6 +2,7 @@ package org.backend.post.service;
 
 import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostFilterRequest;
+import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
@@ -21,4 +22,8 @@ public interface EmployerPostService {
     EmployerPostResponse updateEmployerPostStatus(Long id, UpdateEmployerPostStatusRequest request);
 
     void deleteEmployerPost(Long id);
+
+    Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request);
+
+    EmployerPostResponse getPublicPost(Long id);
 }

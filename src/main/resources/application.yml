@@ -86,3 +86,7 @@ app:
     allowed-business-registration-extensions: ${APP_FILE_ALLOWED_BUSINESS_REGISTRATION_EXTENSIONS:pdf,jpg,jpeg,png}
     allowed-image-extensions: ${APP_FILE_ALLOWED_IMAGE_EXTENSIONS:jpg,jpeg,png}
     allowed-video-extensions: ${APP_FILE_ALLOWED_VIDEO_EXTENSIONS:mp4,mov}
+  application:
+    reapply-cooldown-days: ${APP_APPLICATION_REAPPLY_COOLDOWN_DAYS:14}
+    candidate-url: ${APP_APPLICATION_CANDIDATE_URL:http://localhost:3000/applications}
+    employer-url: ${APP_APPLICATION_EMPLOYER_URL:http://localhost:3000/employer/applications}

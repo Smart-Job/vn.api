@@ -1,0 +1,735 @@
+# API Ứng tuyển (`application`) — Tổng hợp để rà soát
+
+Tài liệu này mô tả **những gì đã được code** ở đợt 1 của chức năng ứng tuyển. Thiết kế và lý do các quyết định nằm ở `docs/application-design.md`. Tất cả đường dẫn có tiền tố `/api/v1`.
+
+Mục 10 là danh sách các điểm bạn cần xác nhận.
+
+---
+
+## 1. Tóm tắt nghiệp vụ đã chốt
+
+| Chủ đề | Đã làm |
+| --- | --- |
+| Nguồn CV | Chỉ CV tạo bằng builder (`BUILDER`). Chưa làm CV tải lên dạng PDF |
+| CV snapshot | Đơn lưu `resume_version_id` lúc nộp. Ứng viên sửa hoặc xóa CV gốc thì đơn vẫn giữ nguyên bản đã nộp |
+| Số đơn trên một tin | Mỗi ứng viên chỉ có **1 đơn đang xử lý** trên một tin. Chặn ở DB, gửi 2 request cùng lúc chỉ tạo 1 đơn |
+| Nộp lại | Rút đơn thì nộp lại được ngay. Bị từ chối thì phải chờ **14 ngày** (cấu hình được). Đã trúng tuyển thì không nộp lại |
+| NTD mở đơn lần đầu | Hệ thống đánh dấu "đã xem" và tự chuyển `APPLIED → REVIEWING`, rồi gửi email cho ứng viên |
+| Lý do từ chối | NTD bắt buộc chọn lý do. Mặc định **không** chia sẻ với ứng viên; NTD tick thì ứng viên mới thấy |
+| Đổi CV đã nộp | Chỉ khi đơn còn `APPLIED` và NTD chưa xem |
+| Rút đơn | Rút được ở mọi trạng thái chưa kết thúc |
+| Thông báo | Chỉ email, gửi sau khi lưu xong và chạy nền. Gửi lỗi không làm hỏng đơn |
+| Lịch sử | Mọi thay đổi đều ghi vào `application_status_histories` |
+| Ghi chú nội bộ | Chỉ NTD dùng. Ứng viên không bao giờ thấy |
+
+---
+
+## 2. Trạng thái đơn
+
+### 2.1. Danh sách
+
+| Trạng thái | Ý nghĩa | Chữ trong email (vi) | (en) | Kết thúc |
+| --- | --- | --- | --- | --- |
+| `APPLIED` | Vừa nộp, NTD chưa xem | Đã nộp hồ sơ | Applied | |
+| `REVIEWING` | NTD đã mở đơn | NTD đã xem hồ sơ | Viewed by employer | |
+| `INTERVIEW` | Vòng phỏng vấn | Mời phỏng vấn | Interview | |
+| `OFFER` | Đã gửi đề nghị làm việc | Nhận đề nghị làm việc | Offer received | |
+| `HIRED` | Trúng tuyển | Trúng tuyển | Hired | ✓ |
+| `REJECTED` | NTD từ chối | Hồ sơ chưa phù hợp | Not selected | ✓ |
+| `WITHDRAWN` | Ứng viên rút | Đã rút hồ sơ | Withdrawn | ✓ |
+
+API chỉ trả enum `status`, không trả nhãn hiển thị; FE tự map enum sang chữ. Cột "Chữ trong email" chỉ dùng khi gửi email (dịch theo ngôn ngữ người nhận).
+
+### 2.2. Luật chuyển trạng thái
+
+Luật nằm trong enum `ApplicationStatus` (`employerTargets()`, `isTerminal()`).
+
+| Từ | NTD được chuyển tới | Ứng viên |
+| --- | --- | --- |
+| `APPLIED` | `REVIEWING`, `INTERVIEW`, `REJECTED` | Rút (`WITHDRAWN`) |
+| `REVIEWING` | `INTERVIEW`, `REJECTED` | Rút |
+| `INTERVIEW` | `OFFER`, `REJECTED` | Rút |
+| `OFFER` | `HIRED`, `REJECTED` | Rút |
+| `HIRED`, `REJECTED`, `WITHDRAWN` | — | — |
+
+- Hệ thống tự chuyển `APPLIED → REVIEWING` (tác nhân `SYSTEM`) khi chủ tin mở chi tiết đơn lần đầu.
+- Khi NTD đổi trạng thái một đơn chưa từng mở, đơn cũng được đánh dấu "đã xem".
+- Chưa có module Phỏng vấn/Offer, nên NTD tự chuyển `INTERVIEW → OFFER → HIRED`.
+- Không có trạng thái "Hồ sơ phù hợp" (`SHORTLISTED`): NTD mời phỏng vấn thẳng từ `APPLIED`/`REVIEWING`.
+
+---
+
+## 3. Quy ước chung của API
+
+- Đăng nhập bằng JWT (`Authorization: Bearer <token>`), trừ 2 API tin công khai ở mục 4.
+- Thao tác thành công đều trả HTTP `200`, body dạng `ApiResponse`:
+
+```json
+{ "data": { }, "message": "Nộp hồ sơ thành công", "statusCode": 200, "success": true }
+```
+
+- Thao tác lỗi:
+
+```json
+{ "message": "Bạn có thể ứng tuyển lại từ ngày 23/10/2026", "statusCode": 400, "success": false }
+```
+
+- API danh sách ứng tuyển dùng `POST .../search` và trả `PageResponse`: `items`, `page`, `size`, `totalItems`, `totalPages`, `first`, `last`. Mặc định `page = 0`, `size = 20`, tối đa `100`. Sắp xếp cố định: mới nộp trước.
+- Các API sửa đơn (đổi CV, rút đơn, đổi trạng thái) **bắt buộc gửi `version`**, lấy từ response gần nhất. Nếu đơn đã bị người khác sửa trước đó, API trả `409 APPLICATION_MODIFIED` và FE cần tải lại đơn.
+- Đơn, CV hoặc ghi chú không thuộc quyền của người gọi đều trả `404`, không phải `403`, để không lộ dữ liệu tồn tại.
+- Mọi thời gian trả theo ISO-8601 UTC. Riêng ngày trong message lỗi và email dùng định dạng `dd/MM/yyyy` theo giờ Việt Nam.
+
+---
+
+## 4. Tin tuyển dụng công khai (tiền đề)
+
+Không cần đăng nhập. Code nằm ở `PublicPostController` và `EmployerPostServiceImpl`.
+
+| Method | Endpoint | Tác dụng |
+| --- | --- | --- |
+| `POST` | `/posts/search` | Tìm các tin **đang nhận đơn** |
+| `GET` | `/posts/{id}` | Xem chi tiết tin. Tin `DRAFT` trả 404; tin `CLOSED`/`EXPIRED` vẫn xem được |
+
+Tin **đang nhận đơn** (`EmployerPost.isOpenForApplications`) phải thỏa đủ: `status = ACTIVE`; `activeDate` trống hoặc đã tới; `expireDate` trống hoặc chưa qua; công ty `VERIFIED`. Hệ thống không dựa vào scheduler: tin quá hạn mà vẫn `ACTIVE` vẫn bị coi là đã đóng.
+
+### `POST /posts/search`
+
+Request (mọi trường đều tùy chọn):
+
+```json
+{
+  "keyword": "java",
+  "jobPositionCode": "BACKEND_DEVELOPER",
+  "experienceLevelCode": "FRESHER",
+  "workType": "FULL_TIME",
+  "jobType": "ONSITE",
+  "page": 0,
+  "size": 20
+}
+```
+
+- `keyword` tìm trong tiêu đề tin và tên công ty.
+- Sắp xếp: `activeDate` mới nhất trước.
+
+Response: `data` là `Page<EmployerPostResponse>`, cùng định dạng với `/employer/posts/search` đang có:
+
+```json
+{
+  "data": {
+    "content": [
+      {
+        "id": 1,
+        "employerId": 4,
+        "company": { "id": 1, "name": "Cong ty ABC", "tradeName": null, "logoUrl": null, "verificationStatus": "VERIFIED" },
+        "title": "Backend Java Intern",
+        "description": "Spring Boot",
+        "salary": { "salaryMode": "NEGOTIABLE", "currency": "VND", "salaryTarget": "PERSON" },
+        "positions": 1,
+        "status": "ACTIVE",
+        "activeDate": "2026-10-09T10:09:00Z",
+        "expireDate": "2026-11-08T10:09:00Z"
+      }
+    ],
+    "totalElements": 1,
+    "totalPages": 1,
+    "number": 0,
+    "size": 20
+  },
+  "message": "Lấy danh sách việc làm thành công",
+  "statusCode": 200,
+  "success": true
+}
+```
+
+### `GET /posts/{id}`
+
+Response: `data` là một `EmployerPostResponse`, cùng cấu trúc như trên.
+
+> Lưu ý: dùng lại `EmployerPostResponse` nên response công khai có cả `employerId`, `receiveNotifyNewApplication`, `showContactInformation`. Xem mục 10.
+
+---
+
+## 5. API ứng viên
+
+Yêu cầu role `JOB_SEEKER`. Code nằm ở `ApplicationController` và `ApplicationServiceImpl`.
+
+| Method | Endpoint | Tác dụng |
+| --- | --- | --- |
+| `GET` | `/posts/{postId}/apply-eligibility` | Kiểm tra có được nộp không, kèm dữ liệu điền sẵn |
+| `POST` | `/posts/{postId}/applications` | Nộp đơn |
+| `POST` | `/applications/search` | Danh sách việc đã ứng tuyển |
+| `GET` | `/applications/{id}` | Chi tiết đơn và lịch sử |
+| `GET` | `/applications/{id}/resume` | Xem CV đã nộp (snapshot) |
+| `PATCH` | `/applications/{id}/resume` | Đổi CV đã nộp |
+| `POST` | `/applications/{id}/withdraw` | Rút đơn |
+
+### 5.1. `GET /posts/{postId}/apply-eligibility`
+
+FE gọi API này khi mở Job Detail để quyết định hiển thị nút Ứng tuyển và điền sẵn modal.
+
+Response — được phép nộp:
+
+```json
+{
+  "data": {
+    "canApply": true,
+    "reason": null,
+    "existingApplicationId": null,
+    "reapplyAvailableAt": null,
+    "resumes": [
+      { "id": 1, "title": "CV Backend", "primary": true, "templateCode": "basic",
+        "currentVersionNo": 2, "lastSavedAt": "2026-10-09T10:10:30Z" }
+    ],
+    "fullName": "Nguyễn Văn A",
+    "email": "a@mail.local",
+    "phone": "0912345678"
+  },
+  "message": "Kiểm tra điều kiện ứng tuyển thành công",
+  "statusCode": 200,
+  "success": true
+}
+```
+
+Response — đang trong thời gian chờ nộp lại:
+
+```json
+{
+  "data": {
+    "canApply": false,
+    "reason": "REAPPLY_COOLDOWN",
+    "existingApplicationId": 3,
+    "reapplyAvailableAt": "2026-10-23T10:11:27Z",
+    "resumes": [
+      { "id": 2, "title": "CV B", "primary": true, "templateCode": "basic",
+        "currentVersionNo": 2, "lastSavedAt": "2026-10-09T10:10:31Z" }
+    ],
+    "fullName": "Trần Văn B",
+    "email": "b@mail.local",
+    "phone": "0912345678"
+  }
+}
+```
+
+| `reason` | Khi nào | Gợi ý cho FE |
+| --- | --- | --- |
+| `POST_NOT_OPEN` | Tin không còn nhận đơn | Ẩn nút, hiện "Tin đã ngừng nhận hồ sơ" |
+| `ALREADY_APPLIED` | Đang có đơn chưa kết thúc | "Đã ứng tuyển" + link tới `existingApplicationId` |
+| `ALREADY_HIRED` | Đơn gần nhất đã `HIRED` | "Bạn đã trúng tuyển vị trí này" |
+| `REAPPLY_COOLDOWN` | Bị từ chối, chưa đủ 14 ngày | "Bạn có thể ứng tuyển lại từ `reapplyAvailableAt`" |
+| `NO_READY_RESUME` | Không có CV nào đã lưu nội dung | Nút "Tạo CV" |
+| `null` | `canApply = true` | Hiện nút Ứng tuyển |
+
+- `resumes` chỉ gồm các CV **đã lưu nội dung** (có HTML).
+- `fullName`, `email`, `phone` lấy từ version hiện tại của CV chính. Nếu thiếu thì lấy từ tài khoản (riêng `phone` có thể `null`).
+
+### 5.2. `POST /posts/{postId}/applications`
+
+Request:
+
+```json
+{
+  "resumeSource": "BUILDER",
+  "resumeId": 1,
+  "versionNo": 2,
+  "fullName": "Nguyễn Văn A",
+  "email": "a@mail.local",
+  "phone": "0912345678",
+  "coverLetter": "Em xin ứng tuyển vị trí Backend Java Intern..."
+}
+```
+
+| Trường | Ràng buộc |
+| --- | --- |
+| `resumeSource` | Tùy chọn, mặc định `BUILDER` |
+| `resumeId` | Bắt buộc. CV của chính người gọi, chưa bị xóa |
+| `versionNo` | Bắt buộc. Phải đúng version **hiện tại** của CV, tức bản ứng viên vừa xem trước |
+| `fullName` | Bắt buộc, tối đa 100 ký tự |
+| `email` | Bắt buộc, đúng định dạng, tối đa 100 ký tự |
+| `phone` | Bắt buộc, khớp `^(0\|\+84)[0-9]{9,10}$` |
+| `coverLetter` | Tùy chọn, tối đa 3000 ký tự, text thuần. FE phải hiển thị dạng text, không render HTML |
+
+Response: `ApplicationResponse` dạng chi tiết (xem 5.4).
+
+Lỗi:
+
+| HTTP | Mã | Khi nào |
+| --- | --- | --- |
+| 404 | `EMPLOYER_POST_NOT_FOUND` | Tin không tồn tại hoặc đang `DRAFT` |
+| 400 | `APPLICATION_POST_NOT_OPEN` | Tin không còn nhận đơn |
+| 409 | `APPLICATION_ALREADY_EXISTS` | Đang có đơn chưa kết thúc, hoặc request trùng gửi cùng lúc |
+| 400 | `APPLICATION_ALREADY_HIRED` | Đã trúng tuyển tin này |
+| 400 | `APPLICATION_REAPPLY_TOO_SOON` | "Bạn có thể ứng tuyển lại từ ngày 23/10/2026" |
+| 404 | `APPLICATION_RESUME_NOT_FOUND` | CV không thuộc người gọi hoặc đã bị xóa |
+| 400 | `APPLICATION_RESUME_NOT_READY` | CV chưa lưu nội dung lần nào |
+| 409 | `APPLICATION_RESUME_VERSION_CHANGED` | `versionNo` lệch với version hiện tại |
+| 400 | `APPLICATION_VALID_*` | Lỗi validate từng trường |
+| 403 | `COMMON_FORBIDDEN` | Tài khoản không phải `JOB_SEEKER` |
+
+Tác dụng phụ:
+- Ghi lịch sử `SUBMITTED`.
+- Sau khi lưu xong, gửi email cho ứng viên. Gửi thêm email cho NTD nếu tin bật `receiveNotifyNewApplication`.
+
+### 5.3. `POST /applications/search`
+
+Request (mọi trường đều tùy chọn):
+
+```json
+{
+  "statuses": ["APPLIED", "REVIEWING"],
+  "keyword": "backend",
+  "appliedFrom": "2026-10-01T00:00:00Z",
+  "appliedTo": "2026-10-31T23:59:59Z",
+  "page": 0,
+  "size": 20
+}
+```
+
+- `keyword` tìm (không phân biệt hoa thường) trong họ tên, email, số điện thoại trên đơn, tiêu đề tin và tên công ty.
+- Kết quả luôn giới hạn trong đơn của người gọi: service ghi đè `candidateId` bằng id người đăng nhập, client gửi `candidateId` khác cũng bị bỏ qua.
+
+Response: mỗi phần tử là `ApplicationResponse` dạng rút gọn:
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": 5,
+        "status": "REVIEWING",
+        "appliedAt": "2026-10-09T10:12:40Z",
+        "statusChangedAt": "2026-10-09T10:12:41Z",
+        "viewed": true,
+        "version": 1,
+        "postId": 1,
+        "postTitle": "Backend Java Intern",
+        "postStatus": "ACTIVE",
+        "company": { "id": 1, "name": "Cong ty ABC", "tradeName": null, "logoUrl": null, "verificationStatus": "VERIFIED" },
+        "candidateId": 3,
+        "fullName": "TranB",
+        "email": "b@mail.local",
+        "phone": "0912345678",
+        "resumeId": 2,
+        "resumeVersionId": 4
+      }
+    ],
+    "page": 0, "size": 20, "totalItems": 3, "totalPages": 1, "first": true, "last": true
+  },
+  "message": "Lấy danh sách đơn ứng tuyển thành công",
+  "statusCode": 200,
+  "success": true
+}
+```
+
+### 5.4. `GET /applications/{id}`
+
+Response — `ApplicationResponse` dạng chi tiết. Field `null` không được trả.
+
+```json
+{
+  "data": {
+    "id": 3,
+    "status": "REJECTED",
+    "appliedAt": "2026-10-09T10:10:48Z",
+    "statusChangedAt": "2026-10-09T10:11:27Z",
+    "viewed": true,
+    "version": 1,
+    "postId": 1,
+    "postTitle": "Backend Java Intern",
+    "postStatus": "ACTIVE",
+    "company": { "id": 1, "name": "Cong ty ABC", "tradeName": null, "logoUrl": null, "verificationStatus": "VERIFIED" },
+    "candidateId": 3,
+    "fullName": "TranB",
+    "email": "b@mail.local",
+    "phone": "0912345678",
+    "resumeId": 2,
+    "resumeVersionId": 4,
+    "coverLetter": "Xin ứng tuyển vị trí này",
+    "rejectionReasonCode": "SKILLS_NOT_MATCH",
+    "rejectionNote": "Cần kinh nghiệm Spring Boot",
+    "reapplyAvailableAt": "2026-10-23T10:11:27Z",
+    "hasNewerResumeVersion": false,
+    "canChangeResume": false,
+    "canWithdraw": false,
+    "histories": [
+      { "id": 2, "action": "SUBMITTED", "toStatus": "APPLIED", "actorType": "CANDIDATE",
+        "createdAt": "2026-10-09T10:10:48Z" },
+      { "id": 5, "action": "STATUS_CHANGED", "fromStatus": "APPLIED", "toStatus": "REJECTED",
+        "actorType": "EMPLOYER", "reasonCode": "SKILLS_NOT_MATCH", "note": "Cần kinh nghiệm Spring Boot",
+        "createdAt": "2026-10-09T10:11:27Z" }
+    ]
+  }
+}
+```
+
+| Field | Ý nghĩa |
+| --- | --- |
+| `viewed` | NTD đã mở đơn hay chưa. Không trả thời điểm xem |
+| `rejectionReasonCode`, `rejectionNote` | Chỉ trả khi NTD chọn chia sẻ. Không chia sẻ thì cả hai vắng mặt, kể cả trong `histories` |
+| `reapplyAvailableAt` | Chỉ có khi đơn `REJECTED` |
+| `hasNewerResumeVersion` | CV gốc đã có version mới hơn bản đã nộp. CV gốc đã bị xóa thì là `false` |
+| `canChangeResume` | `true` khi đơn `APPLIED` và NTD chưa xem |
+| `canWithdraw` | `true` khi đơn chưa kết thúc |
+| `histories[].actorName` | Không trả cho ứng viên |
+
+Đổi mã lý do sang tên: `GET /api/v1/lookups/APPLICATION_REJECTION_REASON` (API lookup có sẵn, công khai).
+
+Lỗi: `404 APPLICATION_NOT_FOUND`.
+
+### 5.5. `GET /applications/{id}/resume`
+
+Response: `ResumeVersionResponse` của **bản đã nộp**, cùng DTO với `GET /resumes/{id}/versions/{versionNo}`:
+
+```json
+{
+  "data": {
+    "versionNo": 3,
+    "createdAt": "2026-10-09T10:11:05Z",
+    "templateRevisionId": 2,
+    "html": "<div class=\"cv-page\" data-cv-format=\"1\">...</div>",
+    "sectionDefinitions": [ { "code": "PERSONAL", "name": "Thông tin cá nhân" } ],
+    "profile": { "fullName": "NguyenA", "email": "a@mail.local", "phone": "0912345678" },
+    "links": [], "experiences": [], "educations": [], "skills": [],
+    "projects": [], "certificates": [], "languages": [], "sectionItems": []
+  },
+  "message": "Lấy CV đã nộp thành công"
+}
+```
+
+Vẫn đọc được sau khi ứng viên xóa CV gốc (đã kiểm tra bằng chạy thật).
+
+### 5.6. `PATCH /applications/{id}/resume`
+
+Request:
+
+```json
+{ "resumeId": 1, "versionNo": 3, "version": 0 }
+```
+
+- Có thể chọn CV khác, hoặc version mới hơn của cùng CV.
+- `versionNo` phải là version hiện tại của CV được chọn.
+
+Response: `ApplicationResponse` chi tiết. Đơn được gắn `resumeVersionId` mới, `version` tăng 1, và lịch sử thêm một dòng:
+
+```json
+{ "action": "RESUME_CHANGED", "fromStatus": "APPLIED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "note": "v3" }
+```
+
+Lỗi:
+
+| HTTP | Mã | Khi nào |
+| --- | --- | --- |
+| 400 | `APPLICATION_RESUME_CHANGE_NOT_ALLOWED` | Đơn không còn `APPLIED`, hoặc NTD đã xem |
+| 400 | `APPLICATION_RESUME_UNCHANGED` | Version chọn trùng với bản đang gắn |
+| 404 / 400 / 409 | `APPLICATION_RESUME_NOT_FOUND` / `_NOT_READY` / `_VERSION_CHANGED` | Như 5.2 |
+| 409 | `APPLICATION_MODIFIED` | `version` cũ |
+
+Thao tác này không gửi email, vì NTD chưa xem đơn.
+
+### 5.7. `POST /applications/{id}/withdraw`
+
+Request:
+
+```json
+{ "withdrawReason": "Đã nhận việc ở công ty khác", "version": 0 }
+```
+
+`withdrawReason` tùy chọn, tối đa 500 ký tự.
+
+Response: `ApplicationResponse` chi tiết với `"status": "WITHDRAWN"`, `"withdrawReason": "..."`, `"canWithdraw": false`.
+
+Lỗi: `400 APPLICATION_WITHDRAW_NOT_ALLOWED` khi đơn đã kết thúc; `409 APPLICATION_MODIFIED`.
+
+Tác dụng phụ: ghi lịch sử `WITHDRAWN` và gửi email cho NTD. Ứng viên nộp lại tin này được ngay.
+
+---
+
+## 6. API nhà tuyển dụng
+
+Yêu cầu role `EMPLOYER`. Chỉ thao tác được trên đơn thuộc **tin của chính mình** (`employer_posts.employer_id`). Code nằm ở `EmployerApplicationController` và `EmployerApplicationServiceImpl`.
+
+| Method | Endpoint | Tác dụng |
+| --- | --- | --- |
+| `POST` | `/employer/applications/search` | Danh sách đơn |
+| `GET` | `/employer/applications/overview?postId=` | Đếm số đơn theo trạng thái |
+| `GET` | `/employer/applications/{id}` | Chi tiết đơn (lần đầu mở sẽ đánh dấu đã xem) |
+| `GET` | `/employer/applications/{id}/resume` | Xem CV đã nộp |
+| `PATCH` | `/employer/applications/{id}/status` | Đổi trạng thái |
+| `GET` | `/employer/applications/{id}/histories` | Lịch sử đầy đủ |
+| `GET` | `/employer/applications/{id}/notes` | Danh sách ghi chú nội bộ |
+| `POST` | `/employer/applications/{id}/notes` | Thêm ghi chú |
+| `PUT` | `/employer/applications/{id}/notes/{noteId}` | Sửa ghi chú của mình |
+| `DELETE` | `/employer/applications/{id}/notes/{noteId}` | Xóa ghi chú của mình (xóa mềm) |
+
+### 6.1. `POST /employer/applications/search`
+
+Request (mọi trường đều tùy chọn):
+
+```json
+{
+  "postId": 1,
+  "statuses": ["APPLIED"],
+  "keyword": "nguyen",
+  "appliedFrom": "2026-10-01T00:00:00Z",
+  "appliedTo": "2026-10-31T23:59:59Z",
+  "page": 0,
+  "size": 20
+}
+```
+
+- `postId` để trống thì lấy đơn của mọi tin.
+- `keyword` tìm (không phân biệt hoa thường) trong họ tên, email, số điện thoại trên đơn, tiêu đề tin và tên công ty.
+- Service ghi đè `employerId` bằng id người đăng nhập, nên NTD chỉ thấy đơn thuộc tin của mình.
+
+Response: `PageResponse<ApplicationResponse>` dạng rút gọn, giống 5.3.
+
+### 6.2. `GET /employer/applications/overview?postId=1`
+
+`postId` để trống thì đếm trên mọi tin. "Chưa xem" chính là số đơn `APPLIED`.
+
+```json
+{
+  "data": {
+    "total": 2,
+    "byStatus": { "APPLIED": 2, "REVIEWING": 0, "INTERVIEW": 0,
+                  "OFFER": 0, "HIRED": 0, "REJECTED": 0, "WITHDRAWN": 0 }
+  },
+  "message": "Lấy thống kê đơn ứng tuyển thành công"
+}
+```
+
+### 6.3. `GET /employer/applications/{id}`
+
+Lần đầu chủ tin mở:
+- Ghi `employer_viewed_at`.
+- Nếu đơn đang `APPLIED` thì chuyển `REVIEWING`, ghi lịch sử với tác nhân `SYSTEM`, và gửi email "NTD đã xem hồ sơ" cho ứng viên.
+
+Response — `ApplicationResponse` chi tiết, gồm thêm các trường riêng cho NTD:
+
+```json
+{
+  "data": {
+    "id": 5,
+    "status": "REVIEWING",
+    "appliedAt": "2026-10-09T10:12:40Z",
+    "statusChangedAt": "2026-10-09T10:12:41Z",
+    "viewed": true,
+    "version": 1,
+    "postId": 1, "postTitle": "Backend Java Intern", "postStatus": "ACTIVE",
+    "company": { "id": 1, "name": "Cong ty ABC" },
+    "candidateId": 3, "fullName": "TranB", "email": "b@mail.local", "phone": "0912345678",
+    "resumeId": 2, "resumeVersionId": 4,
+    "coverLetter": "Xin ứng tuyển vị trí này",
+    "allowedNextStatuses": ["INTERVIEW", "REJECTED"],
+    "previousApplications": [
+      { "id": 4, "status": "WITHDRAWN", "appliedAt": "2026-10-09T10:12:30Z" },
+      { "id": 3, "status": "REJECTED", "appliedAt": "2026-10-09T10:10:48Z" }
+    ],
+    "histories": [
+      { "id": 9, "action": "SUBMITTED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "actorName": "Ung vien b" },
+      { "id": 10, "action": "STATUS_CHANGED", "fromStatus": "APPLIED", "toStatus": "REVIEWING", "actorType": "SYSTEM" }
+    ]
+  }
+}
+```
+
+| Field | Ý nghĩa |
+| --- | --- |
+| `allowedNextStatuses` | FE chỉ hiện nút cho các trạng thái trong danh sách này |
+| `previousApplications` | Các đơn cũ của cùng ứng viên trên cùng tin, dùng làm ngữ cảnh khi ứng viên nộp lại |
+| `rejectionReasonCode`, `rejectionNote`, `rejectionShared` | Luôn trả đầy đủ cho NTD khi đơn `REJECTED` |
+| `withdrawReason` | Có khi ứng viên đã rút |
+| `histories[].actorName` | Tên người thao tác |
+
+
+### 6.4. `GET /employer/applications/{id}/resume`
+
+Giống 5.5. Gọi API này **không** đánh dấu đã xem; chỉ API chi tiết ở 6.3 mới đánh dấu.
+
+### 6.5. `PATCH /employer/applications/{id}/status`
+
+Request — mời phỏng vấn:
+
+```json
+{ "toStatus": "INTERVIEW", "version": 1 }
+```
+
+Request — từ chối:
+
+```json
+{
+  "toStatus": "REJECTED",
+  "rejectionReasonCode": "SKILLS_NOT_MATCH",
+  "rejectionNote": "Vị trí cần kinh nghiệm Spring Boot thực tế.",
+  "shareReasonWithCandidate": true,
+  "version": 1
+}
+```
+
+| Trường | Ràng buộc |
+| --- | --- |
+| `toStatus` | Bắt buộc, phải nằm trong `allowedNextStatuses` |
+| `rejectionReasonCode` | Bắt buộc khi `REJECTED`. Phải là mã đang active trong lookup `APPLICATION_REJECTION_REASON`; viết thường cũng được |
+| `rejectionNote` | Tối đa 1000 ký tự. Bắt buộc khi mã là `OTHER` |
+| `shareReasonWithCandidate` | Mặc định `false` |
+| `version` | Bắt buộc |
+
+Response: `ApplicationResponse` chi tiết, kèm `positionsFilled`:
+
+```json
+{ "data": { "id": 1, "status": "HIRED", "version": 6, "positionsFilled": true, "allowedNextStatuses": [] } }
+```
+
+`positionsFilled = true` khi số đơn `HIRED` của tin ≥ `positions`. FE nên gợi ý đóng tin; hệ thống **không** tự đóng.
+
+Lỗi:
+
+| HTTP | Mã | Ví dụ message |
+| --- | --- | --- |
+| 400 | `APPLICATION_INVALID_STATUS_TRANSITION` | "Không thể chuyển từ REVIEWING sang HIRED" |
+| 400 | `APPLICATION_REJECTION_REASON_REQUIRED` | "Vui lòng chọn lý do từ chối" |
+| 400 | `APPLICATION_REJECTION_REASON_INVALID` | "Lý do từ chối không hợp lệ" |
+| 400 | `APPLICATION_REJECTION_NOTE_REQUIRED` | "Vui lòng nhập lý do cụ thể" |
+| 409 | `APPLICATION_MODIFIED` | "Đơn vừa được cập nhật, vui lòng tải lại" |
+| 404 | `APPLICATION_NOT_FOUND` | Đơn không thuộc tin của NTD |
+
+Tác dụng phụ: ghi lịch sử `STATUS_CHANGED` và gửi email cho ứng viên.
+
+### 6.6. `GET /employer/applications/{id}/histories`
+
+```json
+{
+  "data": [
+    { "id": 1, "action": "SUBMITTED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "actorName": "Ung vien a", "createdAt": "..." },
+    { "id": 3, "action": "RESUME_CHANGED", "fromStatus": "APPLIED", "toStatus": "APPLIED", "actorType": "CANDIDATE", "actorName": "Ung vien a", "note": "v3", "createdAt": "..." },
+    { "id": 4, "action": "STATUS_CHANGED", "fromStatus": "APPLIED", "toStatus": "REVIEWING", "actorType": "SYSTEM", "createdAt": "..." },
+    { "id": 6, "action": "STATUS_CHANGED", "fromStatus": "REVIEWING", "toStatus": "INTERVIEW", "actorType": "EMPLOYER", "actorName": "HR ABC", "createdAt": "..." }
+  ]
+}
+```
+
+### 6.7. Ghi chú nội bộ
+
+Request tạo hoặc sửa:
+
+```json
+{ "content": "Ứng viên phù hợp, hẹn phỏng vấn tuần sau" }
+```
+
+`content` bắt buộc, tối đa 2000 ký tự.
+
+Response của tạo/sửa (`ApplicationNoteResponse`):
+
+```json
+{
+  "data": {
+    "id": 1,
+    "content": "Ứng viên phù hợp, hẹn phỏng vấn tuần sau",
+    "authorId": 4,
+    "authorName": "HR ABC",
+    "createdAt": "2026-10-09T10:11:29Z",
+    "lastModifiedAt": "2026-10-09T10:11:29Z"
+  },
+  "message": "Lưu ghi chú thành công"
+}
+```
+
+- `GET .../notes` trả mảng các phần tử như trên, mới nhất trước.
+- `DELETE` không có `data`.
+- Sửa hoặc xóa ghi chú không phải của mình trả `404 APPLICATION_NOTE_NOT_FOUND`.
+
+---
+
+## 7. Danh mục lý do từ chối
+
+Lookup type `APPLICATION_REJECTION_REASON`, seed trong migration `0027`. Đọc qua `GET /api/v1/lookups/APPLICATION_REJECTION_REASON`.
+
+| code | Tiếng Việt | English |
+| --- | --- | --- |
+| `NOT_ENOUGH_EXPERIENCE` | Chưa đủ kinh nghiệm | Not enough experience |
+| `SKILLS_NOT_MATCH` | Kỹ năng chưa phù hợp | Skills do not match |
+| `EDUCATION_NOT_MATCH` | Trình độ học vấn chưa phù hợp | Education does not match |
+| `SALARY_NOT_MATCH` | Mức lương mong muốn chưa phù hợp | Salary expectation does not match |
+| `LOCATION_NOT_MATCH` | Địa điểm làm việc chưa phù hợp | Location does not match |
+| `POSITION_FILLED` | Vị trí đã tuyển đủ | Position already filled |
+| `FAILED_INTERVIEW` | Chưa đạt vòng phỏng vấn | Did not pass the interview |
+| `CANDIDATE_DECLINED_OFFER` | Ứng viên từ chối đề nghị | Candidate declined the offer |
+| `CANDIDATE_UNREACHABLE` | Không liên lạc được với ứng viên | Candidate unreachable |
+| `OTHER` | Lý do khác (bắt buộc nhập lời nhắn) | Other |
+
+---
+
+## 8. Email
+
+Email được gửi sau khi lưu xong và chạy nền. Ngôn ngữ theo cài đặt của **người nhận** (`user_settings.language`), gửi tới email **tài khoản** chứ không phải email liên hệ trên đơn. Mọi giá trị chèn vào email đều được escape HTML.
+
+| Template | Khi nào | Người nhận | Tiêu đề (vi) |
+| --- | --- | --- | --- |
+| `APPLICATION_SUBMITTED` | Nộp đơn | Ứng viên | Bạn đã ứng tuyển {postTitle} |
+| `APPLICATION_NEW_CANDIDATE` | Nộp đơn, nếu tin bật `receiveNotifyNewApplication` | NTD | Ứng viên mới cho {postTitle} |
+| `APPLICATION_STATUS_CHANGED` | Chuyển sang `REVIEWING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` | Ứng viên | Cập nhật hồ sơ {postTitle}: {statusLabel} |
+| `APPLICATION_WITHDRAWN` | Ứng viên rút đơn | NTD | Ứng viên đã rút hồ sơ {postTitle} |
+
+- Email từ chối có thêm "Lý do: … - lời nhắn." (chỉ khi NTD chia sẻ), và **luôn** có dòng "Bạn có thể ứng tuyển lại vị trí này từ ngày dd/MM/yyyy."
+- Nút "Xem hồ sơ" trỏ tới `APP_APPLICATION_CANDIDATE_URL/{id}` (ứng viên) hoặc `APP_APPLICATION_EMPLOYER_URL/{id}` (NTD).
+
+---
+
+## 9. Dữ liệu, cấu hình và file thay đổi
+
+### 9.1. Bảng (migration `0027-create-applications.yaml`)
+
+| Bảng | Nội dung chính |
+| --- | --- |
+| `applications` | `post_id`, `candidate_id`, `resume_source`, `resume_id`, `resume_version_id`, `full_name`, `email`, `phone`, `cover_letter`, `status`, `status_changed_at`, `employer_viewed_at`, `rejection_reason_code`, `rejection_note`, `rejection_shared`, `withdraw_reason`, `version`, audit, `is_deleted` |
+| `application_status_histories` | `application_id`, `action`, `from_status`, `to_status`, `actor_type`, `actor_user_id`, `reason_code`, `note`, audit. Chỉ thêm, không sửa |
+| `application_notes` | `application_id`, `author_id`, `content`, audit, `is_deleted` |
+
+Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted`.
+
+### 9.2. Cấu hình mới
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `APP_APPLICATION_REAPPLY_COOLDOWN_DAYS` | `14` | Số ngày chờ nộp lại sau khi bị từ chối. `0` = nộp lại ngay (tiện khi demo) |
+| `APP_APPLICATION_CANDIDATE_URL` | `http://localhost:3000/applications` | Link trang chi tiết đơn phía ứng viên trong email |
+| `APP_APPLICATION_EMPLOYER_URL` | `http://localhost:3000/employer/applications` | Link trang chi tiết đơn phía NTD trong email |
+
+### 9.3. File mới
+
+- `application/**`: 2 controller, 2 service kèm impl, 3 entity, 3 repository, 5 enum, 6 request DTO, 5 response DTO, `ApplicationEvent`, `ApplicationEmailListener`, `ApplicationProperties`.
+- `post/controller/PublicPostController.java`, `post/dto/request/PublicPostFilterRequest.java`.
+- `db/changelog/changes/0027-create-applications.yaml`.
+- `src/test/java/org/backend/application/service/ApplicationServiceTest.java`.
+
+### 9.4. File sửa ngoài module
+
+| File | Thay đổi |
+| --- | --- |
+| `post/entity/EmployerPost.java` | Thêm `isOpenForApplications(now)` |
+| `post/service/EmployerPostService(Impl).java` | Thêm `searchPublicPosts`, `getPublicPost`; chặn xóa tin đã có đơn |
+| `resume/entity/ResumeVersion.java` | `resume` bỏ `optional = false` / `nullable = false` trên mapping (cột DB không đổi) để vẫn đọc được bản đã nộp sau khi xóa CV gốc |
+| `resume/service/ResumeService(Impl).java` | Thêm `versionSnapshot(versionId)` |
+| `notification/email/enums/EmailTemplateCode.java` | Thêm 4 template, dùng chung `layout(...)` |
+| `common/config/SecurityConfig.java` | Mở công khai `POST /posts/search`, `GET /posts/*` |
+| `common/exception/ErrorMessage.java`, `GlobalExceptionHandler.java` | Thêm 18 mã lỗi; lỗi optimistic lock trả 409 |
+| `SmartJobApplication.java` | Thêm `@EnableAsync` |
+| `lookup/constant/LookupTypes.java` | Thêm hằng lookup `APPLICATION_REJECTION_REASON` |
+| `application.yml`, `.env.example` | Thêm 3 biến ở 9.2 |
+| `i18n/messages-vi/en.properties` | Message lỗi, nhãn trạng thái, nội dung email |
+| `postman/smart-job-api.postman_collection.json` | Thêm 3 folder: Public - Posts, Job Seeker - Applications, Employer - Applications |
+
+---
+
+## 10. Điểm cần bạn xác nhận
+
+| # | Điểm | Hiện tại | Lựa chọn khác |
+| --- | --- | --- | --- |
+| 1 | URL trong email | `http://localhost:3000/...` (tôi tự đặt) | Cho tôi domain và route FE thật |
+| 2 | API tin công khai trả `EmployerPostResponse` | Có cả `employerId`, `receiveNotifyNewApplication`, `showContactInformation` | Tạo DTO công khai riêng để ẩn các trường này |
+| 3 | API tin công khai trả Spring `Page` (`content`, `totalElements`) | Giống `/employer/posts/search` | Đổi sang `PageResponse` (`items`, `totalItems`) giống API CV và ứng tuyển |
+| 4 | Số đơn trên từng tin trong danh sách tin của NTD | Chưa làm, FE gọi `overview?postId=` | Thêm `applicationCount`, `newApplicationCount` vào `EmployerPostResponse` |
+| 5 | Email "NTD đã xem hồ sơ" | Có gửi | Bỏ nếu thấy nhiều email quá |
+| 6 | NTD đổi trạng thái thẳng từ danh sách | Đơn tự được đánh dấu đã xem | Bắt buộc mở chi tiết trước |
+| 7 | Ứng viên rút đơn khi đang `OFFER` | Cho phép | Chỉ cho "từ chối offer" khi làm Luồng 8 |
+| 8 | Nộp lại sau khi bị từ chối | Không giới hạn số lần, chỉ chờ 14 ngày | Thêm giới hạn, ví dụ tối đa 3 đơn trên một tin |
+| 9 | Tài khoản bị khóa / ứng viên bị xóa | Không xử lý riêng | Ẩn đơn của tài khoản bị xóa khỏi danh sách NTD |

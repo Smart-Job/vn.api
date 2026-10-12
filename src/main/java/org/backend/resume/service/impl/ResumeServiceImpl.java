@@ -165,6 +165,13 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ResumeVersionResponse versionSnapshot(Long versionId) {
+        return versionData(versionRepository.findById(versionId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_VERSION_NOT_FOUND)));
+    }
+
+    @Override
     @Transactional
     public ResumeDetailResponse restore(Long id, int versionNo, RestoreResumeRequest request) {
         Resume resume = ownedForUpdate(id);
