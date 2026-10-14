@@ -2,6 +2,8 @@ package org.backend.user.admin.service.impl;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.repository.ApplicationRepository;
 import org.backend.auth.repository.RefreshTokenRepository;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
@@ -10,10 +12,14 @@ import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
+import org.backend.post.enums.PostStatus;
+import org.backend.post.repository.EmployerPostRepository;
+import org.backend.resume.repository.ResumeRepository;
 import org.backend.role.entity.Role;
 import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
+import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
 import org.backend.user.admin.dto.response.AdminUserSummaryResponse;
 import org.backend.user.admin.service.AdminUserManagementService;
 import org.backend.user.entity.User;
@@ -29,7 +35,9 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -40,6 +48,9 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     private final UserService userService;
     private final CompanyRepository companyRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final ResumeRepository resumeRepository;
+    private final ApplicationRepository applicationRepository;
+    private final EmployerPostRepository employerPostRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -72,6 +83,31 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
                 user,
                 company.map(Company::getId).orElse(null),
                 company.map(Company::getName).orElse(null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminUserOverviewResponse getUserOverview(Long userId) {
+        User user = getUserWithRoles(userId);
+        Optional<Company> company = companyRepository.findByOwnerId(user.getId());
+        AdminUserDetailResponse userDetail = AdminUserDetailResponse.from(
+                user,
+                company.map(Company::getId).orElse(null),
+                company.map(Company::getName).orElse(null));
+
+        return AdminUserOverviewResponse.builder()
+                .user(userDetail)
+                .companyId(company.map(Company::getId).orElse(null))
+                .companyName(company.map(Company::getName).orElse(null))
+                .companyVerificationStatus(company.map(Company::getVerificationStatus).orElse(null))
+                .resumeCount(resumeRepository.countByUser_Id(userId))
+                .submittedApplicationCount(applicationRepository.countByCandidate_Id(userId))
+                .receivedApplicationCount(applicationRepository.countByPost_Employer_Id(userId))
+                .employerPostCount(employerPostRepository.countByEmployer_Id(userId))
+                .submittedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForCandidate(userId)))
+                .receivedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForEmployer(userId)))
+                .postsByStatus(toPostStatusMap(employerPostRepository.countByStatusForEmployer(userId)))
+                .build();
     }
 
     @Override
@@ -130,6 +166,28 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     private User getUserWithRoles(Long userId) {
         return userRepository.findWithRolesById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
+    }
+
+    private Map<ApplicationStatus, Long> toApplicationStatusMap(List<Object[]> rows) {
+        Map<ApplicationStatus, Long> counts = new EnumMap<>(ApplicationStatus.class);
+        for (ApplicationStatus status : ApplicationStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (Object[] row : rows) {
+            counts.put((ApplicationStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    private Map<PostStatus, Long> toPostStatusMap(List<Object[]> rows) {
+        Map<PostStatus, Long> counts = new EnumMap<>(PostStatus.class);
+        for (PostStatus status : PostStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (Object[] row : rows) {
+            counts.put((PostStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
     }
 
     private Specification<User> buildUserSearchSpec(String keyword, UserRole role, Boolean active, Boolean emailVerified) {

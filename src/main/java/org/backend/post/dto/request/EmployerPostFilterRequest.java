@@ -18,14 +18,17 @@ public class EmployerPostFilterRequest extends BaseFilter<EmployerPost> {
     private String keyword;
     private PostStatus status;
     private Long companyId;
+    private Long employerId;
 
     @Override
     public Specification<EmployerPost> toSpecification() {
         Condition condition = new Condition()
                 .append(new Where("company.id", companyId))
+                .append(new Where("employer.id", employerId))
                 .append(new Where("status", status));
         return SpecificationUtil.<EmployerPost>bySearchQuery(condition)
-                .and(SpecificationUtil.likeIgnoreCase(keyword, "title", "description"));
+                .and(SpecificationUtil.likeIgnoreCase(keyword,
+                        "title", "description", "company.name", "employer.email", "employer.fullName"));
     }
 
     @Override

@@ -9,6 +9,8 @@ import org.backend.address.entity.Ward;
 import org.backend.address.repository.AddressRepository;
 import org.backend.address.repository.ProvinceRepository;
 import org.backend.address.repository.WardRepository;
+import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
@@ -24,6 +26,7 @@ import org.backend.company.dto.response.CompanyResponse;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.CompanyVerificationRequestResponse;
 import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanyOverviewResponse;
 import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.entity.CompanyVerificationHistory;
@@ -41,6 +44,8 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.post.enums.PostStatus;
+import org.backend.post.repository.EmployerPostRepository;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
@@ -53,9 +58,11 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -72,6 +79,8 @@ public class CompanyServiceImpl implements CompanyService {
     private final ProvinceRepository provinceRepository;
     private final WardRepository wardRepository;
     private final CommonFileRepository commonFileRepository;
+    private final EmployerPostRepository employerPostRepository;
+    private final ApplicationRepository applicationRepository;
 
     @Override
     @Transactional
@@ -111,6 +120,23 @@ public class CompanyServiceImpl implements CompanyService {
                 .orElse(null);
 
         return AdminCompanyDetailResponse.from(company, latestRequest);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminCompanyOverviewResponse getAdminCompanyOverview(Long companyId) {
+        Company company = getCompanyWithOwnerAndAddress(companyId);
+        CompanyVerificationRequest latestRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .orElse(null);
+
+        return AdminCompanyOverviewResponse.builder()
+                .company(AdminCompanyDetailResponse.from(company, latestRequest))
+                .postCount(employerPostRepository.countByCompany_Id(companyId))
+                .applicationCount(applicationRepository.countByPost_Company_Id(companyId))
+                .postsByStatus(toPostStatusMap(employerPostRepository.countByStatusForCompany(companyId)))
+                .applicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForCompany(companyId)))
+                .build();
     }
 
     @Override
@@ -269,6 +295,28 @@ public class CompanyServiceImpl implements CompanyService {
     private Company getCompanyWithOwnerAndAddress(Long companyId) {
         return companyRepository.findWithOwnerAndAddressById(companyId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMMON_RESOURCE_NOT_FOUND));
+    }
+
+    private Map<PostStatus, Long> toPostStatusMap(List<Object[]> rows) {
+        Map<PostStatus, Long> counts = new EnumMap<>(PostStatus.class);
+        for (PostStatus status : PostStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (Object[] row : rows) {
+            counts.put((PostStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    private Map<ApplicationStatus, Long> toApplicationStatusMap(List<Object[]> rows) {
+        Map<ApplicationStatus, Long> counts = new EnumMap<>(ApplicationStatus.class);
+        for (ApplicationStatus status : ApplicationStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (Object[] row : rows) {
+            counts.put((ApplicationStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
     }
 
     private Specification<Company> buildCompanySearchSpec(

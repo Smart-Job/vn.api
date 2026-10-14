@@ -25,6 +25,8 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
 
     private Long employerId;
 
+    private Long companyId;
+
     private List<ApplicationStatus> statuses;
 
     @Size(max = 150, message = "APPLICATION_VALID_KEYWORD_MAX_150")
@@ -40,6 +42,7 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
                 .append(new Where("post.id", postId))
                 .append(new Where("candidate.id", candidateId))
                 .append(new Where("post.employer.id", employerId))
+                .append(new Where("post.company.id", companyId))
                 .append(new Where("status", Operator.IN, statuses))
                 .append(new Where(CREATED_AT, Operator.GREATER_THAN_OR_EQUAL, appliedFrom))
                 .append(new Where(CREATED_AT, Operator.LESS_THAN_OR_EQUAL, appliedTo));

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ResumeRepository extends JpaRepository<Resume, Long> {
+    @EntityGraph(attributePaths = {"templateRevision", "templateRevision.template"})
     Optional<Resume> findByIdAndUser_Id(Long id, Long userId);
 
     @Query("""
@@ -31,6 +32,7 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
     @Query("SELECT r FROM Resume r WHERE r.id = :id AND r.user.id = :userId")
     Optional<Resume> findOwnedForUpdate(@Param("id") Long id, @Param("userId") Long userId);
     long countByUser_Id(Long userId);
+    @EntityGraph(attributePaths = {"templateRevision", "templateRevision.template"})
     List<Resume> findByUser_IdOrderByLastModifiedAtDesc(Long userId);
     Optional<Resume> findByUser_IdAndPrimaryTrue(Long userId);
 }

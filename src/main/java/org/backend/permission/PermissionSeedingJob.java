@@ -2,12 +2,14 @@ package org.backend.permission;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.backend.application.permissions.ApplicationPermission;
 import org.backend.company.permissions.CompanyPermission;
 import org.backend.permission.entity.Permission;
 import org.backend.permission.permissions.AppPermission;
 import org.backend.permission.permissions.PermissionPermission;
 import org.backend.permission.permissions.UserPermission;
 import org.backend.permission.repository.PermissionRepository;
+import org.backend.post.permissions.PostPermission;
 import org.backend.role.permissions.RolePermission;
 import org.backend.resume.permissions.ResumePermission;
 import org.springframework.stereotype.Service;
@@ -48,7 +50,9 @@ public class PermissionSeedingJob {
                         Arrays.stream(RolePermission.values()),
                         Arrays.stream(PermissionPermission.values()),
                         Arrays.stream(CompanyPermission.values()),
-                        Arrays.stream(ResumePermission.values()))
+                        Arrays.stream(ResumePermission.values()),
+                        Arrays.stream(ApplicationPermission.values()),
+                        Arrays.stream(PostPermission.values()))
                 .flatMap(stream -> stream)
                 .toArray(AppPermission[]::new);
     }

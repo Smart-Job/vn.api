@@ -11,6 +11,7 @@ import org.backend.company.dto.request.UpdateCompanyRequest;
 import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanyOverviewResponse;
 import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationStatus;
@@ -72,6 +73,15 @@ public class AdminCompanyController {
         return ResponseEntity.ok(ApiResponse.success(
                 companyService.getAdminCompanyById(companyId),
                 "COMPANY_DETAIL_SUCCESS"));
+    }
+
+    @Operation(summary = "Get company overview", description = "Get admin overview counters for a company")
+    @GetMapping("/{companyId}/overview")
+    @PreAuthorize("hasAuthority('company_verification_read')")
+    public ResponseEntity<ApiResponse<AdminCompanyOverviewResponse>> getCompanyOverview(@PathVariable Long companyId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                companyService.getAdminCompanyOverview(companyId),
+                "COMPANY_OVERVIEW_SUCCESS"));
     }
 
     @Operation(summary = "Update company", description = "Update company profile for admin")

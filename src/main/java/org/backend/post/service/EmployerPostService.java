@@ -26,4 +26,8 @@ public interface EmployerPostService {
     Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request);
 
     EmployerPostResponse getPublicPost(Long id);
+
+    Page<EmployerPostResponse> searchAdminPosts(EmployerPostFilterRequest request);
+
+    EmployerPostResponse getAdminPost(Long id);
 }

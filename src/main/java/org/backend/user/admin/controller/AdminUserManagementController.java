@@ -10,6 +10,7 @@ import org.backend.common.response.PageResponse;
 import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
+import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
 import org.backend.user.admin.dto.response.AdminUserSummaryResponse;
 import org.backend.user.admin.service.AdminUserManagementService;
 import org.backend.user.enums.UserRole;
@@ -67,6 +68,15 @@ public class AdminUserManagementController {
         return ResponseEntity.ok(ApiResponse.success(
                 adminUserManagementService.getUserById(userId),
                 "USER_DETAIL_SUCCESS"));
+    }
+
+    @Operation(summary = "Get user overview", description = "Get admin overview counters for a user")
+    @GetMapping("/{userId}/overview")
+    @PreAuthorize("hasAuthority('internal_user_read')")
+    public ResponseEntity<ApiResponse<AdminUserOverviewResponse>> getUserOverview(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                adminUserManagementService.getUserOverview(userId),
+                "USER_OVERVIEW_SUCCESS"));
     }
 
     @Operation(summary = "Update user", description = "Update basic user information for admin")

@@ -117,6 +117,7 @@ Public:
 ```text
 POST /api/v1/auth/register
 POST /api/v1/auth/login
+POST /api/v1/auth/admin/login
 POST /api/v1/auth/refresh-token
 GET  /api/v1/auth/verify-email?token=<token>
 ```
@@ -174,15 +175,46 @@ POST   /api/v1/admin/roles
 PUT    /api/v1/admin/roles/{id}
 DELETE /api/v1/admin/roles/{id}
 
+GET    /api/v1/admin/users
+GET    /api/v1/admin/users/{userId}
+GET    /api/v1/admin/users/{userId}/overview
+GET    /api/v1/admin/users/{userId}/resumes
+GET    /api/v1/admin/users/{userId}/resumes/{resumeId}
 POST   /api/v1/admin/roles/{roleId}/permissions
 DELETE /api/v1/admin/roles/{roleId}/permissions
 
 POST   /api/v1/admin/users/{userId}/roles
 DELETE /api/v1/admin/users/{userId}/roles/{roleId}
+
+GET    /api/v1/admin/companies
+GET    /api/v1/admin/companies/{companyId}
+GET    /api/v1/admin/companies/{companyId}/overview
+
+POST   /api/v1/admin/posts/search
+GET    /api/v1/admin/posts/{id}
+
+POST   /api/v1/admin/applications/search
+GET    /api/v1/admin/applications/{id}
+GET    /api/v1/admin/applications/{id}/resume
+GET    /api/v1/admin/applications/{id}/histories
+GET    /api/v1/admin/applications/{id}/notes
 ```
 
 Controller sẽ check quyền bằng `@PreAuthorize("hasAuthority('permission_name')")`, ví dụ:
 
 ```java
 @PreAuthorize("hasAuthority('role_read')")
+```
+
+Admin map dữ liệu người dùng:
+
+```text
+User detail -> /api/v1/admin/users/{userId}
+User overview -> /api/v1/admin/users/{userId}/overview
+User resumes -> /api/v1/admin/users/{userId}/resumes
+Company overview -> /api/v1/admin/companies/{companyId}/overview
+Employer posts -> /api/v1/admin/posts/search với employerId hoặc companyId
+Candidate applications -> /api/v1/admin/applications/search với candidateId
+Employer/company applications -> /api/v1/admin/applications/search với employerId hoặc companyId
+Application detail/CV/history/notes -> /api/v1/admin/applications/{id}/...
 ```

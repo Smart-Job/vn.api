@@ -160,6 +160,22 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<EmployerPostResponse> searchAdminPosts(EmployerPostFilterRequest request) {
+        EmployerPostFilterRequest filter = request == null ? new EmployerPostFilterRequest() : request;
+        return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable())
+                .map(this::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EmployerPostResponse getAdminPost(Long id) {
+        return employerPostRepository.findById(id)
+                .map(this::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+    }
+
     private void applyRequest(EmployerPost post, EmployerPostRequest request, Company company, boolean create) {
         if (request == null) {
             throw new BadRequestException(ErrorMessage.COMMON_INVALID_REQUEST_BODY);

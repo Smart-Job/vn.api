@@ -10,6 +10,7 @@ import org.backend.company.dto.response.CompanyResponse;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.CompanyVerificationRequestResponse;
 import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanyOverviewResponse;
 import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationStatus;
@@ -38,6 +39,8 @@ public interface CompanyService {
             Pageable pageable);
 
     AdminCompanyDetailResponse getAdminCompanyById(Long companyId);
+
+    AdminCompanyOverviewResponse getAdminCompanyOverview(Long companyId);
 
     AdminCompanyDetailResponse updateAdminCompany(Long companyId, UpdateCompanyRequest request);
 

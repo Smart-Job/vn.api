@@ -978,6 +978,7 @@ Chuẩn bị:
 | 09/10/2026 | Nộp lại: sau `WITHDRAWN` được ngay; sau `REJECTED` chờ **14 ngày** (cấu hình được); sau `HIRED` không |
 | 09/10/2026 | Thông báo đợt 1 chỉ qua email; thông báo trong web làm sau |
 | 12/10/2026 | Bỏ toàn bộ API admin cho đơn ứng tuyển và quyền `application_view` — phần admin không thuộc phạm vi của người phụ trách module này |
+| 14/10/2026 | Bổ sung lại API admin read-only cho đơn ứng tuyển với quyền `application_admin_read`: search, detail, CV snapshot, histories, notes; search hỗ trợ `candidateId`, `employerId`, `companyId`, `postId`. Admin chỉ quan sát toàn hệ thống, không đổi trạng thái thay NTD |
 | 12/10/2026 | API không trả `statusLabel`, chỉ trả enum `status`; FE tự map sang chữ. Nhãn i18n chỉ còn dùng trong email |
 | 12/10/2026 | Bỏ lịch sử version của CV: lưu CV là ghi đè; đơn ứng tuyển tự giữ bản sao JSON của CV đã nộp. Bỏ 3 API xem/khôi phục version |
 | 12/10/2026 | Bỏ luôn số `versionNo`: FE không phải gửi `baseVersionNo`/`versionNo`; bỏ `hasNewerResumeVersion`, `APPLICATION_RESUME_VERSION_CHANGED`, `APPLICATION_RESUME_UNCHANGED`. Lưu CV cùng lúc thì lần sau thắng; nộp đơn chụp nội dung tại lúc bấm nộp |

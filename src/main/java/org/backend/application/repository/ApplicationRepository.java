@@ -17,7 +17,7 @@ import java.util.Optional;
 public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 
     @Override
-    @EntityGraph(attributePaths = {"post", "post.company"})
+    @EntityGraph(attributePaths = {"post", "post.company", "post.employer", "candidate"})
     Page<Application> findAll(Specification<Application> specification, Pageable pageable);
 
     @EntityGraph(attributePaths = {"post", "post.company", "post.employer", "candidate"})
@@ -35,6 +35,12 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
 
     long countByPost_IdAndStatus(Long postId, ApplicationStatus status);
 
+    long countByCandidate_Id(Long candidateId);
+
+    long countByPost_Employer_Id(Long employerId);
+
+    long countByPost_Company_Id(Long companyId);
+
     boolean existsByPost_Id(Long postId);
 
     @Query("""
@@ -44,4 +50,25 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
             GROUP BY a.status
             """)
     List<Object[]> countByStatus(@Param("employerId") Long employerId, @Param("postId") Long postId);
+
+    @Query("""
+            SELECT a.status, COUNT(a) FROM Application a
+            WHERE a.candidate.id = :candidateId
+            GROUP BY a.status
+            """)
+    List<Object[]> countByStatusForCandidate(@Param("candidateId") Long candidateId);
+
+    @Query("""
+            SELECT a.status, COUNT(a) FROM Application a
+            WHERE a.post.employer.id = :employerId
+            GROUP BY a.status
+            """)
+    List<Object[]> countByStatusForEmployer(@Param("employerId") Long employerId);
+
+    @Query("""
+            SELECT a.status, COUNT(a) FROM Application a
+            WHERE a.post.company.id = :companyId
+            GROUP BY a.status
+            """)
+    List<Object[]> countByStatusForCompany(@Param("companyId") Long companyId);
 }
