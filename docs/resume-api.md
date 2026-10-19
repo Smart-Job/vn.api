@@ -10,7 +10,7 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 - Mọi API tìm kiếm danh sách dùng `POST .../search` với JSON body. Body có thể bỏ qua để dùng mặc định `page: 0`, `size: 20`; `size` tối đa 100. `data` là `PageResponse<T>` gồm `items`, `page`, `size`, `totalItems`, `totalPages`, `first`, `last`.
 - Mỗi CV chỉ giữ **một bản nội dung hiện tại**; lưu là ghi đè, không giữ lịch sử và không có số version. Hai nơi cùng lưu thì lần lưu sau thắng.
 - Bản CV đã nộp vào đơn ứng tuyển được chụp lại (snapshot) trong đơn, nên sửa CV sau khi nộp không làm đổi CV mà nhà tuyển dụng thấy. Xem `application-api.md`.
-- Các API xem/sửa CV kiểm tra chủ sở hữu. Mỗi ứng viên có tối đa **10 CV chưa xóa**.
+- Các API xem/sửa CV kiểm tra chủ sở hữu. Mỗi ứng viên có tối đa **20 CV chưa xóa**.
 - Các danh sách nội dung (`links`, `experiences`, ...) được ghi lần lượt theo mảng request và trả lại theo cùng thứ tự. Không có trường thứ tự riêng; template được liệt kê theo `id`.
 - `id` trong DTO của từng dòng nội dung là ID dòng được trả về. Mỗi lần lưu, backend xóa toàn bộ dòng cũ của CV rồi tạo lại theo request, nên `id` thay đổi sau mỗi lần lưu và **không dùng `id` trong request**. Không có API cập nhật riêng một dòng con.
 
@@ -61,7 +61,7 @@ Toàn bộ nhóm này yêu cầu role `JOB_SEEKER`; `id` trên URL là ID CV c�
 | `GET` | `/resumes/{id}` | Không có | `ResumeDetailResponse` | Xem CV cùng toàn bộ nội dung hiện tại để mở editor. |
 | `PATCH` | `/resumes/{id}/title` | `RenameResumeRequest` | `ResumeDetailResponse` | Đổi tên CV; chỉ sửa metadata, không đụng nội dung. |
 | `PATCH` | `/resumes/{id}/primary` | Không có | `ResumeDetailResponse` | Đặt CV này làm CV chính; bỏ trạng thái chính của CV trước đó. |
-| `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác; tính vào giới hạn 10 CV. |
+| `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác; tính vào giới hạn 20 CV. |
 | `DELETE` | `/resumes/{id}` | Không có | Không có `data` | Xóa mềm CV. Nếu xóa CV chính, chọn CV còn lại làm CV chính. |
 | `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Ghi đè toàn bộ nội dung và HTML CV. |
 

@@ -5,6 +5,7 @@ import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ApplicationNoteRequest;
 import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
+import org.backend.application.dto.response.ApplicationInterviewSummaryResponse;
 import org.backend.application.dto.response.ApplicationNoteResponse;
 import org.backend.application.dto.response.ApplicationOverviewResponse;
 import org.backend.application.dto.response.ApplicationResponse;
@@ -18,38 +19,40 @@ import org.backend.application.event.ApplicationEvent;
 import org.backend.application.repository.ApplicationNoteRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
+import org.backend.application.service.ApplicationStatusService;
 import org.backend.application.service.EmployerApplicationService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
-import org.backend.lookup.constant.LookupTypes;
-import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.interview.entity.Interview;
+import org.backend.interview.repository.InterviewRepository;
 import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class EmployerApplicationServiceImpl implements EmployerApplicationService {
-    private static final String OTHER_REASON = "OTHER";
-
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final ApplicationNoteRepository noteRepository;
-    private final LookupValueRepository lookupValueRepository;
+    private final ApplicationStatusService statusService;
+    private final InterviewRepository interviewRepository;
     private final ResumeService resumeService;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
@@ -59,8 +62,10 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     public PageResponse<ApplicationResponse> search(ApplicationFilterRequest request) {
         ApplicationFilterRequest filter = request == null ? new ApplicationFilterRequest() : request;
         filter.setEmployerId(userService.getCurrentUserLogin().getId());
-        return PageResponse.from(applicationRepository.findAll(filter.toSpecification(), filter.toPageable())
-                .map(ApplicationResponse::from));
+        Page<Application> page = applicationRepository.findAll(filter.toSpecification(), filter.toPageable());
+        Map<Long, ApplicationInterviewSummaryResponse> summaries = interviewSummaries(page.getContent());
+        return PageResponse.from(page.map(application -> ApplicationResponse.from(application).toBuilder()
+                .interviewSummary(summaries.get(application.getId())).build()));
     }
 
     @Override
@@ -72,7 +77,8 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
                 .forEach(row -> byStatus.put((ApplicationStatus) row[0], (Long) row[1]));
         return ApplicationOverviewResponse.builder()
                 .total(byStatus.values().stream().mapToLong(Long::longValue).sum())
-                .byStatus(byStatus).build();
+                .byStatus(byStatus)
+                .build();
     }
 
     @Override
@@ -115,36 +121,10 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
         if (!from.employerTargets().contains(target)) {
             throw new BadRequestException(ErrorMessage.APPLICATION_INVALID_STATUS_TRANSITION, from, target);
         }
-        String reasonCode = null;
-        String note = null;
-        if (target == ApplicationStatus.REJECTED) {
-            reasonCode = request.getRejectionReasonCode() == null || request.getRejectionReasonCode().isBlank()
-                    ? null : request.getRejectionReasonCode().trim().toUpperCase(Locale.ROOT);
-            note = request.getRejectionNote() == null || request.getRejectionNote().isBlank()
-                    ? null : request.getRejectionNote().trim();
-            if (reasonCode == null) throw new BadRequestException(ErrorMessage.APPLICATION_REJECTION_REASON_REQUIRED);
-            if (lookupValueRepository.findByTypeAndCodeInAndActiveTrue(
-                    LookupTypes.APPLICATION_REJECTION_REASON, List.of(reasonCode)).isEmpty()) {
-                throw new BadRequestException(ErrorMessage.APPLICATION_REJECTION_REASON_INVALID);
-            }
-            if (OTHER_REASON.equals(reasonCode) && note == null) {
-                throw new BadRequestException(ErrorMessage.APPLICATION_REJECTION_NOTE_REQUIRED);
-            }
-            application.setRejectionReasonCode(reasonCode);
-            application.setRejectionNote(note);
-            application.setRejectionShared(request.isShareReasonWithCandidate());
-        }
-        Instant now = Instant.now();
-        if (application.getEmployerViewedAt() == null) application.setEmployerViewedAt(now);
-        application.setStatus(target);
-        application.setStatusChangedAt(now);
-        historyRepository.save(ApplicationStatusHistory.builder()
-                .application(application).action(ApplicationHistoryAction.STATUS_CHANGED)
-                .fromStatus(from).toStatus(target)
-                .actorType(ApplicationActorType.EMPLOYER).actor(employer)
-                .reasonCode(reasonCode).note(note).build());
-        application = applicationRepository.saveAndFlush(application);
-        eventPublisher.publishEvent(new ApplicationEvent(id, ApplicationHistoryAction.STATUS_CHANGED));
+        boolean rejecting = target == ApplicationStatus.REJECTED;
+        application = statusService.change(application, target, ApplicationActorType.EMPLOYER, employer,
+                rejecting ? request.getRejectionReasonCode() : null, rejecting ? request.getRejectionNote() : null,
+                request.isShareReasonWithCandidate(), true);
 
         Integer positions = application.getPost().getPositions();
         boolean filled = target == ApplicationStatus.HIRED && positions != null
@@ -197,12 +177,27 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
                         ? application.isRejectionShared() : null)
                 .withdrawReason(application.getWithdrawReason())
                 .allowedNextStatuses(application.getStatus().employerTargets())
+                .interviewSummary(interviewSummaries(List.of(application)).get(application.getId()))
                 .previousApplications(applicationRepository.findByPost_IdAndCandidate_IdAndIdNotOrderByCreatedAtDesc(
                                 application.getPost().getId(), application.getCandidate().getId(), application.getId())
                         .stream().map(ApplicationResponse::from).toList())
                 .histories(historyRepository.findByApplication_IdOrderByCreatedAtAscIdAsc(application.getId()).stream()
                         .map(history -> ApplicationHistoryResponse.from(history, true, true)).toList())
                 .build();
+    }
+
+    private Map<Long, ApplicationInterviewSummaryResponse> interviewSummaries(List<Application> applications) {
+        if (applications.isEmpty()) return Map.of();
+        Map<Long, List<Interview>> byApplication = interviewRepository.findByApplication_IdInOrderByCreatedAtAscIdAsc(
+                        applications.stream().map(Application::getId).toList()).stream()
+                .collect(Collectors.groupingBy(interview -> interview.getApplication().getId()));
+        Map<Long, ApplicationInterviewSummaryResponse> result = new HashMap<>();
+        for (Application application : applications) {
+            ApplicationInterviewSummaryResponse summary = ApplicationInterviewSummaryResponse.from(
+                    application.getStatus(), byApplication.getOrDefault(application.getId(), List.of()));
+            if (summary != null) result.put(application.getId(), summary);
+        }
+        return result;
     }
 
     private ApplicationNote ownedNote(Long id, Long noteId) {

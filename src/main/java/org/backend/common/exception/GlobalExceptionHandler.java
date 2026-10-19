@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.response.ApiResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -38,7 +39,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleBaseException(BaseException exception) {
         HttpStatus status = exception.getStatus();
         String message = resolveExceptionMessage(exception);
-
+        if (exception.getData() != null) {
+            return ResponseEntity.status(status).body(ApiResponse.error(message, status.value(), exception.getData()));
+        }
         return buildErrorResponse(message, status);
     }
 
@@ -131,8 +134,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<Object> handleOptimisticLockingFailure(ObjectOptimisticLockingFailureException exception) {
+        ErrorMessage error = exception.getPersistentClassName() != null
+                && exception.getPersistentClassName().endsWith(".Interview")
+                ? ErrorMessage.INTERVIEW_MODIFIED : ErrorMessage.APPLICATION_MODIFIED;
+        return buildErrorResponse(errorMessageLanguage.get(error.getMessage()), HttpStatus.CONFLICT);
+    }
+
+    /**
+     * Vi phạm unique / FK khi hai request cùng qua bước kiểm tra trước rồi cùng ghi. Service đã kiểm tra trước
+     * (đơn trùng, buổi đang mở, đề xuất đang chờ…), nên đây chỉ là chốt chặn cho request chạy song song.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Object> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+        log.warn("Data integrity violation: {}", exception.getMostSpecificCause().getMessage());
         return buildErrorResponse(
-                errorMessageLanguage.get(ErrorMessage.APPLICATION_MODIFIED.getMessage()),
+                errorMessageLanguage.get(ErrorMessage.COMMON_CONFLICT.getMessage()),
                 HttpStatus.CONFLICT);
     }
 

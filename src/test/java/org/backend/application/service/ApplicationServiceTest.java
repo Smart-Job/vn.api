@@ -9,13 +9,16 @@ import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationNoteRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
+import org.backend.application.enums.ApplicationActorType;
 import org.backend.application.service.impl.ApplicationServiceImpl;
+import org.backend.application.service.impl.ApplicationStatusServiceImpl;
 import org.backend.application.service.impl.EmployerApplicationServiceImpl;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.interview.repository.InterviewRepository;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.enums.PostStatus;
@@ -60,8 +63,9 @@ class ApplicationServiceTest {
 
     @Test
     void employerTransitionsFollowPipelineAndTerminalStatusesAreClosed() {
-        assertEquals(Set.of(ApplicationStatus.REVIEWING, ApplicationStatus.INTERVIEW, ApplicationStatus.REJECTED),
+        assertEquals(Set.of(ApplicationStatus.REVIEWING, ApplicationStatus.REJECTED),
                 ApplicationStatus.APPLIED.employerTargets());
+        assertEquals(Set.of(ApplicationStatus.REJECTED), ApplicationStatus.REVIEWING.employerTargets());
         assertEquals(Set.of(ApplicationStatus.HIRED, ApplicationStatus.REJECTED), ApplicationStatus.OFFER.employerTargets());
         for (ApplicationStatus status : Set.of(ApplicationStatus.HIRED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)) {
             assertTrue(status.isTerminal());
@@ -83,7 +87,7 @@ class ApplicationServiceTest {
     }
 
     @Test
-    void submitMapsConcurrentDuplicateToConflict() {
+    void submitLeavesConcurrentDuplicateToGlobalHandler() {
         givenOpenPost();
         when(applications.findFirstByPost_IdAndCandidate_IdOrderByCreatedAtDesc(1L, 7L)).thenReturn(Optional.of(
                 Application.builder().status(ApplicationStatus.REJECTED)
@@ -92,9 +96,8 @@ class ApplicationServiceTest {
                 Resume.builder().id(3L).html("<div></div>").build()));
         when(applications.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
-        ConflictException exception = assertThrows(ConflictException.class, () -> service.submit(1L, request));
+        assertThrows(DataIntegrityViolationException.class, () -> service.submit(1L, request));
 
-        assertEquals(ErrorMessage.APPLICATION_ALREADY_EXISTS, exception.getErrorMessage());
         verify(histories, never()).save(any());
     }
 
@@ -143,9 +146,7 @@ class ApplicationServiceTest {
 
     @Test
     void employerCannotSkipPipelineSteps() {
-        EmployerApplicationServiceImpl employerService = new EmployerApplicationServiceImpl(applications, histories,
-                mock(ApplicationNoteRepository.class), mock(LookupValueRepository.class), mock(ResumeService.class),
-                users, mock(ApplicationEventPublisher.class));
+        EmployerApplicationServiceImpl employerService = employerService();
         when(users.getCurrentUserLogin()).thenReturn(User.builder().id(4L).build());
         when(applications.findByIdAndPost_Employer_Id(9L, 4L)).thenReturn(Optional.of(
                 Application.builder().id(9L).status(ApplicationStatus.REVIEWING).version(2L).build()));
@@ -155,6 +156,42 @@ class ApplicationServiceTest {
 
         assertEquals(ErrorMessage.APPLICATION_INVALID_STATUS_TRANSITION, exception.getErrorMessage());
         verify(histories, never()).save(any());
+    }
+
+    @Test
+    void employerCannotMoveApplicationToInterviewWithoutScheduling() {
+        EmployerApplicationServiceImpl employerService = employerService();
+        when(users.getCurrentUserLogin()).thenReturn(User.builder().id(4L).build());
+        when(applications.findByIdAndPost_Employer_Id(9L, 4L)).thenReturn(Optional.of(
+                Application.builder().id(9L).status(ApplicationStatus.REVIEWING).version(2L).build()));
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> employerService.updateStatus(9L,
+                new UpdateApplicationStatusRequest(ApplicationStatus.INTERVIEW, null, null, false, 2L)));
+
+        assertEquals(ErrorMessage.APPLICATION_INVALID_STATUS_TRANSITION, exception.getErrorMessage());
+    }
+
+    @Test
+    void offerIsBlockedWhileAnInterviewIsOpen() {
+        InterviewRepository interviews = mock(InterviewRepository.class);
+        ApplicationStatusService statusService = new ApplicationStatusServiceImpl(applications, histories,
+                mock(LookupValueRepository.class), interviews, mock(ApplicationEventPublisher.class));
+        Application application = Application.builder().id(9L).status(ApplicationStatus.INTERVIEW).version(2L).build();
+        when(interviews.existsOpenByApplicationId(9L)).thenReturn(true);
+
+        ConflictException exception = assertThrows(ConflictException.class, () -> statusService.change(application,
+                ApplicationStatus.OFFER, ApplicationActorType.EMPLOYER, null, null, null, false, true));
+
+        assertEquals(ErrorMessage.APPLICATION_HAS_OPEN_INTERVIEW, exception.getErrorMessage());
+        assertEquals(ApplicationStatus.INTERVIEW, application.getStatus());
+        verify(histories, never()).save(any());
+    }
+
+    private EmployerApplicationServiceImpl employerService() {
+        return new EmployerApplicationServiceImpl(applications, histories, mock(ApplicationNoteRepository.class),
+                mock(ApplicationStatusService.class), mock(InterviewRepository.class),
+                mock(ResumeService.class), users,
+                mock(ApplicationEventPublisher.class));
     }
 
     private Application givenApplication() {

@@ -90,3 +90,23 @@ app:
     reapply-cooldown-days: ${APP_APPLICATION_REAPPLY_COOLDOWN_DAYS:14}
     candidate-url: ${APP_APPLICATION_CANDIDATE_URL:https://web.phhjob.click/applications}
     employer-url: ${APP_APPLICATION_EMPLOYER_URL:https://web.phhjob.click/employer/applications}
+  videosdk:
+    api-key: ${VIDEOSDK_API_KEY:}
+    secret: ${VIDEOSDK_SECRET:}
+    base-url: ${VIDEOSDK_BASE_URL:https://api.videosdk.live}
+    # Public URL of /api/v1/webhooks/videosdk without the secret; leave empty locally to create rooms without webhook
+    webhook-url: ${VIDEOSDK_WEBHOOK_URL:}
+    # Random string (>= 32 chars) appended to webhook-url as the last path segment
+    webhook-secret: ${VIDEOSDK_WEBHOOK_SECRET:}
+    verify-signature: ${VIDEOSDK_VERIFY_SIGNATURE:true}
+    timeout: ${VIDEOSDK_TIMEOUT:5s}
+  interview:
+    min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:15}
+    max-schedule-days: ${APP_INTERVIEW_MAX_SCHEDULE_DAYS:60}
+    join-early-minutes: ${APP_INTERVIEW_JOIN_EARLY_MINUTES:10}
+    join-late-minutes: ${APP_INTERVIEW_JOIN_LATE_MINUTES:30}
+    max-reschedule-requests: ${APP_INTERVIEW_MAX_RESCHEDULE_REQUESTS:2}
+    reminder-minutes-before: ${APP_INTERVIEW_REMINDER_MINUTES_BEFORE:60}
+    scheduler-interval: ${APP_INTERVIEW_SCHEDULER_INTERVAL:5m}
+    candidate-url: ${APP_INTERVIEW_CANDIDATE_URL:https://web.phhjob.click/interviews}
+    employer-url: ${APP_INTERVIEW_EMPLOYER_URL:https://web.phhjob.click/employer/interviews}

@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class ResumeServiceImpl implements ResumeService {
-    private static final int LIMIT = 10;
+    private static final int LIMIT = 20;
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE = Pattern.compile("^[+0-9 ]+$");
     private static final ObjectMapper SNAPSHOT_MAPPER = new ObjectMapper();

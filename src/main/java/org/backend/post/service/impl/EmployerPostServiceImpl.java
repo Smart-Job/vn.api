@@ -3,11 +3,7 @@ package org.backend.post.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
-import org.backend.address.entity.Province;
-import org.backend.address.entity.Ward;
-import org.backend.address.repository.AddressRepository;
-import org.backend.address.repository.ProvinceRepository;
-import org.backend.address.repository.WardRepository;
+import org.backend.address.service.AddressService;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
@@ -67,9 +63,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final CompanyRepository companyRepository;
     private final UserService userService;
     private final LookupValueRepository lookupValueRepository;
-    private final AddressRepository addressRepository;
-    private final ProvinceRepository provinceRepository;
-    private final WardRepository wardRepository;
+    private final AddressService addressService;
     private final ApplicationRepository applicationRepository;
 
     @Override
@@ -182,7 +176,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setReceiveNotifyNewApplication(request.isReceiveNotifyNewApplication());
         post.setShowContactInformation(request.isShowContactInformation());
         post.setExpireDate(request.getExpireDate());
-        post.setLocation(resolveLocation(request.getLocation(), create ? company.getAddress() : post.getLocation()));
+        post.setLocation(resolveLocation(request.getLocation(), post.getLocation(), company.getAddress(), create));
         applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus());
     }
 
@@ -217,28 +211,19 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         }
     }
 
-    private Address resolveLocation(AddressRequest request, Address fallbackAddress) {
+    /**
+     * Địa chỉ của tin là một dòng riêng, không dùng chung với công ty: tạo tin không gửi location thì copy địa chỉ
+     * công ty; sửa tin mà location hiện tại vẫn là dòng của công ty (dữ liệu cũ) thì ghi sang dòng mới.
+     */
+    private Address resolveLocation(AddressRequest request, Address current, Address companyAddress, boolean create) {
         if (request == null) {
-            return fallbackAddress;
+            return create ? addressService.copy(companyAddress) : current;
         }
+        return addressService.save(request, create || isSameAddress(current, companyAddress) ? null : current);
+    }
 
-        Province province = provinceRepository.findByCode(request.getProvinceCode())
-                .orElseThrow(() -> new BadRequestException(ErrorMessage.ADDRESS_PROVINCE_INVALID));
-        Ward ward = wardRepository.findByCode(request.getWardCode())
-                .orElseThrow(() -> new BadRequestException(ErrorMessage.ADDRESS_WARD_INVALID));
-        if (ward.getProvince() == null || !Objects.equals(province.getCode(), ward.getProvince().getCode())) {
-            throw new BadRequestException(ErrorMessage.ADDRESS_WARD_NOT_IN_PROVINCE);
-        }
-
-        Address address = request.getId() == null
-                ? new Address()
-                : addressRepository.findById(request.getId()).orElse(new Address());
-        address.setProvince(province);
-        address.setWard(ward);
-        address.setDetailAddress(normalize(request.getDetailAddress()));
-        address.setLongitude(request.getLongitude());
-        address.setLatitude(request.getLatitude());
-        return addressRepository.save(address);
+    private boolean isSameAddress(Address left, Address right) {
+        return left != null && right != null && Objects.equals(left.getId(), right.getId());
     }
 
     private void applyStatus(EmployerPost post, PostStatus status) {

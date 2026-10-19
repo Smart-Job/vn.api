@@ -47,7 +47,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/admin/login",
                                 "/api/v1/auth/google",
                                 "/api/v1/auth/refresh-token",
-                                "/api/v1/posts/search").permitAll()
+                                "/api/v1/posts/search",
+                                "/api/v1/webhooks/videosdk/*").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/auth/verify-email",
                                 "/api/v1/lookups/**",

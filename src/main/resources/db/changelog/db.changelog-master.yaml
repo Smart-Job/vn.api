@@ -57,3 +57,5 @@ databaseChangeLog:
       file: db/changelog/changes/0028-remove-resume-versions.yaml
   - include:
       file: db/changelog/changes/0029-remove-resume-version-no.yaml
+  - include:
+      file: db/changelog/changes/0030-create-interviews.yaml
