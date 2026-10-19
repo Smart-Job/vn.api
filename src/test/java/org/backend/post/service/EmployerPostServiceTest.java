@@ -1,0 +1,174 @@
+package org.backend.post.service;
+
+import org.backend.address.dto.request.AddressRequest;
+import org.backend.address.entity.Address;
+import org.backend.address.entity.Province;
+import org.backend.address.entity.Ward;
+import org.backend.address.repository.AddressRepository;
+import org.backend.address.repository.ProvinceRepository;
+import org.backend.address.repository.WardRepository;
+import org.backend.address.service.impl.AddressServiceImpl;
+import org.backend.application.repository.ApplicationRepository;
+import org.backend.company.entity.Company;
+import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.company.repository.CompanyRepository;
+import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.post.dto.request.CreateEmployerPostRequest;
+import org.backend.post.dto.request.EmployerPostRequest;
+import org.backend.post.dto.request.EmployerSalaryRequest;
+import org.backend.post.dto.request.UpdateEmployerPostRequest;
+import org.backend.post.entity.EmployerPost;
+import org.backend.post.enums.PostStatus;
+import org.backend.post.enums.SalaryMode;
+import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.service.impl.EmployerPostServiceImpl;
+import org.backend.user.entity.User;
+import org.backend.user.enums.UserRole;
+import org.backend.user.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class EmployerPostServiceTest {
+    private static final Province HANOI = Province.builder().code(1L).name("Thành phố Hà Nội").build();
+    private static final Ward LANG_HA = Ward.builder().code(100L).name("Phường Láng Hạ").province(HANOI).build();
+    private static final Ward BA_DINH = Ward.builder().code(101L).name("Phường Ba Đình").province(HANOI).build();
+
+    private final EmployerPostRepository posts = mock(EmployerPostRepository.class);
+    private final CompanyRepository companies = mock(CompanyRepository.class);
+    private final UserService users = mock(UserService.class);
+    private final AddressRepository addressRepository = mock(AddressRepository.class);
+    private final ProvinceRepository provinces = mock(ProvinceRepository.class);
+    private final WardRepository wards = mock(WardRepository.class);
+    private EmployerPostService service;
+
+    private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
+    private Address companyAddress;
+    private Company company;
+
+    @BeforeEach
+    void setUp() {
+        service = new EmployerPostServiceImpl(posts, companies, users, mock(LookupValueRepository.class),
+                new AddressServiceImpl(addressRepository, provinces, wards), mock(ApplicationRepository.class));
+
+        companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
+        company = Company.builder().id(3L).owner(employer).address(companyAddress)
+                .verificationStatus(CompanyVerificationStatus.VERIFIED).build();
+
+        when(users.getCurrentUserLogin()).thenReturn(employer);
+        when(companies.findByOwnerId(employer.getId())).thenReturn(Optional.of(company));
+        when(provinces.findByCode(HANOI.getCode())).thenReturn(Optional.of(HANOI));
+        when(wards.findByCode(LANG_HA.getCode())).thenReturn(Optional.of(LANG_HA));
+        when(wards.findByCode(BA_DINH.getCode())).thenReturn(Optional.of(BA_DINH));
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(posts.save(any(EmployerPost.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void createWithoutLocationCopiesCompanyAddressIntoNewRow() {
+        service.createEmployerPost(fill(new CreateEmployerPostRequest(), null));
+
+        EmployerPost saved = savedPost();
+        assertNotSame(companyAddress, saved.getLocation());
+        assertEquals(companyAddress.getDetailAddress(), saved.getLocation().getDetailAddress());
+        assertSame(LANG_HA, saved.getLocation().getWard());
+        assertSame(HANOI, saved.getLocation().getProvince());
+    }
+
+    @Test
+    void createIgnoresLocationIdOfAnotherRecord() {
+        Address foreign = address(99L, "Địa chỉ công ty khác", LANG_HA);
+
+        service.createEmployerPost(fill(new CreateEmployerPostRequest(), location(foreign.getId(), "Tầng 5")));
+
+        EmployerPost saved = savedPost();
+        assertNotSame(foreign, saved.getLocation());
+        assertEquals("Tầng 5", saved.getLocation().getDetailAddress());
+        assertEquals("Địa chỉ công ty khác", foreign.getDetailAddress());
+        verify(addressRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void updateIgnoresLocationIdOfAnotherRecord() {
+        Address own = address(10L, "Địa chỉ tin", LANG_HA);
+        Address foreign = address(99L, "Địa chỉ công ty khác", LANG_HA);
+        EmployerPost post = ownedPost(own);
+
+        service.updateEmployerPost(post.getId(), fill(new UpdateEmployerPostRequest(), location(foreign.getId(), "Tầng 5")));
+
+        assertSame(own, post.getLocation());
+        assertEquals("Tầng 5", own.getDetailAddress());
+        assertSame(BA_DINH, own.getWard());
+        assertEquals("Địa chỉ công ty khác", foreign.getDetailAddress());
+        assertSame(LANG_HA, foreign.getWard());
+        verify(addressRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void updateLocationSharedWithCompanyWritesNewRowAndKeepsCompanyAddress() {
+        EmployerPost post = ownedPost(companyAddress);
+
+        service.updateEmployerPost(post.getId(), fill(new UpdateEmployerPostRequest(), location(null, "Tầng 5")));
+
+        assertNotSame(companyAddress, post.getLocation());
+        assertEquals("Tầng 5", post.getLocation().getDetailAddress());
+        assertSame(company.getAddress(), companyAddress);
+        assertEquals("Số 1 Láng Hạ", companyAddress.getDetailAddress());
+        assertSame(LANG_HA, companyAddress.getWard());
+    }
+
+    @Test
+    void updateWithoutLocationKeepsCurrentLocation() {
+        Address own = address(10L, "Địa chỉ tin", LANG_HA);
+        EmployerPost post = ownedPost(own);
+
+        service.updateEmployerPost(post.getId(), fill(new UpdateEmployerPostRequest(), null));
+
+        assertSame(own, post.getLocation());
+        assertEquals("Địa chỉ tin", own.getDetailAddress());
+        verify(addressRepository, never()).save(any(Address.class));
+    }
+
+    private EmployerPost ownedPost(Address location) {
+        EmployerPost post = EmployerPost.builder().id(20L).employer(employer).company(company)
+                .status(PostStatus.DRAFT).location(location).build();
+        when(posts.findById(post.getId())).thenReturn(Optional.of(post));
+        return post;
+    }
+
+    private EmployerPost savedPost() {
+        ArgumentCaptor<EmployerPost> captor = ArgumentCaptor.forClass(EmployerPost.class);
+        verify(posts).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private static <T extends EmployerPostRequest> T fill(T request, AddressRequest location) {
+        request.setTitle("Java developer");
+        request.setDescription("Mô tả");
+        request.setPositions(1);
+        request.setSalary(new EmployerSalaryRequest(null, null, 1000, "VND", null, SalaryMode.FIXED, null));
+        request.setLocation(location);
+        return request;
+    }
+
+    private static AddressRequest location(Long id, String detail) {
+        return AddressRequest.builder().id(id).detailAddress(detail)
+                .provinceCode(HANOI.getCode()).wardCode(BA_DINH.getCode()).build();
+    }
+
+    private static Address address(Long id, String detail, Ward ward) {
+        return Address.builder().id(id).detailAddress(detail).ward(ward).province(ward.getProvince()).build();
+    }
+}

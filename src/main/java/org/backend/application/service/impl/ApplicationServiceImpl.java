@@ -35,7 +35,6 @@ import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -110,11 +109,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .coverLetter(request.getCoverLetter() == null || request.getCoverLetter().isBlank()
                         ? null : request.getCoverLetter().trim())
                 .status(ApplicationStatus.APPLIED).statusChangedAt(now).build();
-        try {
-            application = applicationRepository.saveAndFlush(application);
-        } catch (DataIntegrityViolationException exception) {
-            throw new ConflictException(ErrorMessage.APPLICATION_ALREADY_EXISTS);
-        }
+        application = applicationRepository.saveAndFlush(application);
         saveHistory(application, ApplicationHistoryAction.SUBMITTED, null, candidate, null);
         eventPublisher.publishEvent(new ApplicationEvent(application.getId(), ApplicationHistoryAction.SUBMITTED));
         return detail(application);

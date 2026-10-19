@@ -2060,7 +2060,7 @@
           }
         },
         {
-          "name": "Update Status - Invite Interview",
+          "name": "Update Status - Offer",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2083,7 +2083,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"toStatus\": \"INTERVIEW\",\n  \"version\": 1\n}"
+              "raw": "{\n  \"toStatus\": \"OFFER\",\n  \"version\": 1\n}"
             }
           }
         },
@@ -2238,6 +2238,570 @@
                 "{{applicationId}}",
                 "notes",
                 "{{noteId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employer - Interviews",
+      "item": [
+        {
+          "name": "Create Interview - Onsite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/applications/{{applicationId}}/interviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "applications",
+                "{{applicationId}}",
+                "interviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"ONSITE\",\n  \"scheduledAt\": \"2026-10-21T07:30:00Z\",\n  \"durationMinutes\": 60,\n  \"roundTitle\": \"Phỏng vấn kỹ thuật\",\n  \"address\": {\n    \"provinceCode\": 1,\n    \"wardCode\": 166,\n    \"detailAddress\": \"Tầng 5, 123 Cầu Giấy\"\n  },\n  \"contactInfo\": \"Chị Lan - 0987 654 321\",\n  \"noteForCandidate\": \"Mang theo laptop.\",\n  \"confirmConflict\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Interview - Online",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/applications/{{applicationId}}/interviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "applications",
+                "{{applicationId}}",
+                "interviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"ONLINE\",\n  \"scheduledAt\": \"2026-10-20T02:00:00Z\",\n  \"durationMinutes\": 45,\n  \"roundTitle\": \"Phỏng vấn HR\",\n  \"noteForCandidate\": \"Chuẩn bị giới thiệu 1 dự án gần nhất.\",\n  \"confirmConflict\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Search Interviews",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statuses\": [\n    \"SCHEDULED\",\n    \"CONFIRMED\",\n    \"RESCHEDULE_REQUESTED\"\n  ],\n  \"needsAction\": false,\n  \"applicationId\": null,\n  \"postId\": null,\n  \"from\": null,\n  \"to\": null,\n  \"keyword\": \"\",\n  \"page\": 0,\n  \"size\": 20\n}"
+            }
+          }
+        },
+        {
+          "name": "Search Interviews - Needs Action",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"needsAction\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Interview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update / Reschedule Interview",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"ONSITE\",\n  \"scheduledAt\": \"2026-10-21T07:30:00Z\",\n  \"durationMinutes\": 60,\n  \"roundTitle\": \"Phỏng vấn kỹ thuật\",\n  \"address\": {\n    \"provinceCode\": 1,\n    \"wardCode\": 166,\n    \"detailAddress\": \"Tầng 5, 123 Cầu Giấy\"\n  },\n  \"contactInfo\": \"Chị Lan - 0987 654 321\",\n  \"noteForCandidate\": \"Mang theo laptop.\",\n  \"confirmConflict\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "cancel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Vị trí đã tạm dừng tuyển\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Accept Proposed Time",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/reschedule-request/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "reschedule-request",
+                "accept"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selectedTime\": \"2026-10-22T08:00:00Z\",\n  \"confirmConflict\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject Proposed Times",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/reschedule-request/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "reschedule-request",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Tuần sau HR nghỉ, mong bạn sắp xếp giờ cũ\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Complete Interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "complete"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Mark No-show",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/no-show",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "no-show"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Save Feedback - Next Round",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicalScore\": 4,\n  \"communicationScore\": 5,\n  \"englishScore\": 3,\n  \"comment\": \"Nắm chắc Spring, cần cải thiện SQL.\",\n  \"result\": \"PASS\",\n  \"nextStep\": \"NEXT_ROUND\",\n  \"shareResultWithCandidate\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Save Feedback - Offer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicalScore\": 5,\n  \"communicationScore\": 5,\n  \"result\": \"PASS\",\n  \"nextStep\": \"OFFER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Save Feedback - Reject",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technicalScore\": 2,\n  \"communicationScore\": 3,\n  \"comment\": \"Chưa đáp ứng yêu cầu kỹ thuật.\",\n  \"result\": \"FAIL\",\n  \"nextStep\": \"REJECT\",\n  \"shareResultWithCandidate\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Join Interview Room",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/employer/interviews/{{interviewId}}/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "employer",
+                "interviews",
+                "{{interviewId}}",
+                "join"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Job Seeker - Interviews",
+      "item": [
+        {
+          "name": "Search My Interviews",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"upcoming\": true,\n  \"page\": 0,\n  \"size\": 20\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Interview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Confirm Interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}",
+                "confirm"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Decline Interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}",
+                "decline"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Hôm đó em đi công tác\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Propose Other Times",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}/reschedule-request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}",
+                "reschedule-request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proposedTimes\": [\n    \"2026-10-22T02:00:00Z\",\n    \"2026-10-22T08:00:00Z\"\n  ],\n  \"reason\": \"Sáng 20/10 em có lịch thi cuối kỳ.\",\n  \"confirmConflict\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Withdraw Proposal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}/reschedule-request/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}",
+                "reschedule-request",
+                "withdraw"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Join Interview Room",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/interviews/{{interviewId}}/join",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "interviews",
+                "{{interviewId}}",
+                "join"
               ]
             }
           }

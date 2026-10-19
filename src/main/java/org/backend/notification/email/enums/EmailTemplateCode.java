@@ -217,7 +217,226 @@ public enum EmailTemplateCode {
                     <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
                     """),
             List.of("platformName", "employerName", "candidateName", "postTitle", "withdrawReason",
-                    "applicationUrl", "supportEmail"));
+                    "applicationUrl", "supportEmail")),
+    INTERVIEW_INVITED(
+            "Lời mời phỏng vấn {{postTitle}}",
+            "Interview invitation for {{postTitle}}",
+            layout("vi", "Mời phỏng vấn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> mời bạn phỏng vấn vị trí <b>{{postTitle}}</b>.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p>Vui lòng xác nhận tham gia, hoặc đề xuất giờ khác nếu bạn bận.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Interview invitation", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> invites you to an interview for <b>{{postTitle}}</b>.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p>Please confirm your attendance, or propose another time if you are busy.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "roundNo", "roundTitle", "time",
+                    "duration", "formatBlock", "note", "interviewUrl", "supportEmail")),
+    INTERVIEW_RESCHEDULED(
+            "Lịch phỏng vấn {{postTitle}} đã được dời",
+            "Interview for {{postTitle}} was rescheduled",
+            layout("vi", "Lịch phỏng vấn đã thay đổi", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> đã dời lịch phỏng vấn vị trí <b>{{postTitle}}</b> sang:</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p>Vui lòng xác nhận lại lịch mới.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xác nhận lịch mới</a></p>
+                    """),
+            layout("en", "Interview rescheduled", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> has moved your interview for <b>{{postTitle}}</b> to:</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p>Please confirm the new schedule.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Confirm new time</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "roundNo", "roundTitle", "time",
+                    "duration", "formatBlock", "note", "interviewUrl", "supportEmail")),
+    INTERVIEW_UPDATED(
+            "Cập nhật thông tin phỏng vấn {{postTitle}}",
+            "Interview details updated for {{postTitle}}",
+            layout("vi", "Thông tin phỏng vấn đã cập nhật", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> đã cập nhật thông tin buổi phỏng vấn vị trí <b>{{postTitle}}</b>. Giờ phỏng vấn không đổi.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Interview details updated", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> has updated the details of your interview for <b>{{postTitle}}</b>. The time is unchanged.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "roundNo", "roundTitle", "time",
+                    "duration", "formatBlock", "note", "interviewUrl", "supportEmail")),
+    INTERVIEW_CONFIRMED(
+            "{{candidateName}} đã xác nhận lịch phỏng vấn",
+            "{{candidateName}} confirmed the interview",
+            layout("vi", "Ứng viên đã xác nhận", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> đã xác nhận tham gia phỏng vấn vị trí <b>{{postTitle}}</b> lúc <b>{{time}}</b>.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Candidate confirmed", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> has confirmed the interview for <b>{{postTitle}}</b> at <b>{{time}}</b>.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "time", "interviewUrl",
+                    "supportEmail")),
+    INTERVIEW_DECLINED(
+            "{{candidateName}} từ chối tham gia phỏng vấn",
+            "{{candidateName}} declined the interview",
+            layout("vi", "Ứng viên từ chối tham gia", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> đã từ chối tham gia buổi phỏng vấn vị trí <b>{{postTitle}}</b> lúc <b>{{time}}</b>. {{afterConfirm}}</p>
+                    <p>Lý do: {{reason}}</p>
+                    <p>Bạn có thể tạo lịch khác hoặc cập nhật trạng thái hồ sơ.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Candidate declined", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> has declined the interview for <b>{{postTitle}}</b> at <b>{{time}}</b>. {{afterConfirm}}</p>
+                    <p>Reason: {{reason}}</p>
+                    <p>You can schedule another time or update the application status.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "time", "reason", "afterConfirm",
+                    "interviewUrl", "supportEmail")),
+    INTERVIEW_RESCHEDULE_REQUESTED(
+            "{{candidateName}} đề xuất giờ phỏng vấn khác",
+            "{{candidateName}} proposed another interview time",
+            layout("vi", "Ứng viên đề xuất giờ khác", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> không tham gia được buổi phỏng vấn vị trí <b>{{postTitle}}</b> lúc <b>{{currentTime}}</b> và đề xuất:</p>
+                    <p><b>{{proposedTimes}}</b></p>
+                    <p>Lý do: {{reason}}</p>
+                    <p>Vui lòng chọn một giờ, giữ giờ cũ hoặc dời sang giờ khác.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xử lý đề xuất</a></p>
+                    """),
+            layout("en", "New time proposed", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> cannot attend the interview for <b>{{postTitle}}</b> at <b>{{currentTime}}</b> and proposed:</p>
+                    <p><b>{{proposedTimes}}</b></p>
+                    <p>Reason: {{reason}}</p>
+                    <p>Please pick one of these times, keep the current time or reschedule.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Review proposal</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "time", "currentTime",
+                    "proposedTimes", "reason", "interviewUrl", "supportEmail")),
+    INTERVIEW_RESCHEDULE_ACCEPTED(
+            "Giờ phỏng vấn mới cho {{postTitle}}",
+            "New interview time for {{postTitle}}",
+            layout("vi", "Nhà tuyển dụng đã chọn giờ của bạn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> đã chọn giờ bạn đề xuất cho buổi phỏng vấn vị trí <b>{{postTitle}}</b>:</p>
+                    <p><b>{{time}}</b> · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Your proposed time was accepted", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> has accepted your proposed time for the interview for <b>{{postTitle}}</b>:</p>
+                    <p><b>{{time}}</b> · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "time", "duration", "formatBlock",
+                    "interviewUrl", "supportEmail")),
+    INTERVIEW_RESCHEDULE_REJECTED(
+            "Đề xuất đổi giờ phỏng vấn {{postTitle}} chưa được chấp nhận",
+            "Your new time for {{postTitle}} was not accepted",
+            layout("vi", "Giữ giờ phỏng vấn cũ", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Nhà tuyển dụng chưa thể đổi giờ phỏng vấn vị trí <b>{{postTitle}}</b> và mong bạn tham gia vào giờ cũ: <b>{{time}}</b>.</p>
+                    <p>{{note}}</p>
+                    <p>Vui lòng xác nhận, từ chối tham gia, hoặc đề xuất lại nếu còn lượt.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Original time kept", """
+                    <p>Hello {{fullName}},</p>
+                    <p>The employer cannot move the interview for <b>{{postTitle}}</b> and hopes you can attend at the original time: <b>{{time}}</b>.</p>
+                    <p>{{note}}</p>
+                    <p>Please confirm, decline, or propose again if you still have requests left.</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "time", "note", "interviewUrl",
+                    "supportEmail")),
+    INTERVIEW_CANCELLED(
+            "Buổi phỏng vấn {{postTitle}} đã bị hủy",
+            "Interview for {{postTitle}} was cancelled",
+            layout("vi", "Buổi phỏng vấn đã bị hủy", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> đã hủy buổi phỏng vấn vị trí <b>{{postTitle}}</b> lúc <b>{{time}}</b>.</p>
+                    <p>Lý do: {{reason}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem chi tiết</a></p>
+                    """),
+            layout("en", "Interview cancelled", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> has cancelled the interview for <b>{{postTitle}}</b> at <b>{{time}}</b>.</p>
+                    <p>Reason: {{reason}}</p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View details</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "time", "reason", "interviewUrl",
+                    "supportEmail")),
+    INTERVIEW_REMINDER_CANDIDATE(
+            "Nhắc lịch: phỏng vấn {{postTitle}} lúc {{time}}",
+            "Reminder: {{postTitle}} interview at {{time}}",
+            layout("vi", "Sắp đến giờ phỏng vấn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Bạn có lịch phỏng vấn vị trí <b>{{postTitle}}</b> tại <b>{{companyName}}</b>.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p><b>{{notConfirmed}}</b></p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Your interview is coming up", """
+                    <p>Hello {{fullName}},</p>
+                    <p>You have an interview for <b>{{postTitle}}</b> at <b>{{companyName}}</b>.</p>
+                    <p>{{roundTitle}} · {{time}} · {{duration}}</p>
+                    <p>{{formatBlock}}</p>
+                    <p>{{note}}</p>
+                    <p><b>{{notConfirmed}}</b></p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "companyName", "roundTitle", "time", "duration",
+                    "formatBlock", "note", "notConfirmed", "interviewUrl", "supportEmail")),
+    INTERVIEW_REMINDER_EMPLOYER(
+            "Nhắc lịch: phỏng vấn {{candidateName}} lúc {{time}}",
+            "Reminder: interview with {{candidateName}} at {{time}}",
+            layout("vi", "Sắp đến giờ phỏng vấn", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p>Bạn có lịch phỏng vấn <b>{{candidateName}}</b> cho vị trí <b>{{postTitle}}</b> lúc <b>{{time}}</b>.</p>
+                    <p>{{formatBlock}}</p>
+                    <p>Trạng thái: <b>{{status}}</b></p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">Xem lịch phỏng vấn</a></p>
+                    """),
+            layout("en", "Your interview is coming up", """
+                    <p>Hello {{employerName}},</p>
+                    <p>You have an interview with <b>{{candidateName}}</b> for <b>{{postTitle}}</b> at <b>{{time}}</b>.</p>
+                    <p>{{formatBlock}}</p>
+                    <p>Status: <b>{{status}}</b></p>
+                    <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "time", "formatBlock", "status",
+                    "interviewUrl", "supportEmail"));
 
     private final String title;
     private final String titleEn;

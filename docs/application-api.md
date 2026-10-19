@@ -46,15 +46,18 @@ Luật nằm trong enum `ApplicationStatus` (`employerTargets()`, `isTerminal()`
 
 | Từ | NTD được chuyển tới | Ứng viên |
 | --- | --- | --- |
-| `APPLIED` | `REVIEWING`, `INTERVIEW`, `REJECTED` | Rút (`WITHDRAWN`) |
-| `REVIEWING` | `INTERVIEW`, `REJECTED` | Rút |
-| `INTERVIEW` | `OFFER`, `REJECTED` | Rút |
+| `APPLIED` | `REVIEWING`, `REJECTED` | Rút (`WITHDRAWN`) |
+| `REVIEWING` | `REJECTED` | Rút |
+| `INTERVIEW` | `OFFER` (khi không còn buổi phỏng vấn đang mở), `REJECTED` | Rút |
 | `OFFER` | `HIRED`, `REJECTED` | Rút |
 | `HIRED`, `REJECTED`, `WITHDRAWN` | — | — |
 
 - Hệ thống tự chuyển `APPLIED → REVIEWING` (tác nhân `SYSTEM`) khi chủ tin mở chi tiết đơn lần đầu.
 - Khi NTD đổi trạng thái một đơn chưa từng mở, đơn cũng được đánh dấu "đã xem".
-- Chưa có module Phỏng vấn/Offer, nên NTD tự chuyển `INTERVIEW → OFFER → HIRED`.
+- Đơn chỉ vào `INTERVIEW` khi NTD tạo lịch phỏng vấn (`POST /employer/applications/{id}/interviews`, xem `docs/interview-api.md`); dropdown không còn `INTERVIEW` (IR-101).
+- `INTERVIEW → OFFER` bằng tay bị chặn khi đơn còn buổi phỏng vấn đang mở: 409 `APPLICATION_HAS_OPEN_INTERVIEW` (IR-100). Đánh giá phỏng vấn với `nextStep = OFFER / REJECT` cũng đổi trạng thái đơn.
+- Đơn chuyển `REJECTED` / `WITHDRAWN` / `HIRED` thì buổi phỏng vấn đang mở tự hủy (`cancelledBy = SYSTEM`).
+- Chưa có module Offer, nên NTD tự chuyển `OFFER → HIRED`.
 - Không có trạng thái "Hồ sơ phù hợp" (`SHORTLISTED`): NTD mời phỏng vấn thẳng từ `APPLIED`/`REVIEWING`.
 
 ---
@@ -466,6 +469,24 @@ Request (mọi trường đều tùy chọn):
 ```
 
 - `postId` để trống thì lấy đơn của mọi tin.
+- Mỗi đơn trong danh sách (và ở chi tiết 6.3) có `interviewSummary` nếu đơn đã từng có buổi phỏng vấn hoặc đang `INTERVIEW`:
+
+```json
+"interviewSummary": {
+  "currentRoundNo": 1,
+  "completedRounds": 1,
+  "latestInterviewId": 34,
+  "latestInterviewStatus": "COMPLETED"
+}
+```
+
+| Field | Ý nghĩa |
+| --- | --- |
+| `currentRoundNo` | Vòng của buổi đang mở; không có thì vòng của buổi mới nhất |
+| `completedRounds` | Số buổi `COMPLETED` (vòng tiếp theo = `completedRounds + 1`) |
+| `openInterviewId` | Id buổi đang mở (nếu có) → nút "Xem lịch phỏng vấn" thay cho "Mời phỏng vấn" |
+| `latestInterviewId` | Id buổi mới nhất → FE gọi `GET /employer/interviews/{id}` để xem đánh giá |
+| `latestInterviewStatus` | Trạng thái buổi mới nhất |
 - `keyword` tìm (không phân biệt hoa thường) trong họ tên, email, số điện thoại trên đơn, tiêu đề tin và tên công ty.
 - Service ghi đè `employerId` bằng id người đăng nhập, nên NTD chỉ thấy đơn thuộc tin của mình.
 
@@ -508,7 +529,7 @@ Response — `ApplicationResponse` chi tiết, gồm thêm các trường riêng
     "candidateId": 3, "fullName": "TranB", "email": "b@mail.local", "phone": "0912345678",
     "resumeId": 2,
     "coverLetter": "Xin ứng tuyển vị trí này",
-    "allowedNextStatuses": ["INTERVIEW", "REJECTED"],
+    "allowedNextStatuses": ["REJECTED"],
     "previousApplications": [
       { "id": 4, "status": "WITHDRAWN", "appliedAt": "2026-10-09T10:12:30Z" },
       { "id": 3, "status": "REJECTED", "appliedAt": "2026-10-09T10:10:48Z" }
@@ -536,11 +557,13 @@ Giống 5.5. Gọi API này **không** đánh dấu đã xem; chỉ API chi ti�
 
 ### 6.5. `PATCH /employer/applications/{id}/status`
 
-Request — mời phỏng vấn:
+Request — nhận đề nghị làm việc (đơn `INTERVIEW`, không còn buổi phỏng vấn đang mở):
 
 ```json
-{ "toStatus": "INTERVIEW", "version": 1 }
+{ "toStatus": "OFFER", "version": 4 }
 ```
+
+Mời phỏng vấn không còn đi qua API này: dùng `POST /employer/applications/{id}/interviews`.
 
 Request — từ chối:
 
@@ -567,6 +590,8 @@ Response: `ApplicationResponse` chi tiết, kèm `positionsFilled`:
 ```json
 { "data": { "id": 1, "status": "HIRED", "version": 6, "positionsFilled": true, "allowedNextStatuses": [] } }
 ```
+
+Lỗi riêng: 409 `APPLICATION_HAS_OPEN_INTERVIEW` khi chuyển `OFFER` lúc còn buổi phỏng vấn đang mở.
 
 `positionsFilled = true` khi số đơn `HIRED` của tin ≥ `positions`. FE nên gợi ý đóng tin; hệ thống **không** tự đóng.
 

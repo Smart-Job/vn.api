@@ -45,6 +45,7 @@ public class ApplicationResponse {
     private Boolean canWithdraw;
     private Set<ApplicationStatus> allowedNextStatuses;
     private Boolean positionsFilled;
+    private ApplicationInterviewSummaryResponse interviewSummary;
     private List<ApplicationResponse> previousApplications;
     private List<ApplicationHistoryResponse> histories;
 

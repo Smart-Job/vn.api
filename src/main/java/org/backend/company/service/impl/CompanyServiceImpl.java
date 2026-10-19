@@ -2,7 +2,6 @@ package org.backend.company.service.impl;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
-import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
 import org.backend.address.entity.Province;
 import org.backend.address.entity.Ward;
@@ -11,6 +10,7 @@ import org.backend.address.repository.ProvinceRepository;
 import org.backend.address.repository.WardRepository;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationRepository;
+import org.backend.address.service.AddressService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
@@ -75,9 +75,7 @@ public class CompanyServiceImpl implements CompanyService {
     private final CompanyVerificationRequestRepository verificationRequestRepository;
     private final CompanyVerificationHistoryRepository verificationHistoryRepository;
     private final UserService userService;
-    private final AddressRepository addressRepository;
-    private final ProvinceRepository provinceRepository;
-    private final WardRepository wardRepository;
+    private final AddressService addressService;
     private final CommonFileRepository commonFileRepository;
     private final EmployerPostRepository employerPostRepository;
     private final ApplicationRepository applicationRepository;
@@ -198,7 +196,7 @@ public class CompanyServiceImpl implements CompanyService {
         company.setMarket(market);
         company.setTargetCustomers(targetCustomers);
         company.setPhone(normalizeOptional(request.getPhone()));
-        company.setAddress(resolveAddress(request.getAddress(), company.getAddress()));
+        company.setAddress(addressService.save(request.getAddress(), company.getAddress()));
         company.setNoLogo(request.isNoLogo());
         company.setLogoFileId(logoFile == null ? null : logoFile.getId());
         company.setLogoUrl(logoFile == null ? null : logoFile.getFilePath());
@@ -489,25 +487,6 @@ public class CompanyServiceImpl implements CompanyService {
                 || company.getActivityFieldCodes().isEmpty()) {
             throw new BadRequestException(ErrorMessage.COMPANY_PROFILE_INCOMPLETE);
         }
-    }
-
-    private Address resolveAddress(AddressRequest request, Address existingAddress) {
-        Province province = provinceRepository.findByCode(request.getProvinceCode())
-                .orElseThrow(() -> new BadRequestException(ErrorMessage.ADDRESS_PROVINCE_INVALID));
-        Ward ward = wardRepository.findByCode(request.getWardCode())
-                .orElseThrow(() -> new BadRequestException(ErrorMessage.ADDRESS_WARD_INVALID));
-
-        if (ward.getProvince() == null || !province.getCode().equals(ward.getProvince().getCode())) {
-            throw new BadRequestException(ErrorMessage.ADDRESS_WARD_NOT_IN_PROVINCE);
-        }
-
-        Address address = existingAddress == null ? new Address() : existingAddress;
-        address.setProvince(province);
-        address.setWard(ward);
-        address.setDetailAddress(normalize(request.getDetailAddress()));
-        address.setLongitude(request.getLongitude());
-        address.setLatitude(request.getLatitude());
-        return addressRepository.save(address);
     }
 
     private String resolveTradeName(UpdateCompanyRequest request) {

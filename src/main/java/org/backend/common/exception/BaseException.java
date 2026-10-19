@@ -9,6 +9,7 @@ public class BaseException extends RuntimeException {
     private final HttpStatus status;
     private final ErrorMessage errorMessage;
     private final Object[] args;
+    private Object data;
 
     public BaseException(HttpStatus status, ErrorMessage errorMessage) {
         super(errorMessage.getMessage());
@@ -29,5 +30,11 @@ public class BaseException extends RuntimeException {
         this.status = status;
         this.errorMessage = errorMessage;
         this.args = args == null ? new Object[0] : args;
+    }
+
+    /** Dữ liệu kèm theo lỗi, trả ở {@code ApiResponse.data} (ví dụ danh sách buổi phỏng vấn bị trùng). */
+    public BaseException withData(Object data) {
+        this.data = data;
+        return this;
     }
 }

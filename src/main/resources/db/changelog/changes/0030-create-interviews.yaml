@@ -1,0 +1,128 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0030-create-interviews
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE interviews (
+              id BIGSERIAL PRIMARY KEY,
+              application_id BIGINT NOT NULL REFERENCES applications(id),
+              employer_id BIGINT NOT NULL REFERENCES users(id),
+              candidate_id BIGINT NOT NULL REFERENCES users(id),
+              round_no INT NOT NULL,
+              round_title VARCHAR(100),
+              type VARCHAR(20) NOT NULL,
+              status VARCHAR(30) NOT NULL,
+              scheduled_at TIMESTAMPTZ NOT NULL,
+              duration_minutes INT NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              address_id BIGINT REFERENCES addresses(id),
+              contact_info VARCHAR(255),
+              note_for_candidate TEXT,
+              confirmed_at TIMESTAMPTZ,
+              decline_reason VARCHAR(500),
+              declined_after_confirm BOOLEAN NOT NULL DEFAULT FALSE,
+              cancelled_by VARCHAR(20),
+              cancel_reason VARCHAR(500),
+              ended_at TIMESTAMPTZ,
+              reminder_sent_at TIMESTAMPTZ,
+              videosdk_room_id VARCHAR(100),
+              room_closed_at TIMESTAMPTZ,
+              employer_joined_at TIMESTAMPTZ,
+              candidate_joined_at TIMESTAMPTZ,
+              call_started_at TIMESTAMPTZ,
+              call_ended_at TIMESTAMPTZ,
+              call_duration_seconds BIGINT NOT NULL DEFAULT 0,
+              employer_attended_seconds BIGINT NOT NULL DEFAULT 0,
+              candidate_attended_seconds BIGINT NOT NULL DEFAULT 0,
+              both_attended_seconds BIGINT NOT NULL DEFAULT 0,
+              call_synced_at TIMESTAMPTZ,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT uk_interviews_videosdk_room UNIQUE (videosdk_room_id),
+              CONSTRAINT ck_interviews_type CHECK (type IN ('ONSITE','ONLINE')),
+              CONSTRAINT ck_interviews_status CHECK (status IN
+                ('SCHEDULED','CONFIRMED','RESCHEDULE_REQUESTED','DECLINED','CANCELLED','COMPLETED','NO_SHOW')),
+              CONSTRAINT ck_interviews_duration CHECK (duration_minutes BETWEEN 15 AND 240),
+              CONSTRAINT ck_interviews_cancelled_by CHECK (cancelled_by IN ('EMPLOYER','SYSTEM'))
+              );
+              CREATE UNIQUE INDEX uk_interviews_open_application ON interviews(application_id)
+                WHERE status IN ('SCHEDULED','CONFIRMED','RESCHEDULE_REQUESTED') AND NOT is_deleted;
+              CREATE UNIQUE INDEX uk_interviews_round ON interviews(application_id, round_no)
+                WHERE status NOT IN ('DECLINED','CANCELLED','NO_SHOW') AND NOT is_deleted;
+              CREATE INDEX idx_interviews_application_created ON interviews(application_id, created_at);
+              CREATE INDEX idx_interviews_employer_time ON interviews(employer_id, scheduled_at);
+              CREATE INDEX idx_interviews_candidate_time ON interviews(candidate_id, scheduled_at);
+              CREATE INDEX idx_interviews_reminder ON interviews(scheduled_at)
+                WHERE reminder_sent_at IS NULL AND status IN ('SCHEDULED','CONFIRMED');
+              CREATE INDEX idx_interviews_room_open ON interviews(ends_at)
+                WHERE videosdk_room_id IS NOT NULL AND room_closed_at IS NULL;
+              CREATE TABLE interview_reschedule_requests (
+              id BIGSERIAL PRIMARY KEY,
+              interview_id BIGINT NOT NULL REFERENCES interviews(id),
+              proposed_times TIMESTAMPTZ[] NOT NULL,
+              reason VARCHAR(500) NOT NULL,
+              from_status VARCHAR(30) NOT NULL,
+              original_scheduled_at TIMESTAMPTZ NOT NULL,
+              status VARCHAR(20) NOT NULL,
+              selected_time TIMESTAMPTZ,
+              response_note VARCHAR(500),
+              responded_by BIGINT REFERENCES users(id),
+              responded_at TIMESTAMPTZ,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_reschedule_proposed_times CHECK (cardinality(proposed_times) BETWEEN 1 AND 3),
+              CONSTRAINT ck_reschedule_from_status CHECK (from_status IN ('SCHEDULED','CONFIRMED')),
+              CONSTRAINT ck_reschedule_status CHECK (status IN ('PENDING','ACCEPTED','REJECTED','WITHDRAWN','CLOSED'))
+              );
+              CREATE UNIQUE INDEX uk_reschedule_pending ON interview_reschedule_requests(interview_id)
+                WHERE status = 'PENDING';
+              CREATE INDEX idx_reschedule_interview_created ON interview_reschedule_requests(interview_id, created_at);
+              CREATE TABLE interview_feedbacks (
+              id BIGSERIAL PRIMARY KEY,
+              interview_id BIGINT NOT NULL REFERENCES interviews(id),
+              author_id BIGINT NOT NULL REFERENCES users(id),
+              technical_score SMALLINT NOT NULL,
+              communication_score SMALLINT NOT NULL,
+              english_score SMALLINT,
+              comment TEXT,
+              result VARCHAR(10) NOT NULL,
+              next_step VARCHAR(20) NOT NULL,
+              share_result_with_candidate BOOLEAN NOT NULL DEFAULT FALSE,
+              applied_to_application_at TIMESTAMPTZ,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_interview_feedbacks_interview UNIQUE (interview_id),
+              CONSTRAINT ck_feedback_technical_score CHECK (technical_score BETWEEN 1 AND 5),
+              CONSTRAINT ck_feedback_communication_score CHECK (communication_score BETWEEN 1 AND 5),
+              CONSTRAINT ck_feedback_english_score CHECK (english_score BETWEEN 1 AND 5),
+              CONSTRAINT ck_feedback_result CHECK (result IN ('PASS','FAIL')),
+              CONSTRAINT ck_feedback_next_step CHECK (next_step IN ('NEXT_ROUND','OFFER','REJECT','DECIDE_LATER'))
+              );
+              CREATE TABLE interview_call_events (
+              id BIGSERIAL PRIMARY KEY,
+              interview_id BIGINT NOT NULL REFERENCES interviews(id),
+              room_id VARCHAR(100) NOT NULL,
+              session_id VARCHAR(100) NOT NULL,
+              type VARCHAR(30) NOT NULL,
+              participant_user_id BIGINT REFERENCES users(id),
+              reason VARCHAR(100),
+              occurred_at TIMESTAMPTZ NOT NULL,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_call_events_type CHECK (type IN
+                ('SESSION_STARTED','SESSION_ENDED','PARTICIPANT_JOINED','PARTICIPANT_LEFT'))
+              );
+              CREATE UNIQUE INDEX uk_call_events_session ON interview_call_events(session_id, type)
+                WHERE type IN ('SESSION_STARTED','SESSION_ENDED');
+              CREATE INDEX idx_call_events_interview ON interview_call_events(interview_id, occurred_at);
+              CREATE INDEX idx_call_events_room ON interview_call_events(room_id);
+            splitStatements: true
