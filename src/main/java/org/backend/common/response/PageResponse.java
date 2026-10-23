@@ -8,7 +8,8 @@ import java.util.List;
 
 @Getter
 @Builder
-public class PageResponse<T> {
+public class PageResponse<T> implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private List<T> items;
     private int page;

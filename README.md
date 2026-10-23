@@ -218,3 +218,18 @@ Candidate applications -> /api/v1/admin/applications/search với candidateId
 Employer/company applications -> /api/v1/admin/applications/search với employerId hoặc companyId
 Application detail/CV/history/notes -> /api/v1/admin/applications/{id}/...
 ```
+
+## Query cache
+
+Ứng dụng dùng Redis chung cho Spring Cache. TTL được cấu hình trong `app.cache.ttl.per-cache-seconds`:
+
+| Dữ liệu | TTL | Evict khi ghi |
+| --- | ---: | --- |
+| Lookup theo loại và ngôn ngữ | 1 giờ | Hết TTL (không có API sửa lookup) |
+| Danh sách tỉnh / phường theo tỉnh | 24 giờ | Hết TTL (dữ liệu hành chính chỉ được seed) |
+| Tìm kiếm / chi tiết tin công khai | 20 / 30 giây | Tạo, sửa, đổi trạng thái, xóa tin; sửa hồ sơ hoặc trạng thái xác minh công ty |
+| Tìm kiếm / chi tiết mẫu CV công khai | 5 phút | Tạo, sửa, bật/tắt mẫu CV |
+
+Evict được thực hiện sau khi transaction commit. Khóa cache tin tuyển dụng có bộ lọc, phân trang, ngôn ngữ và origin của request; khóa mẫu CV có origin vì URL ảnh có thể phụ thuộc host. API dữ liệu riêng của ứng viên, nhà tuyển dụng và quản trị không được cache. Cache value dùng JDK serialization; khi đổi DTO không tương thích, tăng `CACHE_REDIS_KEY_PREFIX` để tránh đọc entry cũ.
+
+Thiết lập `CACHE_REDIS_HOST`, `CACHE_REDIS_PORT`, `CACHE_REDIS_PASSWORD`, `CACHE_REDIS_SSL` theo Redis dùng chung giữa các instance. Redis chỉ là lớp tăng tốc: kết nối hoặc serialize lỗi sẽ log cảnh báo và query DB; timeout kết nối mặc định 500 ms, timeout lệnh 1 giây. Nếu Redis không sẵn sàng, nên theo dõi tải DB cho đến khi khôi phục cache.

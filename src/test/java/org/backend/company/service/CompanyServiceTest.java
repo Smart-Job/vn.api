@@ -8,6 +8,7 @@ import org.backend.address.repository.AddressRepository;
 import org.backend.address.repository.ProvinceRepository;
 import org.backend.address.repository.WardRepository;
 import org.backend.address.service.impl.AddressServiceImpl;
+import org.backend.application.repository.ApplicationRepository;
 import org.backend.company.dto.request.UpdateCompanyRequest;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyType;
@@ -19,6 +20,7 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.post.repository.EmployerPostRepository;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
@@ -58,7 +60,8 @@ class CompanyServiceTest {
     void setUp() {
         service = new CompanyServiceImpl(companies, lookups, mock(CompanyVerificationRequestRepository.class),
                 mock(CompanyVerificationHistoryRepository.class), users,
-                new AddressServiceImpl(addressRepository, provinces, wards), mock(CommonFileRepository.class));
+                new AddressServiceImpl(addressRepository, provinces, wards), mock(CommonFileRepository.class),
+                mock(EmployerPostRepository.class), mock(ApplicationRepository.class));
 
         when(users.getCurrentUserLogin()).thenReturn(employer);
         when(lookups.findByTypeAndCodeInAndActiveTrue(eq(LookupTypes.COMPANY_ACTIVITY), any()))

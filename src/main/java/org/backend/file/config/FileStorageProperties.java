@@ -18,6 +18,9 @@ public class FileStorageProperties {
 
     private String publicUrlPrefix = "/api/v1/files";
 
+    /** Absolute origin of the API (e.g. https://api.phhjob.click); falls back to the current request when empty. */
+    private String publicBaseUrl;
+
     private long maxFileSize = 5 * 1024 * 1024L;
 
     private long maxVideoFileSize = 100 * 1024 * 1024L;

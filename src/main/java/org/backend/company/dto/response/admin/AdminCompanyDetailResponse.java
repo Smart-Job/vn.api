@@ -8,6 +8,7 @@ import org.backend.company.entity.CompanyVerificationRequest;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationRequestStatus;
 import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.file.service.FileUrlResolver;
 
 import java.time.Instant;
 import java.util.List;
@@ -63,7 +64,7 @@ public class AdminCompanyDetailResponse {
                 .name(company.getName())
                 .tradeName(company.getTradeName())
                 .tradeNameSameAsRegisteredName(company.isTradeNameSameAsRegisteredName())
-                .tradeLicenseUrl(latestRequest == null ? null : latestRequest.getBusinessRegistrationDocumentUrl())
+                .tradeLicenseUrl(latestRequest == null ? null : FileUrlResolver.absolute(latestRequest.getBusinessRegistrationDocumentUrl()))
                 .website(company.getWebsite())
                 .noWebsite(company.isNoWebsite())
                 .activityFieldCodes(company.getActivityFieldCodes() == null ? List.of() : List.copyOf(company.getActivityFieldCodes()))
@@ -72,11 +73,11 @@ public class AdminCompanyDetailResponse {
                 .targetCustomers(company.getTargetCustomers())
                 .phone(company.getPhone())
                 .address(AddressResponse.from(company.getAddress()))
-                .logoUrl(company.getLogoUrl())
+                .logoUrl(FileUrlResolver.absolute(company.getLogoUrl()))
                 .noLogo(company.isNoLogo())
                 .description(company.getDescription())
                 .employeeBenefits(company.getEmployeeBenefits())
-                .imageUrls(company.getImageUrls() == null ? List.of() : List.copyOf(company.getImageUrls()))
+                .imageUrls(FileUrlResolver.absolute(company.getImageUrls()))
                 .verificationStatus(company.getVerificationStatus())
                 .verificationNote(verificationNote)
                 .latestVerificationRequestId(latestRequest == null ? null : latestRequest.getId())

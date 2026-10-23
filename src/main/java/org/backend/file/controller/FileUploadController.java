@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.backend.common.response.ApiResponse;
 import org.backend.file.dto.response.FileAccessUrlResponse;
 import org.backend.file.dto.response.FileLimitsResponse;
@@ -27,7 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/files")
@@ -46,10 +49,13 @@ public class FileUploadController {
     public ResponseEntity<ApiResponse<FileResponse>> uploadFile(
             @RequestPart("file") MultipartFile file,
             @RequestPart("type") String type) {
+        long startedAt = System.nanoTime();
         CommonFile uploadedFile = fileService.uploadFile(file, type);
-        return ResponseEntity.ok(ApiResponse.success(
+        ResponseEntity<ApiResponse<FileResponse>> response = ResponseEntity.ok(ApiResponse.success(
                 fileService.toFileResponse(uploadedFile),
                 "FILE_UPLOAD_SUCCESS"));
+        log.info("Upload handler finished fileCount=1 handlerMs={}", elapsedMs(startedAt));
+        return response;
     }
 
     @Operation(summary = "Upload files", description = "Upload multiple files to local server storage")
@@ -62,9 +68,12 @@ public class FileUploadController {
     public ResponseEntity<ApiResponse<ListFileResponse>> uploadMultipleFiles(
             @RequestPart("files") MultipartFile[] files,
             @RequestPart("type") String type) {
-        return ResponseEntity.ok(ApiResponse.success(
+        long startedAt = System.nanoTime();
+        ResponseEntity<ApiResponse<ListFileResponse>> response = ResponseEntity.ok(ApiResponse.success(
                 fileService.toListFileResponse(fileService.uploadMultipleFiles(files, type)),
                 "FILE_UPLOAD_SUCCESS"));
+        log.info("Upload handler finished fileCount={} handlerMs={}", files.length, elapsedMs(startedAt));
+        return response;
     }
 
     @Operation(summary = "Get file metadata", description = "Get uploaded file metadata by ID")
@@ -134,5 +143,9 @@ public class FileUploadController {
         } catch (IllegalArgumentException exception) {
             return MediaType.APPLICATION_OCTET_STREAM;
         }
+    }
+
+    private long elapsedMs(long startedAt) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
     }
 }

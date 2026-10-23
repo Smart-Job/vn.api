@@ -9,7 +9,8 @@ import org.springframework.util.StringUtils;
 
 @Getter
 @Builder
-public class LookupValueResponse {
+public class LookupValueResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private String type;

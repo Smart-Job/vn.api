@@ -12,6 +12,7 @@ import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.address.service.AddressService;
 import org.backend.common.exception.BadRequestException;
+import org.backend.common.cache.CacheConfig;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
@@ -50,6 +51,7 @@ import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
 import org.springframework.data.domain.Page;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -88,6 +90,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyResponse updateCurrentEmployerCompany(UpdateCompanyRequest request) {
         Company company = getOrCreateCurrentEmployerCompany();
         return CompanyResponse.from(updateCompanyProfile(company, request));
@@ -139,6 +142,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public AdminCompanyDetailResponse updateAdminCompany(Long companyId, UpdateCompanyRequest request) {
         Company company = getCompanyWithOwnerAndAddress(companyId);
         Company savedCompany = updateCompanyProfile(company, request);
@@ -151,6 +155,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public AdminCompanyDetailResponse updateAdminCompanyVerificationStatus(
             Long companyId,
             AdminUpdateCompanyVerificationStatusRequest request) {
@@ -210,6 +215,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyVerificationRequestResponse submitBusinessRegistration(SubmitCompanyVerificationRequest request) {
         Company company = getOrCreateCurrentEmployerCompany();
         ensureCompanyProfileCompleted(company);
@@ -236,6 +242,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyVerificationRequestResponse approveCompanyVerificationRequest(Long requestId, ApproveCompanyVerificationRequest request) {
         return reviewCompanyVerificationRequest(
                 requestId,
@@ -247,6 +254,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyVerificationRequestResponse rejectCompanyVerificationRequest(Long requestId, RejectCompanyVerificationRequest request) {
         return reviewCompanyVerificationRequest(
                 requestId,

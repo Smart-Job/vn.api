@@ -6,6 +6,7 @@ import org.backend.address.dto.response.AddressResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.file.service.FileUrlResolver;
 
 import java.util.List;
 
@@ -64,12 +65,12 @@ public class CompanyResponse {
                 .phone(company.getPhone())
                 .address(AddressResponse.from(company.getAddress()))
                 .logoFileId(company.getLogoFileId())
-                .logoUrl(company.getLogoUrl())
+                .logoUrl(FileUrlResolver.absolute(company.getLogoUrl()))
                 .noLogo(company.isNoLogo())
                 .description(company.getDescription())
                 .employeeBenefits(company.getEmployeeBenefits())
                 .imageFileIds(company.getImageFileIds() == null ? List.of() : List.copyOf(company.getImageFileIds()))
-                .imageUrls(company.getImageUrls() == null ? List.of() : List.copyOf(company.getImageUrls()))
+                .imageUrls(FileUrlResolver.absolute(company.getImageUrls()))
                 .verificationStatus(company.getVerificationStatus())
                 .latestVerificationRequest(latestVerificationRequest)
                 .build();

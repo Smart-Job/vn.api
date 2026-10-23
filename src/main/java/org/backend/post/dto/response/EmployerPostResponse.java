@@ -12,7 +12,8 @@ import java.util.List;
 
 @Getter
 @Builder
-public class EmployerPostResponse {
+public class EmployerPostResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private Long employerId;

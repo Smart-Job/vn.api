@@ -13,6 +13,7 @@ import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.lookup.service.LookupService;
 import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostRequest;
 import org.backend.post.dto.request.EmployerSalaryRequest;
@@ -61,7 +62,8 @@ class EmployerPostServiceTest {
     @BeforeEach
     void setUp() {
         service = new EmployerPostServiceImpl(posts, companies, users, mock(LookupValueRepository.class),
-                new AddressServiceImpl(addressRepository, provinces, wards), mock(ApplicationRepository.class));
+                mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
+                mock(ApplicationRepository.class));
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)

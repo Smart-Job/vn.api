@@ -1,6 +1,7 @@
 package org.backend.resume.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.common.cache.CacheConfig;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
@@ -18,6 +19,8 @@ import org.backend.resume.repository.*;
 import org.backend.resume.service.ResumeCatalogService;
 import org.backend.resume.util.ResumePagination;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -37,6 +40,8 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_TEMPLATE_SEARCH, condition = "!#p0",
+            key = "T(org.backend.common.cache.CacheKeys).publicTemplateSearch(#p1)")
     public PageResponse<ResumeTemplateSummaryResponse> searchTemplates(boolean admin, ResumeTemplateFilterRequest request) {
         ResumeTemplateFilterRequest filter = request == null ? new ResumeTemplateFilterRequest() : request;
         Boolean active = admin ? filter.getActive() : Boolean.TRUE;
@@ -48,6 +53,8 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_TEMPLATE_DETAIL, condition = "!#p0",
+            key = "T(org.backend.common.cache.CacheKeys).publicTemplate(#p1)")
     public ResumeTemplateResponse getTemplate(boolean admin, Long id) {
         // Job seekers only see active templates; a disabled one is reported as not found.
         var template = admin ? templateRepository.findById(id) : templateRepository.findByIdAndActiveTrue(id);
@@ -57,6 +64,7 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_TEMPLATE_SEARCH, CacheConfig.PUBLIC_TEMPLATE_DETAIL}, allEntries = true)
     public ResumeTemplateResponse createTemplate(CreateResumeTemplateRequest request) {
         if (templateRepository.existsByCode(request.getCode())) throw new ConflictException(ErrorMessage.RESUME_TEMPLATE_CODE_EXISTS);
         validateThumbnail(request.getThumbnailFileId());
@@ -73,6 +81,7 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_TEMPLATE_SEARCH, CacheConfig.PUBLIC_TEMPLATE_DETAIL}, allEntries = true)
     public ResumeTemplateResponse updateTemplate(Long id, UpdateResumeTemplateRequest request) {
         ResumeTemplate template = templateRepository.findForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
@@ -99,6 +108,7 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_TEMPLATE_SEARCH, CacheConfig.PUBLIC_TEMPLATE_DETAIL}, allEntries = true)
     public ResumeTemplateResponse setTemplateActive(Long id, boolean active) {
         ResumeTemplate template = requireTemplate(id);
         template.setActive(active);

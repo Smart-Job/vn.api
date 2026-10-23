@@ -59,3 +59,7 @@ databaseChangeLog:
       file: db/changelog/changes/0029-remove-resume-version-no.yaml
   - include:
       file: db/changelog/changes/0030-create-interviews.yaml
+  - include:
+      file: db/changelog/changes/0031-enrich-lookup-values.yaml
+  - include:
+      file: db/changelog/changes/0032-index-post-search.yaml

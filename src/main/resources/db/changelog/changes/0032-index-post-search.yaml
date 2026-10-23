@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0032-index-public-post-search
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE INDEX idx_employer_posts_public_sort
+                ON employer_posts (active_date DESC, id DESC)
+                WHERE status = 'ACTIVE' AND is_deleted = FALSE;
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_employer_posts_public_sort;
+
+  - changeSet:
+      id: 0032-index-employer-post-search
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE INDEX idx_employer_posts_employer_sort
+                ON employer_posts (company_id, last_modified_at DESC, id DESC)
+                WHERE is_deleted = FALSE;
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_employer_posts_employer_sort;

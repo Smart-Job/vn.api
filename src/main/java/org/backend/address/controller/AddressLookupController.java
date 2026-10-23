@@ -6,10 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.backend.address.dto.response.ProvinceResponse;
 import org.backend.address.dto.response.WardResponse;
-import org.backend.address.repository.ProvinceRepository;
-import org.backend.address.repository.WardRepository;
-import org.backend.common.exception.BadRequestException;
-import org.backend.common.exception.ErrorMessage;
+import org.backend.address.service.AddressLookupService;
 import org.backend.common.response.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,8 +22,7 @@ import java.util.List;
 @Tag(name = "[Address] Lookup APIs", description = "Vietnam administrative address lookup values")
 public class AddressLookupController {
 
-    private final ProvinceRepository provinceRepository;
-    private final WardRepository wardRepository;
+    private final AddressLookupService addressLookupService;
 
     @Operation(summary = "Get provinces", description = "Get all provinces and cities")
     @ApiResponses(value = {
@@ -34,10 +30,7 @@ public class AddressLookupController {
     })
     @GetMapping("/provinces")
     public ResponseEntity<ApiResponse<List<ProvinceResponse>>> getProvinces() {
-        List<ProvinceResponse> provinces = provinceRepository.findAllByOrderByNameAsc()
-                .stream()
-                .map(ProvinceResponse::from)
-                .toList();
+        List<ProvinceResponse> provinces = addressLookupService.getProvinces();
         return ResponseEntity.ok(ApiResponse.success(provinces, "ADDRESS_PROVINCE_LIST_SUCCESS"));
     }
 
@@ -48,14 +41,7 @@ public class AddressLookupController {
     })
     @GetMapping("/provinces/{provinceCode}/wards")
     public ResponseEntity<ApiResponse<List<WardResponse>>> getWardsByProvince(@PathVariable Long provinceCode) {
-        if (!provinceRepository.existsById(provinceCode)) {
-            throw new BadRequestException(ErrorMessage.ADDRESS_PROVINCE_INVALID);
-        }
-
-        List<WardResponse> wards = wardRepository.findByProvince_CodeOrderByNameAsc(provinceCode)
-                .stream()
-                .map(WardResponse::from)
-                .toList();
+        List<WardResponse> wards = addressLookupService.getWardsByProvince(provinceCode);
         return ResponseEntity.ok(ApiResponse.success(wards, "ADDRESS_WARD_LIST_SUCCESS"));
     }
 }

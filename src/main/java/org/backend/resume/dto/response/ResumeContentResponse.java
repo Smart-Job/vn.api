@@ -2,6 +2,7 @@ package org.backend.resume.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.backend.file.service.FileUrlResolver;
 import org.backend.resume.dto.ResumeCertificateDto;
 import org.backend.resume.dto.ResumeEducationDto;
 import org.backend.resume.dto.ResumeExperienceDto;
@@ -23,6 +24,7 @@ public class ResumeContentResponse {
     private String templateHtml;
     private List<ResumeSectionResponse> sectionDefinitions;
     private ResumeProfileDto profile;
+    private String avatarUrl;
     private List<ResumeLinkDto> links;
     private List<ResumeExperienceDto> experiences;
     private List<ResumeEducationDto> educations;
@@ -40,6 +42,7 @@ public class ResumeContentResponse {
                 .templateHtml(templateHtml)
                 .sectionDefinitions(sections)
                 .profile(snapshot.getProfile())
+                .avatarUrl(snapshot.getProfile() == null ? null : FileUrlResolver.forFileId(snapshot.getProfile().getAvatarFileId()))
                 .links(snapshot.getLinks()).experiences(snapshot.getExperiences()).educations(snapshot.getEducations())
                 .skills(snapshot.getSkills()).projects(snapshot.getProjects())
                 .certificates(snapshot.getCertificates()).languages(snapshot.getLanguages())

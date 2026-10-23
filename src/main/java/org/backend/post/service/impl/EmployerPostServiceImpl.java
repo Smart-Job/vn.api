@@ -13,10 +13,12 @@ import org.backend.common.exception.UnauthorizedException;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
+import org.backend.common.cache.CacheConfig;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.lookup.service.LookupService;
 import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostFilterRequest;
 import org.backend.post.dto.request.EmployerPostRequest;
@@ -36,6 +38,8 @@ import org.backend.post.service.EmployerPostService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +48,6 @@ import org.springframework.util.StringUtils;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +66,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final CompanyRepository companyRepository;
     private final UserService userService;
     private final LookupValueRepository lookupValueRepository;
+    private final LookupService lookupService;
     private final AddressService addressService;
     private final ApplicationRepository applicationRepository;
 
@@ -80,6 +84,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CreateEmployerPostResponse createEmployerPost(CreateEmployerPostRequest request) {
         User employer = getRequiredCurrentEmployer();
         Company company = getVerifiedCurrentEmployerCompany(employer);
@@ -98,6 +103,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public EmployerPostResponse updateEmployerPost(Long id, UpdateEmployerPostRequest request) {
         User employer = getRequiredCurrentEmployer();
         Company company = getVerifiedCurrentEmployerCompany(employer);
@@ -115,6 +121,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public EmployerPostResponse updateEmployerPostStatus(Long id, UpdateEmployerPostStatusRequest request) {
         if (request == null || request.getStatus() == null) {
             throw new BadRequestException(ErrorMessage.EMPLOYER_POST_INVALID_STATUS_TRANSITION);
@@ -129,6 +136,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public void deleteEmployerPost(Long id) {
         User employer = getRequiredCurrentEmployer();
         EmployerPost post = getOwnedPost(id, employer.getId());
@@ -140,6 +148,8 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_POST_SEARCH,
+            key = "T(org.backend.common.cache.CacheKeys).publicPostSearch(#p0)")
     public Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request) {
         PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
         return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
@@ -147,6 +157,8 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_POST_DETAIL,
+            key = "T(org.backend.common.cache.CacheKeys).publicPost(#p0)")
     public EmployerPostResponse getPublicPost(Long id) {
         return employerPostRepository.findById(id)
                 .filter(post -> post.getStatus() != PostStatus.DRAFT)
@@ -374,9 +386,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         if (normalizedCode == null) {
             return null;
         }
-        return lookupValueRepository.findByTypeAndCodeInAndActiveTrue(type, List.of(normalizedCode)).stream()
+        return lookupService.getActiveValues(type).stream()
+                .filter(value -> normalizedCode.equals(value.getCode()))
                 .findFirst()
-                .map(LookupValueResponse::from)
                 .orElse(null);
     }
 
@@ -386,10 +398,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
             return List.of();
         }
 
-        Map<String, LookupValueResponse> lookupByCode = lookupValueRepository
-                .findByTypeAndCodeInAndActiveTrue(type, normalizedCodes)
+        Map<String, LookupValueResponse> lookupByCode = lookupService.getActiveValues(type)
                 .stream()
-                .collect(Collectors.toMap(LookupValue::getCode, LookupValueResponse::from, (left, right) -> left, LinkedHashMap::new));
+                .collect(Collectors.toMap(LookupValueResponse::getCode, value -> value));
         return normalizedCodes.stream()
                 .map(lookupByCode::get)
                 .filter(Objects::nonNull)

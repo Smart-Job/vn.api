@@ -14,7 +14,9 @@ public enum FileType {
     COMPANY_COVER("company-cover"),
     BUSINESS_REGISTRATION("business-registration"),
     POST_IMAGE("post-image"),
-    PUSH_NOTIFICATION_IMAGE("push-notification-image");
+    PUSH_NOTIFICATION_IMAGE("push-notification-image"),
+    COMPANY_IMG("company-img")
+    ;
 
     private final String type;
 
@@ -47,7 +49,9 @@ public enum FileType {
                 || fileType == COMPANY_LOGO
                 || fileType == COMPANY_COVER
                 || fileType == POST_IMAGE
-                || fileType == PUSH_NOTIFICATION_IMAGE;
+                || fileType == PUSH_NOTIFICATION_IMAGE
+                || fileType == COMPANY_IMG
+                ;
     }
 
     public static boolean isVideoFile(FileType fileType) {

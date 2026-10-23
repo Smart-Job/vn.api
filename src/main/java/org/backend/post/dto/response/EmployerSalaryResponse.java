@@ -8,7 +8,8 @@ import org.backend.post.enums.SalaryMode;
 
 @Getter
 @Builder
-public class EmployerSalaryResponse {
+public class EmployerSalaryResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private Integer min;

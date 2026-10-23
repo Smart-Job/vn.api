@@ -6,7 +6,8 @@ import org.backend.address.entity.Ward;
 
 @Getter
 @Builder
-public class WardResponse {
+public class WardResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long code;
     private String name;

@@ -38,6 +38,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -54,8 +55,13 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     @Override
     @Transactional
     public CommonFile uploadFile(MultipartFile file, String type) {
+        long startedAt = System.nanoTime();
         FileType fileType = validateInputFile(file, type);
-        StoredFile storedFile = store(file, fileType);
+        long validatedAt = System.nanoTime();
+        Long ownerUserId = userService.getCurrentUserLogin().getId();
+        long ownerResolvedAt = System.nanoTime();
+        StoredFile storedFile = store(file, fileType, ownerUserId);
+        long storedAt = System.nanoTime();
 
         CommonFile commonFile = CommonFile.builder()
                 .filePath(storedFile.storagePath())
@@ -65,12 +71,18 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
                 .contentType(resolveContentType(file))
                 .sizeBytes(file.getSize())
                 .type(fileType)
-                .ownerUserId(userService.getCurrentUserLogin().getId())
+                .ownerUserId(ownerUserId)
                 .build();
 
         CommonFile savedFile = fileRepository.save(commonFile);
         savedFile.setFilePath(buildFilePath(savedFile.getId()));
-        return fileRepository.save(savedFile);
+        savedFile = fileRepository.save(savedFile);
+        long metadataSavedAt = System.nanoTime();
+        log.info("Upload service stages type={} sizeBytes={} validationMs={} ownerLookupMs={} storageMs={} metadataMs={}",
+                fileType, file.getSize(), elapsedMs(startedAt, validatedAt),
+                elapsedMs(validatedAt, ownerResolvedAt), elapsedMs(ownerResolvedAt, storedAt),
+                elapsedMs(storedAt, metadataSavedAt));
+        return savedFile;
     }
 
     @Override
@@ -266,11 +278,11 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
         }
     }
 
-    private StoredFile store(MultipartFile file, FileType fileType) {
+    private StoredFile store(MultipartFile file, FileType fileType, Long ownerUserId) {
         String originalFilename = cleanOriginalFilename(file.getOriginalFilename());
         String extension = FileUtil.extensionOf(originalFilename);
         String storedFileName = UUID.randomUUID() + (extension.isBlank() ? "" : "." + extension);
-        String relativeDirectory = fileType.getType() + "/" + LocalDate.now().format(DATE_PATH_FORMATTER) + "/" + getCurrentUserPathSegment();
+        String relativeDirectory = fileType.getType() + "/" + LocalDate.now().format(DATE_PATH_FORMATTER) + "/user-" + ownerUserId;
         String storagePath = relativeDirectory + "/" + storedFileName;
         Path target = resolveStoragePath(storagePath);
 
@@ -296,11 +308,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     }
 
     private String buildFilePath(Long fileId) {
-        String prefix = fileStorageProperties.getPublicUrlPrefix();
-        if (prefix == null || prefix.isBlank()) {
-            prefix = "/api/v1/files";
-        }
-        return prefix.replaceAll("/+$", "") + "/" + fileId + "/download";
+        return fileUrlResolver.filePathOf(fileId);
     }
 
     private boolean isPublicImage(CommonFile file) {
@@ -346,8 +354,8 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
                 .orElse("application/octet-stream");
     }
 
-    private String getCurrentUserPathSegment() {
-        return "user-" + userService.getCurrentUserLogin().getId();
+    private long elapsedMs(long startedAt, long finishedAt) {
+        return TimeUnit.NANOSECONDS.toMillis(finishedAt - startedAt);
     }
 
     private record StoredFile(String storagePath, String storedFileName) {

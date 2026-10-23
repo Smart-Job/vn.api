@@ -6,7 +6,8 @@ import org.backend.address.entity.Address;
 
 @Getter
 @Builder
-public class AddressResponse {
+public class AddressResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private String detailAddress;

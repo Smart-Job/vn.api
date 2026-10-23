@@ -5,6 +5,7 @@ import lombok.Getter;
 import org.backend.company.entity.CompanyVerificationHistory;
 import org.backend.company.entity.CompanyVerificationRequest;
 import org.backend.company.enums.CompanyVerificationRequestStatus;
+import org.backend.file.service.FileUrlResolver;
 
 import java.time.Instant;
 
@@ -33,7 +34,7 @@ public class CompanyVerificationRequestResponse {
                 .id(request.getId())
                 .companyId(request.getCompany().getId())
                 .businessRegistrationDocumentFileId(request.getBusinessRegistrationDocumentFileId())
-                .businessRegistrationDocumentUrl(request.getBusinessRegistrationDocumentUrl())
+                .businessRegistrationDocumentUrl(FileUrlResolver.absolute(request.getBusinessRegistrationDocumentUrl()))
                 .status(request.getStatus())
                 .submittedAt(request.getSubmittedAt())
                 .reviewedAt(request.getReviewedAt())
@@ -52,7 +53,7 @@ public class CompanyVerificationRequestResponse {
                 .id(request.getId())
                 .companyId(request.getCompany().getId())
                 .businessRegistrationDocumentFileId(request.getBusinessRegistrationDocumentFileId())
-                .businessRegistrationDocumentUrl(request.getBusinessRegistrationDocumentUrl())
+                .businessRegistrationDocumentUrl(FileUrlResolver.absolute(request.getBusinessRegistrationDocumentUrl()))
                 .status(request.getStatus())
                 .submittedAt(request.getSubmittedAt())
                 .reviewedAt(request.getReviewedAt())

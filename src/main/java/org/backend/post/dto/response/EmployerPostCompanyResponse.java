@@ -4,10 +4,12 @@ import lombok.Builder;
 import lombok.Getter;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.file.service.FileUrlResolver;
 
 @Getter
 @Builder
-public class EmployerPostCompanyResponse {
+public class EmployerPostCompanyResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private String name;
@@ -24,7 +26,7 @@ public class EmployerPostCompanyResponse {
                 .id(company.getId())
                 .name(company.getName())
                 .tradeName(company.getTradeName())
-                .logoUrl(company.getLogoUrl())
+                .logoUrl(FileUrlResolver.absolute(company.getLogoUrl()))
                 .verificationStatus(company.getVerificationStatus())
                 .build();
     }

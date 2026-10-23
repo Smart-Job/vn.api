@@ -1,5 +1,6 @@
 package org.backend.resume.dto.response;
 
+import org.backend.file.service.FileUrlResolver;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
 import java.time.Instant;
@@ -9,7 +10,8 @@ import lombok.Getter;
 /** List item for template search; omits templateHtml, which is only returned by the detail API. */
 @Getter
 @AllArgsConstructor
-public class ResumeTemplateSummaryResponse {
+public class ResumeTemplateSummaryResponse implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     private Long id;
 
@@ -31,6 +33,8 @@ public class ResumeTemplateSummaryResponse {
 
     private Long thumbnailFileId;
 
+    private String thumbnailUrl;
+
     private Instant createdAt;
 
     public static ResumeTemplateSummaryResponse from(ResumeTemplate template) {
@@ -39,6 +43,8 @@ public class ResumeTemplateSummaryResponse {
                 template.getNameEn(), template.getDescription(), template.getDescriptionEn(),
                 template.isActive(), revision == null ? null : revision.getId(),
                 revision == null ? null : revision.getRevisionNo(),
-                revision == null ? null : revision.getThumbnailFileId(), template.getCreatedAt());
+                revision == null ? null : revision.getThumbnailFileId(),
+                revision == null ? null : FileUrlResolver.forFileId(revision.getThumbnailFileId()),
+                template.getCreatedAt());
     }
 }
