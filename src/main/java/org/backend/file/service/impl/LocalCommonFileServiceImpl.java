@@ -6,6 +6,7 @@ import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.file.config.FileStorageProperties;
+import org.backend.file.admin.service.AdminFileAccessPolicy;
 import org.backend.file.dto.response.FileLimitsResponse;
 import org.backend.file.dto.response.FileResponse;
 import org.backend.file.dto.response.ListFileResponse;
@@ -15,6 +16,8 @@ import org.backend.file.repository.CommonFileRepository;
 import org.backend.file.service.CommonFileService;
 import org.backend.file.service.FileUrlResolver;
 import org.backend.file.util.FileUtil;
+import org.backend.user.entity.User;
+import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -51,6 +54,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
     private final FileStorageProperties fileStorageProperties;
     private final FileUrlResolver fileUrlResolver;
     private final UserService userService;
+    private final AdminFileAccessPolicy adminFileAccessPolicy;
 
     @Override
     @Transactional
@@ -168,17 +172,19 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
+        if (file.getType() != FileType.RESUME_AVATAR && isPublicImage(file)) {
+            return;
+        }
+        User currentUser = userService.getCurrentUserLogin();
+        if (currentUser.getRole() == UserRole.ADMIN) {
+            adminFileAccessPolicy.ensureAllowed(currentUser, file);
+            return;
+        }
         if (file.getType() == FileType.RESUME_AVATAR) {
-            Long currentUserId = userService.getCurrentUserLogin().getId();
-            if (!currentUserId.equals(file.getOwnerUserId())) {
+            if (!currentUser.getId().equals(file.getOwnerUserId())) {
                 throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
             }
-            return;
         }
-        if (isPublicImage(file)) {
-            return;
-        }
-        userService.getCurrentUserLogin();
     }
 
     @Override

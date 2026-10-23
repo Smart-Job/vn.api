@@ -1,0 +1,108 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0031-admin-system-roles
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: roles
+            columns:
+              - column:
+                  name: system_code
+                  type: VARCHAR(40)
+        - addUniqueConstraint:
+            tableName: roles
+            columnNames: system_code
+            constraintName: uk_roles_system_code
+        - createTable:
+            tableName: admin_security_guard
+            columns:
+              - column:
+                  name: lock_name
+                  type: VARCHAR(40)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+        - insert:
+            tableName: admin_security_guard
+            columns:
+              - column:
+                  name: lock_name
+                  value: ADMIN_RBAC
+        - sql:
+            sql: >-
+              ALTER TABLE roles ADD CONSTRAINT ck_roles_system_code
+              CHECK (system_code IS NULL OR system_code IN ('SUPER_ADMIN', 'OPERATIONS', 'READ_ONLY'))
+        - sql:
+            sql: >-
+              ALTER TABLE roles ADD CONSTRAINT ck_super_admin_not_default
+              CHECK (system_code IS DISTINCT FROM 'SUPER_ADMIN' OR default_role = FALSE)
+        - sql:
+            sql: >-
+              CREATE TABLE IF NOT EXISTS admin_system_role_confirmation (
+                  system_code VARCHAR(40) PRIMARY KEY CHECK (system_code = 'SUPER_ADMIN'),
+                  legacy_role_id BIGINT NOT NULL CHECK (legacy_role_id > 0),
+                  confirmed_by VARCHAR(100) NOT NULL DEFAULT CURRENT_USER,
+                  confirmed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- The operator must review the legacy role ID. No role ID/name alone automatically confers trust.
+              DO $migration$
+              DECLARE
+                  confirmed_id BIGINT;
+              BEGIN
+                  SELECT COALESCE((SELECT legacy_role_id FROM admin_system_role_confirmation
+                                   WHERE system_code = 'SUPER_ADMIN'), 0) INTO confirmed_id;
+                  IF confirmed_id = 0 THEN
+                      IF EXISTS (SELECT 1 FROM users WHERE role = 'ADMIN' AND NOT is_deleted)
+                         OR EXISTS (SELECT 1 FROM roles WHERE LOWER(BTRIM(name)) = 'super admin' AND NOT is_deleted) THEN
+                          RAISE EXCEPTION 'Review legacy Admin roles and record admin_system_role_confirmation before PB-02 migration';
+                      END IF;
+                      RETURN;
+                  END IF;
+                  IF NOT EXISTS (SELECT 1 FROM roles WHERE id = confirmed_id AND NOT is_deleted AND NOT default_role
+                                 AND LOWER(BTRIM(name)) = 'super admin') THEN
+                      RAISE EXCEPTION 'Confirmed legacy Super Admin role is missing, deleted, default, or has an unexpected label';
+                  END IF;
+                  IF (SELECT COUNT(*) FROM roles WHERE LOWER(BTRIM(name)) = 'super admin' AND NOT is_deleted) <> 1 THEN
+                      RAISE EXCEPTION 'Ambiguous legacy Super Admin labels require manual review';
+                  END IF;
+                  IF NOT EXISTS (SELECT 1 FROM users u JOIN users_roles ur ON ur.user_id = u.id
+                                 WHERE ur.role_id = confirmed_id AND u.role = 'ADMIN' AND u.active
+                                   AND u.email_verified AND NOT u.is_deleted) THEN
+                      RAISE EXCEPTION 'Confirmed legacy role has no available Admin account';
+                  END IF;
+                  IF EXISTS (SELECT 1 FROM users u JOIN users_roles ur ON ur.user_id = u.id
+                             WHERE ur.role_id = confirmed_id AND u.role <> 'ADMIN' AND NOT u.is_deleted) THEN
+                      RAISE EXCEPTION 'Confirmed legacy role is assigned outside Admin; review existing grants first';
+                  END IF;
+                  IF EXISTS (
+                      SELECT name FROM (VALUES
+                          ('internal_user_read'), ('internal_user_update'), ('internal_user_assign_role'), ('internal_user_remove_role'),
+                          ('role_read'), ('role_create'), ('role_update'), ('role_delete'), ('role_assign_permission'),
+                          ('role_unassign_permission'), ('permission_read')) AS recovery(name)
+                      EXCEPT
+                      SELECT p.name FROM permissions p JOIN roles_permissions rp ON rp.permission_id = p.id
+                      WHERE rp.role_id = confirmed_id AND NOT p.is_deleted
+                  ) THEN
+                      RAISE EXCEPTION 'Confirmed legacy role lacks recovery permissions; review access before migration';
+                  END IF;
+                  UPDATE roles SET system_code = 'SUPER_ADMIN' WHERE id = confirmed_id;
+              END
+              $migration$;
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE FUNCTION protect_admin_system_role_code() RETURNS trigger LANGUAGE plpgsql AS $function$
+              BEGIN
+                  IF OLD.system_code IS NOT NULL AND OLD.system_code IS DISTINCT FROM NEW.system_code THEN
+                      RAISE EXCEPTION 'A system role code is immutable';
+                  END IF;
+                  RETURN NEW;
+              END
+              $function$;
+        - sql:
+            sql: >-
+              CREATE TRIGGER trg_roles_immutable_system_code BEFORE UPDATE ON roles
+              FOR EACH ROW EXECUTE FUNCTION protect_admin_system_role_code()

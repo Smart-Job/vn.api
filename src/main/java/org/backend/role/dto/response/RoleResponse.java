@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.backend.permission.dto.response.PermissionResponse;
 import org.backend.role.entity.Role;
+import org.backend.role.enums.SystemRoleCode;
 
 import java.time.Instant;
 import java.util.Set;
@@ -15,6 +16,7 @@ public class RoleResponse {
 
     private Long id;
     private String name;
+    private SystemRoleCode systemCode;
     private String description;
     private boolean defaultRole;
     private Instant createdAt;
@@ -31,6 +33,7 @@ public class RoleResponse {
         return RoleResponse.builder()
                 .id(role.getId())
                 .name(role.getName())
+                .systemCode(role.getSystemCode())
                 .description(role.getDescription())
                 .defaultRole(role.isDefaultRole())
                 .createdAt(role.getCreatedAt())

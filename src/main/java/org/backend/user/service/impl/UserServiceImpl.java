@@ -5,10 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.security.CurrentUserPrincipal;
-import org.backend.permission.entity.Permission;
-import org.backend.permission.repository.PermissionRepository;
 import org.backend.role.entity.Role;
 import org.backend.role.repository.RoleRepository;
+import org.backend.role.enums.SystemRoleCode;
+import org.backend.role.service.AdminMutationLock;
 import org.backend.user.config.AdminSeedProperties;
 import org.backend.user.entity.User;
 import org.backend.user.entity.UserSetting;
@@ -21,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
 
 import java.util.HashSet;
@@ -35,11 +36,11 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final UserSettingRepository userSettingRepository;
     private final RoleRepository roleRepository;
-    private final PermissionRepository permissionRepository;
+    private final AdminMutationLock mutationLock;
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void seedAdminAccount() {
         if (!adminSeedProperties.isEnabled()) {
             return;
@@ -50,14 +51,18 @@ public class UserServiceImpl implements UserService {
             return;
         }
 
-        Role superAdminRole = createOrUpdateSuperAdminRole();
+        mutationLock.acquire();
+        Role superAdminRole = roleRepository.findBySystemCode(SystemRoleCode.SUPER_ADMIN)
+                .orElseThrow(() -> new IllegalStateException("Seed trusted system roles before bootstrapping Admin"));
         String email = adminSeedProperties.getEmail().trim().toLowerCase();
         User existingAdmin = userRepository.findByEmailIgnoreCaseWithRolesAndPermissions(email, UserRole.ADMIN).orElse(null);
         if (existingAdmin != null) {
-            existingAdmin.getRoles().add(superAdminRole);
-            userRepository.save(existingAdmin);
             createDefaultUserSetting(existingAdmin);
-            log.info("Admin account already exists: {}", email);
+            log.info("Admin seed account already exists; its privileges, password and status are preserved.");
+            return;
+        }
+        if (userRepository.existsByRole(UserRole.ADMIN)) {
+            log.info("Admin accounts already exist; initial Admin bootstrap is skipped.");
             return;
         }
 
@@ -102,16 +107,4 @@ public class UserServiceImpl implements UserService {
                 .build());
     }
 
-    private Role createOrUpdateSuperAdminRole() {
-        List<Permission> permissions = permissionRepository.findAll();
-        Role role = roleRepository.findByNameIgnoreCase(Role.SUPER_ADMIN_NAME)
-                .orElseGet(() -> Role.builder()
-                        .name(Role.SUPER_ADMIN_NAME)
-                        .description("Vai trò quản trị cao nhất có toàn bộ quyền")
-                        .defaultRole(false)
-                        .build());
-
-        role.setPermissions(new HashSet<>(permissions));
-        return roleRepository.save(role);
-    }
 }

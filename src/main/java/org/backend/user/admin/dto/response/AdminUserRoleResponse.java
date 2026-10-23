@@ -3,6 +3,7 @@ package org.backend.user.admin.dto.response;
 import lombok.Builder;
 import lombok.Getter;
 import org.backend.role.entity.Role;
+import org.backend.role.enums.SystemRoleCode;
 
 @Getter
 @Builder
@@ -10,6 +11,7 @@ public class AdminUserRoleResponse {
 
     private Long id;
     private String name;
+    private SystemRoleCode systemCode;
     private String description;
     private boolean defaultRole;
 
@@ -17,6 +19,7 @@ public class AdminUserRoleResponse {
         return AdminUserRoleResponse.builder()
                 .id(role.getId())
                 .name(role.getName())
+                .systemCode(role.getSystemCode())
                 .description(role.getDescription())
                 .defaultRole(role.isDefaultRole())
                 .build();

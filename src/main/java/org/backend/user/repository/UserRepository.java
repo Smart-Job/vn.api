@@ -2,6 +2,7 @@ package org.backend.user.repository;
 
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
+import org.backend.role.enums.SystemRoleCode;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -22,6 +23,16 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     Optional<User> findByEmailIgnoreCaseAndRole(String email, UserRole role);
 
     boolean existsByEmailIgnoreCaseAndRole(String email, UserRole role);
+
+    boolean existsByRole(UserRole role);
+
+    @Query("""
+            SELECT COUNT(DISTINCT u.id) FROM User u JOIN u.roles r
+            WHERE u.role = org.backend.user.enums.UserRole.ADMIN
+              AND u.active = true AND u.emailVerified = true
+              AND r.systemCode = :code AND u.id <> :excludedUserId
+            """)
+    long countAvailableSystemAdmins(SystemRoleCode code, Long excludedUserId);
 
     @EntityGraph(attributePaths = {"roles"})
     Optional<User> findWithRolesById(Long id);

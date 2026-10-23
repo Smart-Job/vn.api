@@ -60,15 +60,23 @@ public class JwtService {
     }
 
     public Long getUserId(String token) {
-        return Long.valueOf(parseClaims(token).getSubject());
+        return getUserId(token, ACCESS_TOKEN_TYPE);
     }
 
     public Long getRefreshTokenUserId(String token) {
+        return getUserId(token, REFRESH_TOKEN_TYPE);
+    }
+
+    private Long getUserId(String token, String expectedTokenType) {
         Claims claims = parseClaims(token);
-        if (!REFRESH_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))) {
+        if (!expectedTokenType.equals(claims.get(TOKEN_TYPE_CLAIM))) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
         }
-        return Long.valueOf(claims.getSubject());
+        try {
+            return Long.valueOf(claims.getSubject());
+        } catch (NumberFormatException exception) {
+            throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
+        }
     }
 
     public Instant getRefreshTokenExpiresAt() {

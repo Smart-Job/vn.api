@@ -1,6 +1,7 @@
 package org.backend.common.config;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.common.security.AdminRequestAuthorizationManager;
 import org.backend.common.security.CustomAccessDeniedHandler;
 import org.backend.common.security.CustomAuthenticationEntryPoint;
 import org.backend.common.security.JwtAuthenticationFilter;
@@ -63,8 +64,11 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/actuator/info").permitAll()
+                        .requestMatchers("/api/v1/admin", "/api/v1/admin/**")
+                        .access(new AdminRequestAuthorizationManager())
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new org.backend.audit.AdminAuditRequestFilter(), JwtAuthenticationFilter.class);
 
         return http.build();
     }

@@ -1,0 +1,6 @@
+package org.backend.user.admin.dto.request;
+
+public enum AccountActionReason {
+    POLICY_VIOLATION, SECURITY_INCIDENT, USER_REQUEST, APPEAL_ACCEPTED, ACCOUNT_RECOVERED,
+    EMAIL_OWNERSHIP_CONFIRMED, EMAIL_COMPROMISED
+}

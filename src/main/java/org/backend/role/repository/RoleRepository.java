@@ -1,6 +1,7 @@
 package org.backend.role.repository;
 
 import org.backend.role.entity.Role;
+import org.backend.role.enums.SystemRoleCode;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +15,8 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     boolean existsByNameIgnoreCase(String name);
 
     Optional<Role> findByNameIgnoreCase(String name);
+
+    Optional<Role> findBySystemCode(SystemRoleCode systemCode);
 
     @Query("""
             SELECT DISTINCT role

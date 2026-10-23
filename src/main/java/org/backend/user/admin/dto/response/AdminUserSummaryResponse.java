@@ -13,6 +13,7 @@ import java.time.Instant;
 public class AdminUserSummaryResponse {
 
     private Long id;
+    private long version;
     private String email;
     private String fullName;
     private UserRole role;
@@ -28,6 +29,7 @@ public class AdminUserSummaryResponse {
     public static AdminUserSummaryResponse from(User user, Long companyId, String companyName) {
         return AdminUserSummaryResponse.builder()
                 .id(user.getId())
+                .version(user.getVersion())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())

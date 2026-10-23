@@ -23,6 +23,11 @@ public class User extends SoftDeleteEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private long version = 0;
+
     @Column(nullable = false, length = 100)
     private String email;
 

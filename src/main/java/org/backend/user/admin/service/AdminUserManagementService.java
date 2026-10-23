@@ -24,5 +24,7 @@ public interface AdminUserManagementService {
 
     AdminUserDetailResponse updateUser(Long userId, AdminUpdateUserRequest request);
 
+    AdminUserDetailResponse updateEmailVerification(Long userId, org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest request);
+
     AdminUserDetailResponse updateStatus(Long userId, AdminUpdateUserStatusRequest request);
 }

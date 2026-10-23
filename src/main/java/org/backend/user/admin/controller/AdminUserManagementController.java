@@ -36,6 +36,7 @@ public class AdminUserManagementController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final AdminUserManagementService adminUserManagementService;
+    private final org.backend.audit.AdminAuditRepository auditRepository;
 
     @Operation(summary = "Get users", description = "Search, filter and paginate users for admin")
     @ApiResponses(value = {
@@ -92,7 +93,7 @@ public class AdminUserManagementController {
 
     @Operation(summary = "Update user status", description = "Activate or deactivate a user account")
     @PatchMapping("/{userId}/status")
-    @PreAuthorize("hasAuthority('internal_user_update')")
+    @PreAuthorize("hasAuthority('internal_user_status_update')")
     public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateStatus(
             @PathVariable Long userId,
             @Valid @RequestBody AdminUpdateUserStatusRequest request) {
@@ -101,11 +102,30 @@ public class AdminUserManagementController {
                 "USER_UPDATE_STATUS_SUCCESS"));
     }
 
+    @PatchMapping("/{userId}/email-verification")
+    @PreAuthorize("hasAuthority('internal_user_email_verification_update')")
+    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateEmailVerification(
+            @PathVariable Long userId, @Valid @RequestBody org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(adminUserManagementService.updateEmailVerification(userId, request)));
+    }
+
     private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDirection) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        return PageRequest.of(safePage, safeSize, Sort.by(direction, normalizeSortBy(sortBy)));
+        return PageRequest.of(safePage, safeSize, Sort.by(direction, normalizeSortBy(sortBy)).and(Sort.by(direction, "id")));
+    }
+
+    @GetMapping("/{userId}/status-histories")
+    @PreAuthorize("hasAuthority('internal_user_status_history_read')")
+    public ResponseEntity<ApiResponse<PageResponse<org.backend.audit.AdminAuditEvent>>> statusHistories(
+            @PathVariable Long userId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        if (page < 0 || size < 1 || size > 100) throw new org.backend.common.exception.BadRequestException("Invalid pagination");
+        var result = auditRepository.findAll((root, query, cb) -> cb.and(
+                cb.equal(root.get("targetType"), "USER"), cb.equal(root.get("targetId"), userId),
+                cb.equal(root.get("action"), "USER_STATUS_UPDATE")),
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "occurredAt", "id")));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(result)));
     }
 
     private String normalizeSortBy(String sortBy) {

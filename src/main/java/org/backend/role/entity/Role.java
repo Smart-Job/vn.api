@@ -13,12 +13,16 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.backend.common.entity.SoftDeleteEntity;
 import org.backend.permission.entity.Permission;
+import org.backend.role.enums.SystemRoleCode;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -40,6 +44,11 @@ public class Role extends SoftDeleteEntity {
 
     @Column(nullable = false, length = 100)
     private String name;
+
+    @Setter(AccessLevel.NONE)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "system_code", length = 40, unique = true, updatable = false)
+    private SystemRoleCode systemCode;
 
     @Column(length = 255)
     private String description;

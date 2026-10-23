@@ -1,0 +1,99 @@
+package org.backend.role.service;
+
+import lombok.RequiredArgsConstructor;
+import org.backend.common.exception.ConflictException;
+import org.backend.common.exception.ErrorMessage;
+import org.backend.common.exception.ForbiddenException;
+import org.backend.permission.entity.Permission;
+import org.backend.permission.permissions.AppPermission;
+import org.backend.role.entity.Role;
+import org.backend.role.enums.SystemRoleCode;
+import org.backend.user.entity.User;
+import org.backend.user.enums.UserRole;
+import org.backend.user.repository.UserRepository;
+import org.backend.user.service.UserService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AdminAccessPolicy {
+    /** Keep enough real permissions to restore account/role access through the published APIs. */
+    public static final Set<String> RECOVERY_PERMISSIONS = Set.of(
+            "internal_user_read", "internal_user_update", "internal_user_status_update", "internal_user_assign_role", "internal_user_remove_role",
+            "role_read", "role_create", "role_update", "role_delete", "role_assign_permission", "role_unassign_permission",
+            "permission_read");
+
+    private final AdminMutationLock mutationLock;
+    private final UserService userService;
+    private final UserRepository userRepository;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public User beginMutation(AppPermission requiredPermission) {
+        mutationLock.acquire();
+        return requireAdmin(requiredPermission);
+    }
+
+    public User requireAdmin(AppPermission requiredPermission) {
+        User actor = userService.getCurrentUserLogin();
+        if (actor.getRole() != UserRole.ADMIN || !actor.isActive() || !actor.isEmailVerified()
+                || !permissionNames(actor).contains(requiredPermission.getValue())) {
+            throw new ForbiddenException(ErrorMessage.COMMON_FORBIDDEN);
+        }
+        return actor;
+    }
+
+    public boolean isSuperAdmin(User user) {
+        return user.getRoles() != null && user.getRoles().stream().anyMatch(this::isSuperAdminRole);
+    }
+
+    public boolean isSuperAdminRole(Role role) {
+        return role.getSystemCode() == SystemRoleCode.SUPER_ADMIN;
+    }
+
+    public Set<String> permissionNames(User user) {
+        return user.getRoles().stream().flatMap(role -> role.getPermissions().stream())
+                .map(Permission::getName).collect(Collectors.toSet());
+    }
+
+    public void requireRoleScope(User actor, Role role) {
+        if (isSuperAdminRole(role) && !isSuperAdmin(actor)) {
+            throw new ForbiddenException(ErrorMessage.ROLE_PRIVILEGE_ESCALATION_NOT_ALLOWED);
+        }
+        requirePermissionScope(actor, role.getPermissions());
+    }
+
+    public void requirePermissionScope(User actor, Set<Permission> permissions) {
+        if (isSuperAdmin(actor)) return;
+        Set<String> allowed = permissionNames(actor);
+        if (permissions.stream().map(Permission::getName).anyMatch(name -> !allowed.contains(name))) {
+            throw new ForbiddenException(ErrorMessage.ROLE_PRIVILEGE_ESCALATION_NOT_ALLOWED);
+        }
+    }
+
+    public void requireTargetScope(User actor, User target) {
+        target.getRoles().forEach(role -> requireRoleScope(actor, role));
+    }
+
+    public void requireRecoveryPermissions(Set<Permission> permissions) {
+        if (!permissions.stream().map(Permission::getName).collect(Collectors.toSet()).containsAll(RECOVERY_PERMISSIONS)) {
+            throw new ConflictException(ErrorMessage.ROLE_SUPER_ADMIN_RECOVERY_REQUIRED);
+        }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireRemainingSuperAdmin(User target, boolean nextActive, boolean nextVerified,
+                                          UserRole nextActor, Set<Role> nextRoles) {
+        boolean available = target.getRole() == UserRole.ADMIN && target.isActive() && target.isEmailVerified() && isSuperAdmin(target);
+        boolean remains = nextActor == UserRole.ADMIN && nextActive && nextVerified
+                && nextRoles.stream().anyMatch(this::isSuperAdminRole);
+        if (available && !remains
+                && userRepository.countAvailableSystemAdmins(SystemRoleCode.SUPER_ADMIN, target.getId()) == 0) {
+            throw new ConflictException(ErrorMessage.ROLE_LAST_SUPER_ADMIN_REQUIRED);
+        }
+    }
+}

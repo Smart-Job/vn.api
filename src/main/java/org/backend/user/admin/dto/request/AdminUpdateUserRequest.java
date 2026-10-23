@@ -12,6 +12,10 @@ public class AdminUpdateUserRequest {
     @Size(max = 100, message = "Họ và tên không được vượt quá 100 ký tự")
     private String fullName;
 
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedVersion;
+
     private UserRole role;
 
     private Boolean active;

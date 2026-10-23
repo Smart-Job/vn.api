@@ -11,6 +11,7 @@ import org.backend.permission.permissions.UserPermission;
 import org.backend.permission.repository.PermissionRepository;
 import org.backend.post.permissions.PostPermission;
 import org.backend.role.permissions.RolePermission;
+import org.backend.role.service.AdminMutationLock;
 import org.backend.resume.permissions.ResumePermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +25,11 @@ import java.util.stream.Stream;
 public class PermissionSeedingJob {
 
     private final PermissionRepository permissionRepository;
+    private final AdminMutationLock adminMutationLock;
 
     @Transactional
     public void seedPermissions() {
+        adminMutationLock.acquire();
         for (AppPermission permission : getAllPermissions()) {
             createPermissionIfMissing(permission.getValue());
         }
@@ -48,6 +51,7 @@ public class PermissionSeedingJob {
         return Stream.of(
                         Arrays.stream(UserPermission.values()),
                         Arrays.stream(RolePermission.values()),
+                        Arrays.stream(org.backend.audit.AuditPermission.values()),
                         Arrays.stream(PermissionPermission.values()),
                         Arrays.stream(CompanyPermission.values()),
                         Arrays.stream(ResumePermission.values()),

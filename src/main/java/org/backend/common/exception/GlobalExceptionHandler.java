@@ -134,6 +134,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<Object> handleOptimisticLockingFailure(ObjectOptimisticLockingFailureException exception) {
+        if (exception.getPersistentClassName() != null && exception.getPersistentClassName().endsWith(".User"))
+            return buildErrorResponse(errorMessageLanguage.get(ErrorMessage.USER_MODIFIED.getMessage()), HttpStatus.CONFLICT);
         ErrorMessage error = exception.getPersistentClassName() != null
                 && exception.getPersistentClassName().endsWith(".Interview")
                 ? ErrorMessage.INTERVIEW_MODIFIED : ErrorMessage.APPLICATION_MODIFIED;

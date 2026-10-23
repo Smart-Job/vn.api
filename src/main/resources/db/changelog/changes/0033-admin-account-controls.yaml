@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0033-admin-account-controls
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE users ADD COLUMN version BIGINT NOT NULL DEFAULT 0;
+              INSERT INTO permissions(name, description, created_at, last_modified_at)
+              VALUES ('internal_user_status_update', 'Manage account status', NOW(), NOW()),
+                     ('internal_user_email_verification_update', 'Attest or revoke email verification', NOW(), NOW()),
+                     ('internal_user_status_history_read', 'Read account status history', NOW(), NOW())
+              ON CONFLICT (name) DO NOTHING;
+              INSERT INTO roles_permissions(role_id, permission_id)
+              SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
+              WHERE r.system_code = 'SUPER_ADMIN' AND NOT r.is_deleted
+                AND p.name = 'internal_user_status_update' AND NOT p.is_deleted
+              ON CONFLICT DO NOTHING;

@@ -11,6 +11,9 @@ public enum UserPermission implements AppPermission {
     INTERNAL_USER_READ("internal_user_read"),
     INTERNAL_USER_CREATE("internal_user_create"),
     INTERNAL_USER_UPDATE("internal_user_update"),
+    INTERNAL_USER_STATUS_UPDATE("internal_user_status_update"),
+    INTERNAL_USER_STATUS_HISTORY_READ("internal_user_status_history_read"),
+    INTERNAL_USER_EMAIL_UPDATE("internal_user_email_verification_update"),
     INTERNAL_USER_DELETE("internal_user_delete"),
     INTERNAL_USER_ASSIGN_ROLE("internal_user_assign_role"),
     INTERNAL_USER_REMOVE_ROLE("internal_user_remove_role");

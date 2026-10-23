@@ -63,3 +63,9 @@ databaseChangeLog:
       file: db/changelog/changes/0031-enrich-lookup-values.yaml
   - include:
       file: db/changelog/changes/0032-index-post-search.yaml
+  - include:
+      file: db/changelog/changes/0031-admin-system-roles.yaml
+  - include:
+      file: db/changelog/changes/0032-admin-audit.yaml
+  - include:
+      file: db/changelog/changes/0033-admin-account-controls.yaml

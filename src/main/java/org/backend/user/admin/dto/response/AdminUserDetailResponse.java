@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 public class AdminUserDetailResponse {
 
     private Long id;
+    private long version;
     private String email;
     private String fullName;
     private UserRole role;
@@ -37,6 +38,7 @@ public class AdminUserDetailResponse {
 
         return AdminUserDetailResponse.builder()
                 .id(user.getId())
+                .version(user.getVersion())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())

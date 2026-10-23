@@ -10,4 +10,8 @@ public class AdminUpdateUserStatusRequest {
 
     @NotNull(message = "Trạng thái tài khoản không được để trống")
     private Boolean active;
+    @NotNull @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedVersion;
+    @NotNull
+    private AccountActionReason reasonCode;
 }
