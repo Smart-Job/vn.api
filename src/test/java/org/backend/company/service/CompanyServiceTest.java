@@ -58,13 +58,13 @@ class CompanyServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CompanyServiceImpl(companies, lookups, mock(CompanyVerificationRequestRepository.class),
+        service = new CompanyServiceImpl(mock(org.backend.role.service.AdminAccessPolicy.class), mock(org.backend.audit.AdminAuditService.class), companies, lookups, mock(CompanyVerificationRequestRepository.class),
                 mock(CompanyVerificationHistoryRepository.class), users,
                 new AddressServiceImpl(addressRepository, provinces, wards), mock(CommonFileRepository.class),
-                mock(EmployerPostRepository.class), mock(ApplicationRepository.class));
+                mock(EmployerPostRepository.class), mock(ApplicationRepository.class), mock(CompanyAdminProjection.class));
 
         when(users.getCurrentUserLogin()).thenReturn(employer);
-        when(lookups.findByTypeAndCodeInAndActiveTrue(eq(LookupTypes.COMPANY_ACTIVITY), any()))
+        when(lookups.findForSelection(eq(LookupTypes.COMPANY_ACTIVITY), any()))
                 .thenReturn(List.of(LookupValue.builder().type(LookupTypes.COMPANY_ACTIVITY).code("IT").build()));
         when(provinces.findByCode(HANOI.getCode())).thenReturn(Optional.of(HANOI));
         when(wards.findByCode(BA_DINH.getCode())).thenReturn(Optional.of(BA_DINH));
@@ -78,6 +78,7 @@ class CompanyServiceTest {
         Address foreign = address(99L, "Địa chỉ công ty khác");
         Company company = Company.builder().id(3L).owner(employer).address(own).build();
         when(companies.findByOwnerId(employer.getId())).thenReturn(Optional.of(company));
+        when(companies.findForUpdate(3L)).thenReturn(Optional.of(company));
 
         service.updateCurrentEmployerCompany(request(foreign.getId()));
 
@@ -94,6 +95,7 @@ class CompanyServiceTest {
         Address foreign = address(99L, "Địa chỉ công ty khác");
         Company company = Company.builder().id(3L).owner(employer).build();
         when(companies.findByOwnerId(employer.getId())).thenReturn(Optional.of(company));
+        when(companies.findForUpdate(3L)).thenReturn(Optional.of(company));
 
         service.updateCurrentEmployerCompany(request(foreign.getId()));
 

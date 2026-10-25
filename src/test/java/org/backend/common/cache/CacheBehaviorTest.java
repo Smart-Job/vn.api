@@ -73,7 +73,7 @@ class CacheBehaviorTest {
     }
 
     @Test
-    void lookupCacheNormalizesTypeAndSeparatesLanguages() {
+    void lookupReadsCurrentStateAndSeparatesLanguages() {
         LookupValueRepository repository = mock(LookupValueRepository.class);
         when(repository.findByTypeAndActiveTrueOrderByDisplayOrderAscNameAsc("POST_SKILL"))
                 .thenReturn(List.of(LookupValue.builder().id(1L).type("POST_SKILL")
@@ -91,7 +91,9 @@ class CacheBehaviorTest {
             assertEquals("English", service.getActiveValues(" POST_SKILL ").getFirst().getName());
             LocaleContextHolder.setLocale(Locale.forLanguageTag("vi"));
             assertEquals("Tiếng Việt", service.getActiveValues("post_skill").getFirst().getName());
-            verify(repository, times(2)).findByTypeAndActiveTrueOrderByDisplayOrderAscNameAsc("POST_SKILL");
+            when(repository.findByTypeAndActiveTrueOrderByDisplayOrderAscNameAsc("POST_SKILL")).thenReturn(List.of());
+            org.junit.jupiter.api.Assertions.assertTrue(service.getActiveValues("POST_SKILL").isEmpty(), "Retirement must be visible without a stale cache");
+            verify(repository, times(4)).findByTypeAndActiveTrueOrderByDisplayOrderAscNameAsc("POST_SKILL");
         }
     }
 

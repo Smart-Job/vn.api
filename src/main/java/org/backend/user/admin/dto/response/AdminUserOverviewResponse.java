@@ -23,4 +23,6 @@ public class AdminUserOverviewResponse {
     private Map<ApplicationStatus, Long> submittedApplicationsByStatus;
     private Map<ApplicationStatus, Long> receivedApplicationsByStatus;
     private Map<PostStatus, Long> postsByStatus;
+    private java.time.Instant generatedAt;
+    private Map<String,AdminUserRelatedResource> relatedResources;
 }

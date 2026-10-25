@@ -18,6 +18,10 @@ public interface AdminUserManagementService {
             Boolean emailVerified,
             Pageable pageable);
 
+    PageResponse<AdminUserSummaryResponse> getUsers(String keyword, UserRole role, Boolean active,
+            Boolean emailVerified, java.time.Instant createdFrom, java.time.Instant createdTo,
+            java.time.Instant lastLoginFrom, java.time.Instant lastLoginTo, Pageable pageable);
+
     AdminUserDetailResponse getUserById(Long userId);
 
     AdminUserOverviewResponse getUserOverview(Long userId);

@@ -10,6 +10,13 @@ import java.util.List;
 
 public interface EmployerPostRepository extends JpaRepository<EmployerPost, Long>, JpaSpecificationExecutor<EmployerPost> {
 
+    @Query("select p.company.id from EmployerPost p where p.id = :id")
+    java.util.Optional<Long> findCompanyId(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from EmployerPost p where p.id = :id")
+    java.util.Optional<EmployerPost> findForUpdate(@Param("id") Long id);
+
     long countByEmployer_Id(Long employerId);
 
     long countByCompany_Id(Long companyId);

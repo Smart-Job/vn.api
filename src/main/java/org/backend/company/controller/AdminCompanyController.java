@@ -1,5 +1,6 @@
 package org.backend.company.controller;
 
+import org.backend.company.dto.request.admin.AdminUpdateCompanyRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -7,7 +8,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
-import org.backend.company.dto.request.UpdateCompanyRequest;
 import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
@@ -86,16 +86,16 @@ public class AdminCompanyController {
 
     @Operation(summary = "Update company", description = "Update company profile for admin")
     @PatchMapping("/{companyId}")
-    @PreAuthorize("hasAuthority('company_verification_review')")
+    @PreAuthorize("hasAuthority('company_profile_update')")
     public ResponseEntity<ApiResponse<AdminCompanyDetailResponse>> updateCompany(
             @PathVariable Long companyId,
-            @Valid @RequestBody UpdateCompanyRequest request) {
+            @Valid @RequestBody AdminUpdateCompanyRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 companyService.updateAdminCompany(companyId, request),
                 "COMPANY_UPDATE_SUCCESS"));
     }
 
-    @Operation(summary = "Update company verification status", description = "Update company verification status directly")
+    @Operation(summary = "Update company verification status", description = "Revoke VERIFIED to REJECTED only; requires expectedVersion and a nonblank note. Approve through a verification request.")
     @PatchMapping("/{companyId}/verification-status")
     @PreAuthorize("hasAuthority('company_verification_review')")
     public ResponseEntity<ApiResponse<AdminCompanyDetailResponse>> updateVerificationStatus(

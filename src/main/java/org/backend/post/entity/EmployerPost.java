@@ -39,6 +39,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "employer_posts")
 public class EmployerPost extends SoftDeleteEntity {
 
@@ -119,11 +120,14 @@ public class EmployerPost extends SoftDeleteEntity {
     @Column(nullable = false, length = 30)
     private PostStatus status = PostStatus.DRAFT;
 
-    public boolean isOpenForApplications(Instant now) {
-        return status == PostStatus.ACTIVE
+    public boolean isPubliclyVisible(Instant now) {
+        return status != PostStatus.DRAFT
                 && (activeDate == null || !activeDate.isAfter(now))
-                && (expireDate == null || expireDate.isAfter(now))
-                && company != null
-                && company.getVerificationStatus() == CompanyVerificationStatus.VERIFIED;
+                && company != null && company.getVerificationStatus() == CompanyVerificationStatus.VERIFIED;
+    }
+
+    public boolean isOpenForApplications(Instant now) {
+        return isPubliclyVisible(now) && status == PostStatus.ACTIVE
+                && (expireDate == null || expireDate.isAfter(now));
     }
 }

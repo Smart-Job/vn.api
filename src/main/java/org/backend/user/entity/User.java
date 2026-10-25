@@ -5,6 +5,7 @@ import lombok.*;
 import org.backend.common.entity.SoftDeleteEntity;
 import org.backend.role.entity.Role;
 import org.backend.user.enums.UserRole;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -16,17 +17,13 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User extends SoftDeleteEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Version
-    @Column(nullable = false)
-    @Builder.Default
-    private long version = 0;
 
     @Column(nullable = false, length = 100)
     private String email;

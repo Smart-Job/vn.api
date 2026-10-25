@@ -14,7 +14,7 @@ public class AdminMutationLock {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void acquire() {
-        entityManager.createNativeQuery("SELECT lock_name FROM admin_security_guard WHERE lock_name = 'ADMIN_RBAC' FOR UPDATE")
+        entityManager.createNativeQuery("SELECT pg_advisory_xact_lock(72787468490754)")
                 .getSingleResult();
         // Refresh state loaded before waiting (e.g. by authentication). Call this before any entity changes.
         entityManager.clear();

@@ -18,6 +18,7 @@ import java.util.List;
 public class AdminCompanyDetailResponse {
 
     private Long id;
+    private long version;
     private Long ownerUserId;
     private String ownerEmail;
     private String ownerFullName;
@@ -36,10 +37,12 @@ public class AdminCompanyDetailResponse {
     private String phone;
     private AddressResponse address;
     private String logoUrl;
+    private Long logoFileId;
     private boolean noLogo;
     private String description;
     private String employeeBenefits;
     private List<String> imageUrls;
+    private List<Long> imageFileIds;
     private CompanyVerificationStatus verificationStatus;
     private String verificationNote;
     private Long latestVerificationRequestId;
@@ -50,12 +53,18 @@ public class AdminCompanyDetailResponse {
     private Instant updatedAt;
 
     public static AdminCompanyDetailResponse from(Company company, CompanyVerificationRequest latestRequest) {
-        return from(company, latestRequest, null);
+        return from(company, latestRequest, 0L, null);
     }
 
     public static AdminCompanyDetailResponse from(Company company, CompanyVerificationRequest latestRequest, String verificationNote) {
+        return from(company, latestRequest, 0L, verificationNote);
+    }
+
+    public static AdminCompanyDetailResponse from(Company company, CompanyVerificationRequest latestRequest,
+                                                   long version, String verificationNote) {
         return AdminCompanyDetailResponse.builder()
                 .id(company.getId())
+                .version(version)
                 .ownerUserId(company.getOwner() == null ? null : company.getOwner().getId())
                 .ownerEmail(company.getOwner() == null ? null : company.getOwner().getEmail())
                 .ownerFullName(company.getOwner() == null ? null : company.getOwner().getFullName())
@@ -74,10 +83,12 @@ public class AdminCompanyDetailResponse {
                 .phone(company.getPhone())
                 .address(AddressResponse.from(company.getAddress()))
                 .logoUrl(FileUrlResolver.absolute(company.getLogoUrl()))
+                .logoFileId(company.getLogoFileId())
                 .noLogo(company.isNoLogo())
                 .description(company.getDescription())
                 .employeeBenefits(company.getEmployeeBenefits())
                 .imageUrls(FileUrlResolver.absolute(company.getImageUrls()))
+                .imageFileIds(company.getImageFileIds() == null ? List.of() : List.copyOf(company.getImageFileIds()))
                 .verificationStatus(company.getVerificationStatus())
                 .verificationNote(verificationNote)
                 .latestVerificationRequestId(latestRequest == null ? null : latestRequest.getId())

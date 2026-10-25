@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 public class RoleResponse {
 
     private Long id;
+    private long version;
     private String name;
     private SystemRoleCode systemCode;
     private String description;
@@ -23,7 +24,7 @@ public class RoleResponse {
     private Instant updatedAt;
     private Set<PermissionResponse> permissions;
 
-    public static RoleResponse from(Role role) {
+    public static RoleResponse from(Role role, SystemRoleCode systemCode) {
         Set<PermissionResponse> permissions = role.getPermissions() == null
                 ? Set.of()
                 : role.getPermissions().stream()
@@ -32,8 +33,9 @@ public class RoleResponse {
 
         return RoleResponse.builder()
                 .id(role.getId())
+                .version(org.backend.role.service.AdminRoleReadToken.of(role))
                 .name(role.getName())
-                .systemCode(role.getSystemCode())
+                .systemCode(systemCode)
                 .description(role.getDescription())
                 .defaultRole(role.isDefaultRole())
                 .createdAt(role.getCreatedAt())

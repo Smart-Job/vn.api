@@ -1,7 +1,14 @@
 package org.backend.company.service.impl;
 
+import org.backend.audit.AdminAuditService;
+import org.backend.role.service.AdminAccessPolicy;
+import org.backend.company.permissions.CompanyPermission;
+import org.backend.company.dto.request.admin.AdminUpdateCompanyRequest;
+import org.backend.company.dto.response.admin.AdminCompanyVerificationDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.backend.lookup.service.LookupReferences;
 import org.backend.address.entity.Address;
 import org.backend.address.entity.Province;
 import org.backend.address.entity.Ward;
@@ -39,6 +46,7 @@ import org.backend.company.repository.CompanyRepository;
 import org.backend.company.repository.CompanyVerificationHistoryRepository;
 import org.backend.company.repository.CompanyVerificationRequestRepository;
 import org.backend.company.service.CompanyService;
+import org.backend.company.service.CompanyAdminProjection;
 import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
@@ -56,6 +64,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
@@ -72,6 +81,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CompanyServiceImpl implements CompanyService {
 
+    private final AdminAccessPolicy access;
+    private final AdminAuditService audit;
     private final CompanyRepository companyRepository;
     private final LookupValueRepository lookupValueRepository;
     private final CompanyVerificationRequestRepository verificationRequestRepository;
@@ -81,6 +92,7 @@ public class CompanyServiceImpl implements CompanyService {
     private final CommonFileRepository commonFileRepository;
     private final EmployerPostRepository employerPostRepository;
     private final ApplicationRepository applicationRepository;
+    private final CompanyAdminProjection adminProjection;
 
     @Override
     @Transactional
@@ -92,7 +104,7 @@ public class CompanyServiceImpl implements CompanyService {
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyResponse updateCurrentEmployerCompany(UpdateCompanyRequest request) {
-        Company company = getOrCreateCurrentEmployerCompany();
+        Company company = lockCompany(getOrCreateCurrentEmployerCompany().getId());
         return CompanyResponse.from(updateCompanyProfile(company, request));
     }
 
@@ -105,6 +117,7 @@ public class CompanyServiceImpl implements CompanyService {
             Long ownerUserId,
             Long provinceCode,
             Pageable pageable) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         Page<AdminCompanySummaryResponse> companies = companyRepository
                 .findAll(buildCompanySearchSpec(keyword, verificationStatus, companyType, ownerUserId, provinceCode), pageable)
                 .map(AdminCompanySummaryResponse::from);
@@ -113,26 +126,28 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AdminCompanyDetailResponse getAdminCompanyById(Long companyId) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         Company company = getCompanyWithOwnerAndAddress(companyId);
         CompanyVerificationRequest latestRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(company.getId())
                 .orElse(null);
 
-        return AdminCompanyDetailResponse.from(company, latestRequest);
+        return adminCompanyResponse(company, latestRequest);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AdminCompanyOverviewResponse getAdminCompanyOverview(Long companyId) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         Company company = getCompanyWithOwnerAndAddress(companyId);
         CompanyVerificationRequest latestRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(company.getId())
                 .orElse(null);
 
         return AdminCompanyOverviewResponse.builder()
-                .company(AdminCompanyDetailResponse.from(company, latestRequest))
+                .company(adminCompanyResponse(company, latestRequest))
                 .postCount(employerPostRepository.countByCompany_Id(companyId))
                 .applicationCount(applicationRepository.countByPost_Company_Id(companyId))
                 .postsByStatus(toPostStatusMap(employerPostRepository.countByStatusForCompany(companyId)))
@@ -143,14 +158,25 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
-    public AdminCompanyDetailResponse updateAdminCompany(Long companyId, UpdateCompanyRequest request) {
-        Company company = getCompanyWithOwnerAndAddress(companyId);
+    public AdminCompanyDetailResponse updateAdminCompany(Long companyId, AdminUpdateCompanyRequest request) {
+        User actor = access.beginMutation(CompanyPermission.COMPANY_PROFILE_UPDATE);
+        Company company = lockAdminCompany(companyId);
+        requireVersion(adminProjection.company(companyId).version(), request.getExpectedVersion());
+        if ((company.getVerificationStatus() == CompanyVerificationStatus.VERIFIED
+                || company.getVerificationStatus() == CompanyVerificationStatus.PENDING)
+                && legalIdentityChanged(company, request)) {
+            throw new ConflictException("Resolve or revoke verification before changing company legal identity");
+        }
+        Map<String, Object> before = companyState(company);
         Company savedCompany = updateCompanyProfile(company, request);
+        companyRepository.flush();
+        adminProjection.refreshCompany(savedCompany);
+        audit.record(actor, "COMPANY_PROFILE_UPDATE", "COMPANY", companyId, before, companyState(savedCompany));
         CompanyVerificationRequest latestRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDesc(savedCompany.getId())
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(savedCompany.getId())
                 .orElse(null);
 
-        return AdminCompanyDetailResponse.from(savedCompany, latestRequest);
+        return adminCompanyResponse(savedCompany, latestRequest);
     }
 
     @Override
@@ -159,15 +185,29 @@ public class CompanyServiceImpl implements CompanyService {
     public AdminCompanyDetailResponse updateAdminCompanyVerificationStatus(
             Long companyId,
             AdminUpdateCompanyVerificationStatusRequest request) {
-        Company company = getCompanyWithOwnerAndAddress(companyId);
-        company.setVerificationStatus(request.getVerificationStatus());
-
-        Company savedCompany = companyRepository.save(company);
+        User actor = access.beginMutation(CompanyPermission.COMPANY_VERIFICATION_REVIEW);
+        Company company = lockAdminCompany(companyId);
+        requireVersion(adminProjection.company(companyId).version(), request.getExpectedVersion());
+        if (company.getVerificationStatus() != CompanyVerificationStatus.VERIFIED
+                || request.getVerificationStatus() != CompanyVerificationStatus.REJECTED) {
+            throw new ConflictException("Only VERIFIED to REJECTED is allowed; approve or reject a pending dossier instead");
+        }
+        String note = requiredNote(request.getNote());
+        if (verificationRequestRepository.existsByCompanyIdAndStatus(companyId, CompanyVerificationRequestStatus.PENDING)) {
+            throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_PENDING);
+        }
+        Map<String, Object> before = companyState(company);
+        company.setVerificationStatus(CompanyVerificationStatus.REJECTED);
+        Company savedCompany = companyRepository.saveAndFlush(company);
+        adminProjection.refreshCompany(savedCompany);
+        Map<String, Object> after = new java.util.LinkedHashMap<>(companyState(savedCompany));
+        after.put("note", note);
+        audit.record(actor, "COMPANY_VERIFICATION_REVOKE", "COMPANY", companyId, before, after);
         CompanyVerificationRequest latestRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDesc(savedCompany.getId())
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(savedCompany.getId())
                 .orElse(null);
 
-        return AdminCompanyDetailResponse.from(savedCompany, latestRequest);
+        return adminCompanyResponse(savedCompany, latestRequest);
     }
 
     private Company updateCompanyProfile(Company company, UpdateCompanyRequest request) {
@@ -178,11 +218,11 @@ public class CompanyServiceImpl implements CompanyService {
 
         List<String> activityFieldCodes = normalizeCodeList(request.getActivityFieldCodes());
         String mainActivityCode = normalizeCode(request.getMainActivityCode());
-        validateLookupCodes(activityFieldCodes, mainActivityCode);
+        validateLookupCodes(activityFieldCodes, mainActivityCode, company);
         String market = normalizeOptionalCode(request.getMarket());
         String targetCustomers = normalizeOptionalCode(request.getTargetCustomers());
-        validateOptionalLookupCode(LookupTypes.COMPANY_MARKET, market, ErrorMessage.COMPANY_MARKET_INVALID);
-        validateOptionalLookupCode(LookupTypes.COMPANY_TARGET_CUSTOMER, targetCustomers, ErrorMessage.COMPANY_TARGET_CUSTOMER_INVALID);
+        validateOptionalLookupCode(LookupTypes.COMPANY_MARKET, market, company.getMarket(), ErrorMessage.COMPANY_MARKET_INVALID);
+        validateOptionalLookupCode(LookupTypes.COMPANY_TARGET_CUSTOMER, targetCustomers, company.getTargetCustomers(), ErrorMessage.COMPANY_TARGET_CUSTOMER_INVALID);
 
         CommonFile logoFile = request.isNoLogo()
                 ? null
@@ -217,7 +257,8 @@ public class CompanyServiceImpl implements CompanyService {
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public CompanyVerificationRequestResponse submitBusinessRegistration(SubmitCompanyVerificationRequest request) {
-        Company company = getOrCreateCurrentEmployerCompany();
+        // Serialize submission with Admin decisions without changing the Employer API contract.
+        Company company = lockCompany(getOrCreateCurrentEmployerCompany().getId());
         ensureCompanyProfileCompleted(company);
         CommonFile businessRegistrationFile = requireFile(
                 request.getBusinessRegistrationDocumentFileId(),
@@ -236,42 +277,46 @@ public class CompanyServiceImpl implements CompanyService {
 
         company.setVerificationStatus(CompanyVerificationStatus.PENDING);
         companyRepository.save(company);
-
+        verificationRequestRepository.flush();
+        companyRepository.flush();
         return CompanyVerificationRequestResponse.from(verificationRequest);
     }
 
     @Override
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
-    public CompanyVerificationRequestResponse approveCompanyVerificationRequest(Long requestId, ApproveCompanyVerificationRequest request) {
+    public AdminCompanyVerificationRequestResponse approveCompanyVerificationRequest(Long requestId, ApproveCompanyVerificationRequest request) {
         return reviewCompanyVerificationRequest(
                 requestId,
                 CompanyVerificationRequestStatus.APPROVED,
                 CompanyVerificationStatus.VERIFIED,
                 null,
-                request == null ? null : request.getNote());
+                request == null ? null : request.getNote(),
+                request == null ? null : request.getExpectedVersion());
     }
 
     @Override
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
-    public CompanyVerificationRequestResponse rejectCompanyVerificationRequest(Long requestId, RejectCompanyVerificationRequest request) {
+    public AdminCompanyVerificationRequestResponse rejectCompanyVerificationRequest(Long requestId, RejectCompanyVerificationRequest request) {
         return reviewCompanyVerificationRequest(
                 requestId,
                 CompanyVerificationRequestStatus.REJECTED,
                 CompanyVerificationStatus.REJECTED,
                 normalize(request.getRejectionReason()),
-                normalizeOptional(request.getNote()));
+                normalizeOptional(request.getNote()),
+                request.getExpectedVersion());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CompanyVerificationHistoryResponse> getCompanyVerificationRequestHistories(Long requestId) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         if (!verificationRequestRepository.existsById(requestId)) {
             throw new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND);
         }
 
-        return verificationHistoryRepository.findByVerificationRequestIdOrderByReviewedAtDesc(requestId)
+        return verificationHistoryRepository.findByVerificationRequestIdOrderByReviewedAtDescIdDesc(requestId)
                 .stream()
                 .map(CompanyVerificationHistoryResponse::from)
                 .toList();
@@ -280,11 +325,12 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional(readOnly = true)
     public List<CompanyVerificationHistoryResponse> getCompanyVerificationHistories(Long companyId) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         if (!companyRepository.existsById(companyId)) {
             throw new ResourceNotFoundException(ErrorMessage.COMMON_RESOURCE_NOT_FOUND);
         }
 
-        return verificationHistoryRepository.findByCompanyIdOrderByReviewedAtDesc(companyId)
+        return verificationHistoryRepository.findByCompanyIdOrderByReviewedAtDescIdDesc(companyId)
                 .stream()
                 .map(CompanyVerificationHistoryResponse::from)
                 .toList();
@@ -292,7 +338,7 @@ public class CompanyServiceImpl implements CompanyService {
 
     private CompanyResponse toCompanyResponse(Company company) {
         CompanyVerificationRequestResponse latestVerificationRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDesc(company.getId())
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(company.getId())
                 .map(CompanyVerificationRequestResponse::from)
                 .orElse(null);
         return CompanyResponse.from(company, latestVerificationRequest);
@@ -360,21 +406,43 @@ public class CompanyServiceImpl implements CompanyService {
         };
     }
 
-    private CompanyVerificationRequestResponse reviewCompanyVerificationRequest(
+    private AdminCompanyVerificationRequestResponse reviewCompanyVerificationRequest(
             Long requestId,
             CompanyVerificationRequestStatus newRequestStatus,
             CompanyVerificationStatus newCompanyStatus,
             String rejectionReason,
-            String note) {
-        User reviewer = userService.getCurrentUserLogin();
-        CompanyVerificationRequest verificationRequest = verificationRequestRepository.findById(requestId)
+            String note,
+            Long expectedVersion) {
+        User reviewer = access.beginMutation(CompanyPermission.COMPANY_VERIFICATION_REVIEW);
+        Long companyId = verificationRequestRepository.findCompanyId(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
-
-        if (verificationRequest.getStatus() != CompanyVerificationRequestStatus.PENDING) {
-            throw new BadRequestException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
+        Company company = lockAdminCompany(companyId);
+        CompanyVerificationRequest verificationRequest = verificationRequestRepository.findForUpdate(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
+        adminProjection.refreshRequest(verificationRequest);
+        long requestVersion = adminProjection.request(requestId).version();
+        requireVersion(requestVersion, expectedVersion);
+        if (verificationRequest.getStatus() != CompanyVerificationRequestStatus.PENDING
+                || company.getVerificationStatus() != CompanyVerificationStatus.PENDING) {
+            throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
         }
-
-        Company company = verificationRequest.getCompany();
+        var latest = verificationRequestRepository.findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(companyId)
+                .orElseThrow(() -> new ConflictException("No current verification dossier"));
+        if (!requestId.equals(latest.getId())) throw new ConflictException("Only the latest pending dossier can be reviewed");
+        if (newRequestStatus == CompanyVerificationRequestStatus.APPROVED) {
+            access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
+            CommonFile document = requireFile(verificationRequest.getBusinessRegistrationDocumentFileId(), Set.of(FileType.BUSINESS_REGISTRATION));
+            if (document.getOwnerUserId() == null || company.getOwner() == null
+                    || !document.getOwnerUserId().equals(company.getOwner().getId())) {
+                throw new BadRequestException("Verification document must belong to the company owner");
+            }
+        } else {
+            rejectionReason = requiredNote(rejectionReason);
+        }
+        if (note != null && note.length() > 500) throw new BadRequestException("Note must not exceed 500 characters");
+        Map<String, Object> before = new java.util.LinkedHashMap<>(companyState(company));
+        before.put("requestStatus", verificationRequest.getStatus());
+        before.put("requestVersion", requestVersion);
         CompanyVerificationRequestStatus previousRequestStatus = verificationRequest.getStatus();
         CompanyVerificationStatus previousCompanyStatus = company.getVerificationStatus();
         Instant reviewedAt = Instant.now();
@@ -387,7 +455,7 @@ public class CompanyServiceImpl implements CompanyService {
         CompanyVerificationRequest savedRequest = verificationRequestRepository.save(verificationRequest);
         companyRepository.save(company);
 
-        CompanyVerificationHistory history = verificationHistoryRepository.save(CompanyVerificationHistory.builder()
+        verificationHistoryRepository.save(CompanyVerificationHistory.builder()
                 .verificationRequest(savedRequest)
                 .company(company)
                 .reviewer(reviewer)
@@ -401,7 +469,100 @@ public class CompanyServiceImpl implements CompanyService {
                 .reviewedAt(reviewedAt)
                 .build());
 
-        return CompanyVerificationRequestResponse.from(savedRequest, history);
+        verificationRequestRepository.flush();
+        companyRepository.flush();
+        verificationHistoryRepository.flush();
+        adminProjection.refreshCompany(company);
+        adminProjection.refreshRequest(savedRequest);
+        Map<String, Object> after = new java.util.LinkedHashMap<>(companyState(company));
+        after.put("requestStatus", savedRequest.getStatus());
+        after.put("requestVersion", adminProjection.request(requestId).version());
+        after.put("companyId", companyId);
+        after.put("documentFileId", savedRequest.getBusinessRegistrationDocumentFileId());
+        after.put("note", normalizeOptional(note));
+        after.put("rejectionReason", rejectionReason);
+        audit.record(reviewer, "COMPANY_VERIFICATION_" + newRequestStatus.name(), "COMPANY_VERIFICATION_REQUEST", requestId, before, after);
+        return adminRequestResponse(savedRequest);
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<AdminCompanyVerificationRequestResponse> getAdminVerificationRequests(
+            CompanyVerificationRequestStatus status, Long companyId, String keyword, Pageable pageable) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
+        Specification<CompanyVerificationRequest> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (companyId != null) predicates.add(cb.equal(root.get("company").get("id"), companyId));
+            if (StringUtils.hasText(keyword)) {
+                String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(cb.like(cb.lower(root.get("company").get("name")), pattern),
+                        cb.like(cb.lower(root.get("company").get("taxCode")), pattern)));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return PageResponse.from(verificationRequestRepository.findAll(spec, pageable).map(this::adminRequestResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AdminCompanyVerificationDetailResponse getAdminVerificationRequest(Long requestId) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
+        var request = verificationRequestRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
+        return AdminCompanyVerificationDetailResponse.builder()
+                .company(getAdminCompanyById(request.getCompany().getId()))
+                .verificationRequest(adminRequestResponse(request))
+                .histories(getCompanyVerificationRequestHistories(requestId)).build();
+    }
+
+    private Company lockCompany(Long companyId) {
+        Company company = companyRepository.findForUpdate(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMMON_RESOURCE_NOT_FOUND));
+        adminProjection.refreshCompany(company);
+        return company;
+    }
+
+    private Company lockAdminCompany(Long companyId) {
+        Company company = lockCompany(companyId);
+        adminProjection.lockContent(company);
+        return company;
+    }
+
+    private AdminCompanyDetailResponse adminCompanyResponse(Company company, CompanyVerificationRequest latestRequest) {
+        var metadata = adminProjection.company(company.getId());
+        return AdminCompanyDetailResponse.from(company, latestRequest, metadata.version(), metadata.verificationNote());
+    }
+
+    private AdminCompanyVerificationRequestResponse adminRequestResponse(CompanyVerificationRequest request) {
+        return AdminCompanyVerificationRequestResponse.from(request, adminProjection.request(request.getId()));
+    }
+
+    private void requireVersion(long version, Long expected) {
+        if (expected == null || expected < 0) throw new BadRequestException("expectedVersion is required and must be nonnegative");
+        if (expected != version) throw new ConflictException(ErrorMessage.COMPANY_MODIFIED);
+    }
+
+    private String requiredNote(String note) {
+        if (!StringUtils.hasText(note) || note.length() > 500) throw new BadRequestException("A reason of 1 to 500 characters is required");
+        return note.trim();
+    }
+
+    private Map<String, Object> companyState(Company company) {
+        return org.backend.company.service.AdminCompanyAuditSnapshot.of(company,
+                adminProjection.company(company.getId()).version());
+    }
+
+    private boolean legalIdentityChanged(Company company, UpdateCompanyRequest request) {
+        if (company.getCompanyType() != request.getCompanyType()
+                || !java.util.Objects.equals(company.getTaxCode(), normalizeOptional(request.getTaxCode()))
+                || !java.util.Objects.equals(company.getName(), normalizeOptional(request.getName()))) return true;
+        Address address = company.getAddress();
+        var requestedAddress = request.getAddress();
+        if (address == null || requestedAddress == null) return address != null || requestedAddress != null;
+        return !java.util.Objects.equals(address.getDetailAddress(), normalizeOptional(requestedAddress.getDetailAddress()))
+                || !java.util.Objects.equals(address.getProvince() == null ? null : address.getProvince().getCode(), requestedAddress.getProvinceCode())
+                || !java.util.Objects.equals(address.getWard() == null ? null : address.getWard().getCode(), requestedAddress.getWardCode());
     }
 
     private Company getOrCreateCurrentEmployerCompany() {
@@ -421,29 +582,16 @@ public class CompanyServiceImpl implements CompanyService {
         return user;
     }
 
-    private void validateLookupCodes(List<String> activityFieldCodes, String mainActivityCode) {
-        if (!activityFieldCodes.contains(mainActivityCode)) {
-            throw new BadRequestException(ErrorMessage.COMPANY_MAIN_ACTIVITY_NOT_IN_ACTIVITY_FIELDS);
-        }
-
-        Set<String> activeCodes = lookupValueRepository
-                .findByTypeAndCodeInAndActiveTrue(LookupTypes.COMPANY_ACTIVITY, activityFieldCodes)
-                .stream()
-                .map(LookupValue::getCode)
-                .collect(Collectors.toSet());
-        if (activeCodes.size() != activityFieldCodes.size()) {
-            throw new BadRequestException(ErrorMessage.COMPANY_ACTIVITY_FIELD_INVALID);
-        }
+    private void validateLookupCodes(List<String> selected, String main, Company company) {
+        if (!selected.contains(main)) throw new BadRequestException(ErrorMessage.COMPANY_MAIN_ACTIVITY_NOT_IN_ACTIVITY_FIELDS);
+        LookupReferences.validate(lookupValueRepository, LookupTypes.COMPANY_ACTIVITY, selected,
+                company.getId() == null ? List.of() : company.getActivityFieldCodes(), ErrorMessage.COMPANY_ACTIVITY_FIELD_INVALID);
+        LookupReferences.validate(lookupValueRepository, LookupTypes.COMPANY_ACTIVITY, LookupReferences.single(main),
+                company.getId() == null ? List.of() : LookupReferences.single(company.getMainActivityCode()), ErrorMessage.COMPANY_ACTIVITY_FIELD_INVALID);
     }
 
-    private void validateOptionalLookupCode(String type, String code, ErrorMessage errorMessage) {
-        if (code == null) {
-            return;
-        }
-
-        if (lookupValueRepository.findByTypeAndCodeInAndActiveTrue(type, List.of(code)).isEmpty()) {
-            throw new BadRequestException(errorMessage);
-        }
+    private void validateOptionalLookupCode(String type, String code, String previous, ErrorMessage error) {
+        LookupReferences.validate(lookupValueRepository, type, LookupReferences.single(code), LookupReferences.single(previous), error);
     }
 
     private CommonFile validateOptionalFile(Long fileId, Set<FileType> allowedTypes) {

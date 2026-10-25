@@ -51,6 +51,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
+    private final org.backend.post.service.PostPublicationPolicy publication;
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final EmployerPostRepository postRepository;
@@ -87,7 +88,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Transactional
     public ApplicationResponse submit(Long postId, SubmitApplicationRequest request) {
         User candidate = userService.getCurrentUserLogin();
-        EmployerPost post = publicPost(postId);
+        EmployerPost post = publication.lockPost(postId);
+        if (!post.isPubliclyVisible(Instant.now()) || !publication.isContentCurrent(post)) throw new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND);
         Application latest = latestApplication(postId, candidate.getId());
         Instant now = Instant.now();
         ApplyIneligibleReason reason = ineligibleReason(post, latest, now);
@@ -225,7 +227,7 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     private EmployerPost publicPost(Long postId) {
         return postRepository.findById(postId)
-                .filter(post -> post.getStatus() != PostStatus.DRAFT)
+                .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
     }
 

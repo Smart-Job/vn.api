@@ -12,6 +12,10 @@ import java.util.Set;
 @Setter
 public class UpdateRoleRequest {
 
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedVersion;
+
     @NotBlank(message = "ROLE_VALID_NAME_REQUIRED")
     @Size(max = 100, message = "ROLE_VALID_NAME_MAX_100")
     private String name;

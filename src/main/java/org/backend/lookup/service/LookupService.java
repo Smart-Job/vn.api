@@ -7,4 +7,5 @@ import java.util.List;
 public interface LookupService {
 
     List<LookupValueResponse> getActiveValues(String type);
+    List<LookupValueResponse> resolveReferences(String type, List<String> codes);
 }

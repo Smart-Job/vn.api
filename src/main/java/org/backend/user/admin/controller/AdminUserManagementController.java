@@ -51,6 +51,10 @@ public class AdminUserManagementController {
             @RequestParam(required = false) UserRole role,
             @RequestParam(required = false) Boolean active,
             @RequestParam(required = false) Boolean emailVerified,
+            @RequestParam(required = false) java.time.Instant createdFrom,
+            @RequestParam(required = false) java.time.Instant createdTo,
+            @RequestParam(required = false) java.time.Instant lastLoginFrom,
+            @RequestParam(required = false) java.time.Instant lastLoginTo,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -58,7 +62,8 @@ public class AdminUserManagementController {
         Pageable pageable = buildPageable(page, size, sortBy, sortDirection);
 
         return ResponseEntity.ok(ApiResponse.success(
-                adminUserManagementService.getUsers(keyword, role, active, emailVerified, pageable),
+                adminUserManagementService.getUsers(keyword, role, active, emailVerified,
+                        createdFrom, createdTo, lastLoginFrom, lastLoginTo, pageable),
                 "USER_LIST_SUCCESS"));
     }
 
@@ -113,7 +118,10 @@ public class AdminUserManagementController {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Sort.Direction direction = "asc".equalsIgnoreCase(sortDirection) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        return PageRequest.of(safePage, safeSize, Sort.by(direction, normalizeSortBy(sortBy)).and(Sort.by(direction, "id")));
+        String field=normalizeSortBy(sortBy);
+        Sort sort=Sort.by(direction,field);
+        if(!"id".equals(field))sort=sort.and(Sort.by(direction,"id"));
+        return PageRequest.of(safePage, safeSize,sort);
     }
 
     @GetMapping("/{userId}/status-histories")
@@ -133,7 +141,7 @@ public class AdminUserManagementController {
             return "createdAt";
         }
         return switch (sortBy) {
-            case "email", "fullName", "role", "active", "emailVerified", "lastLoginAt", "createdAt", "lastModifiedAt" -> sortBy;
+            case "id", "email", "fullName", "role", "active", "emailVerified", "lastLoginAt", "createdAt", "lastModifiedAt" -> sortBy;
             case "updatedAt" -> "lastModifiedAt";
             default -> "createdAt";
         };

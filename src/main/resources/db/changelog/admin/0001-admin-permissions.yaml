@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: admin-permission-catalog-2026-10-24
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO permissions(name, description, created_at, last_modified_at)
+              VALUES ('admin_audit_read', 'Read Admin audit events', NOW(), NOW()),
+                     ('company_profile_update', 'Update company profile independently of review', NOW(), NOW()),
+                     ('internal_user_status_update', 'Manage account status', NOW(), NOW()),
+                     ('internal_user_email_verification_update', 'Attest or revoke email verification', NOW(), NOW()),
+                     ('internal_user_status_history_read', 'Read account status history', NOW(), NOW()),
+                     ('lookup_admin_read', 'Read Admin lookup values', NOW(), NOW()),
+                     ('lookup_admin_manage', 'Manage Admin lookup values', NOW(), NOW()),
+                     ('post_admin_review', 'Review employer posts', NOW(), NOW()),
+                     ('post_admin_moderate', 'Moderate employer posts', NOW(), NOW())
+              ON CONFLICT (name) DO NOTHING;
+              -- Grants remain in roles_permissions and require an explicit reviewed assignment.

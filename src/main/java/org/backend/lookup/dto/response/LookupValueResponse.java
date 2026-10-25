@@ -18,6 +18,7 @@ public class LookupValueResponse implements java.io.Serializable {
     private String name;
     private String description;
     private Integer displayOrder;
+    private boolean active;
 
     public static LookupValueResponse from(LookupValue lookupValue) {
         return from(lookupValue, currentLanguage());
@@ -35,6 +36,7 @@ public class LookupValueResponse implements java.io.Serializable {
                 .name(resolveName(lookupValue, language))
                 .description(resolveDescription(lookupValue, language))
                 .displayOrder(lookupValue.getDisplayOrder())
+                .active(lookupValue.isActive())
                 .build();
     }
 

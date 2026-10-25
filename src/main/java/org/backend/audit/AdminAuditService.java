@@ -3,6 +3,8 @@ package org.backend.audit;
 import lombok.RequiredArgsConstructor;
 import org.backend.role.entity.Role;
 import org.backend.user.entity.User;
+import org.backend.role.service.AdminRoleIdentity;
+import org.backend.user.admin.service.AdminUserReadToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,18 +16,24 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AdminAuditService {
     private final AdminAuditRepository repository;
+    private final AdminRoleIdentity roleIdentity;
 
     public Map<String, Object> roleState(Role role) {
         Map<String, Object> state = new LinkedHashMap<>();
-        state.put("name", role.getName()); state.put("systemCode", role.getSystemCode());
+        state.put("name", role.getName()); state.put("systemCode", roleIdentity.systemCode(role));
+        state.put("description", role.getDescription());
         state.put("defaultRole", role.isDefaultRole());
         state.put("permissionIds", role.getPermissions().stream().map(p -> p.getId()).sorted().toList());
         return state;
     }
 
     public Map<String, Object> userState(User user) {
-        return Map.of("version", user.getVersion(), "accountType", user.getRole(), "active", user.isActive(), "emailVerified", user.isEmailVerified(),
-                "roleIds", user.getRoles().stream().map(r -> r.getId()).sorted().toList());
+        var state = new LinkedHashMap<String, Object>();
+        state.put("version", AdminUserReadToken.of(user)); state.put("fullName", user.getFullName());
+        state.put("accountType", user.getRole()); state.put("active", user.isActive());
+        state.put("emailVerified", user.isEmailVerified());
+        state.put("roleIds", user.getRoles().stream().map(r -> r.getId()).sorted().toList());
+        return state;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

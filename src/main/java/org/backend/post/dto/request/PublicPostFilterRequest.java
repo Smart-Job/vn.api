@@ -34,14 +34,8 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
                 .append(new Where("experienceLevelCode", upper(experienceLevelCode)))
                 .append(new Where("workType", workType == null ? null : workType.trim()))
                 .append(new Where("jobType", jobType == null ? null : jobType.trim()));
-        Specification<EmployerPost> openNow = (root, query, cb) -> {
-            Instant now = Instant.now();
-            return cb.and(
-                    cb.or(cb.isNull(root.get("activeDate")), cb.lessThanOrEqualTo(root.get("activeDate"), now)),
-                    cb.or(cb.isNull(root.get("expireDate")), cb.greaterThan(root.get("expireDate"), now)));
-        };
         return SpecificationUtil.<EmployerPost>bySearchQuery(condition)
-                .and(openNow)
+                .and(org.backend.post.service.PostPublicationPolicy.openSpecification(Instant.now()))
                 .and(SpecificationUtil.likeIgnoreCase(keyword, "title", "company.name"));
     }
 

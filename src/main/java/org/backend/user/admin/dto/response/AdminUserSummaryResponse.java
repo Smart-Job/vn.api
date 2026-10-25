@@ -5,6 +5,7 @@ import lombok.Getter;
 import org.backend.user.admin.enums.UserAccountStatus;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
+import org.backend.user.admin.service.AdminUserReadToken;
 
 import java.time.Instant;
 
@@ -29,7 +30,7 @@ public class AdminUserSummaryResponse {
     public static AdminUserSummaryResponse from(User user, Long companyId, String companyName) {
         return AdminUserSummaryResponse.builder()
                 .id(user.getId())
-                .version(user.getVersion())
+                .version(AdminUserReadToken.of(user))
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())

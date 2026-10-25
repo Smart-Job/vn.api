@@ -29,8 +29,8 @@ public class SmartJobApplication implements CommandLineRunner {
     @Override
     public void run(String... args) {
         permissionSeedingJob.seedPermissions();
-        adminRoleTemplateSeeder.seedRoles();
         emailTemplateService.seedEmailTemplates();
         userService.seedAdminAccount();
+        adminRoleTemplateSeeder.seedRoles();
     }
 }

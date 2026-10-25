@@ -53,6 +53,7 @@ class EmployerPostServiceTest {
     private final AddressRepository addressRepository = mock(AddressRepository.class);
     private final ProvinceRepository provinces = mock(ProvinceRepository.class);
     private final WardRepository wards = mock(WardRepository.class);
+    private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private EmployerPostService service;
 
     private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
@@ -61,7 +62,7 @@ class EmployerPostServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EmployerPostServiceImpl(posts, companies, users, mock(LookupValueRepository.class),
+        service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 mock(ApplicationRepository.class));
 
@@ -76,6 +77,7 @@ class EmployerPostServiceTest {
         when(wards.findByCode(BA_DINH.getCode())).thenReturn(Optional.of(BA_DINH));
         when(addressRepository.save(any(Address.class))).thenAnswer(inv -> inv.getArgument(0));
         when(posts.save(any(EmployerPost.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(posts.saveAndFlush(any(EmployerPost.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -147,6 +149,7 @@ class EmployerPostServiceTest {
         EmployerPost post = EmployerPost.builder().id(20L).employer(employer).company(company)
                 .status(PostStatus.DRAFT).location(location).build();
         when(posts.findById(post.getId())).thenReturn(Optional.of(post));
+        when(publication.lockPost(post.getId())).thenReturn(post);
         return post;
     }
 

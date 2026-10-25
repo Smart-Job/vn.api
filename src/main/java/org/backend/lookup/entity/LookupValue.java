@@ -20,6 +20,7 @@ import org.backend.common.entity.SoftDeleteEntity;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(
         name = "lookup_values",
         uniqueConstraints = @UniqueConstraint(name = "uk_lookup_values_type_code", columnNames = {"lookup_type", "code"})

@@ -26,6 +26,7 @@ import java.time.Instant;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "company_verification_requests")
 public class CompanyVerificationRequest extends SoftDeleteEntity {
 
@@ -56,4 +57,5 @@ public class CompanyVerificationRequest extends SoftDeleteEntity {
 
     @Column(length = 500)
     private String rejectionReason;
+
 }

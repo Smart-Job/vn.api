@@ -134,6 +134,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<Object> handleOptimisticLockingFailure(ObjectOptimisticLockingFailureException exception) {
+        if (exception.getPersistentClassName() != null && exception.getPersistentClassName().endsWith(".LookupValue"))
+            return buildErrorResponse(errorMessageLanguage.get(ErrorMessage.LOOKUP_MODIFIED.getMessage()), HttpStatus.CONFLICT);
+        if (exception.getPersistentClassName() != null && exception.getPersistentClassName().endsWith(".EmployerPost"))
+            return buildErrorResponse(errorMessageLanguage.get(ErrorMessage.POST_MODIFIED.getMessage()), HttpStatus.CONFLICT);
+        if (exception.getPersistentClassName() != null && exception.getPersistentClassName().startsWith("org.backend.company."))
+            return buildErrorResponse(errorMessageLanguage.get(ErrorMessage.COMPANY_MODIFIED.getMessage()), HttpStatus.CONFLICT);
         if (exception.getPersistentClassName() != null && exception.getPersistentClassName().endsWith(".User"))
             return buildErrorResponse(errorMessageLanguage.get(ErrorMessage.USER_MODIFIED.getMessage()), HttpStatus.CONFLICT);
         ErrorMessage error = exception.getPersistentClassName() != null

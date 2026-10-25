@@ -1,0 +1,8 @@
+# Only genuinely new records; existing business tables remain authoritative.
+databaseChangeLog:
+  - include:
+      file: db/changelog/changes/0032-admin-audit.yaml
+  - include:
+      file: db/changelog/admin/0001-admin-permissions.yaml
+  - include:
+      file: db/changelog/admin/0004-admin-post-reviews.yaml

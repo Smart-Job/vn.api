@@ -49,8 +49,8 @@ public class ApplicationStatusServiceImpl implements ApplicationStatusService {
         if (target == ApplicationStatus.REJECTED) {
             cleanReason = reasonCode == null || reasonCode.isBlank() ? null : reasonCode.trim().toUpperCase(Locale.ROOT);
             if (cleanReason == null) throw new BadRequestException(ErrorMessage.APPLICATION_REJECTION_REASON_REQUIRED);
-            if (lookupValueRepository.findByTypeAndCodeInAndActiveTrue(
-                    LookupTypes.APPLICATION_REJECTION_REASON, List.of(cleanReason)).isEmpty()) {
+            if (lookupValueRepository.findForSelection(
+                    LookupTypes.APPLICATION_REJECTION_REASON, List.of(cleanReason)).stream().noneMatch(org.backend.lookup.entity.LookupValue::isActive)) {
                 throw new BadRequestException(ErrorMessage.APPLICATION_REJECTION_REASON_INVALID);
             }
             if (OTHER_REASON.equals(cleanReason) && cleanNote == null) {

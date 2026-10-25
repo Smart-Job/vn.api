@@ -15,6 +15,10 @@ import lombok.Setter;
 @AllArgsConstructor
 public class RejectCompanyVerificationRequest {
 
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedVersion;
+
     @NotBlank(message = "COMPANY_VALID_REJECTION_REASON_REQUIRED")
     @Size(max = 500, message = "COMPANY_VALID_REJECTION_REASON_MAX_500")
     private String rejectionReason;

@@ -15,11 +15,11 @@ public class AdminUserRoleResponse {
     private String description;
     private boolean defaultRole;
 
-    public static AdminUserRoleResponse from(Role role) {
+    public static AdminUserRoleResponse from(Role role, SystemRoleCode systemCode) {
         return AdminUserRoleResponse.builder()
                 .id(role.getId())
                 .name(role.getName())
-                .systemCode(role.getSystemCode())
+                .systemCode(systemCode)
                 .description(role.getDescription())
                 .defaultRole(role.isDefaultRole())
                 .build();

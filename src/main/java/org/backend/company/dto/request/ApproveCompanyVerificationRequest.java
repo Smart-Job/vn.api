@@ -14,6 +14,10 @@ import lombok.Setter;
 @AllArgsConstructor
 public class ApproveCompanyVerificationRequest {
 
+    @jakarta.validation.constraints.NotNull
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedVersion;
+
     @Size(max = 500, message = "COMPANY_VALID_VERIFICATION_NOTE_MAX_500")
     private String note;
 }

@@ -1,5 +1,8 @@
 package org.backend.company.service;
 
+import org.backend.company.dto.request.admin.AdminUpdateCompanyRequest;
+import org.backend.company.dto.response.admin.AdminCompanyVerificationDetailResponse;
+import org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
 import org.backend.company.dto.request.ApproveCompanyVerificationRequest;
@@ -13,6 +16,7 @@ import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
 import org.backend.company.dto.response.admin.AdminCompanyOverviewResponse;
 import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.enums.CompanyType;
+import org.backend.company.enums.CompanyVerificationRequestStatus;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.springframework.data.domain.Pageable;
 
@@ -20,15 +24,20 @@ import java.util.List;
 
 public interface CompanyService {
 
+    PageResponse<AdminCompanyVerificationRequestResponse> getAdminVerificationRequests(
+            CompanyVerificationRequestStatus status, Long companyId, String keyword, Pageable pageable);
+
+    AdminCompanyVerificationDetailResponse getAdminVerificationRequest(Long requestId);
+
     CompanyResponse getCurrentEmployerCompany();
 
     CompanyResponse updateCurrentEmployerCompany(UpdateCompanyRequest request);
 
     CompanyVerificationRequestResponse submitBusinessRegistration(SubmitCompanyVerificationRequest request);
 
-    CompanyVerificationRequestResponse approveCompanyVerificationRequest(Long requestId, ApproveCompanyVerificationRequest request);
+    AdminCompanyVerificationRequestResponse approveCompanyVerificationRequest(Long requestId, ApproveCompanyVerificationRequest request);
 
-    CompanyVerificationRequestResponse rejectCompanyVerificationRequest(Long requestId, RejectCompanyVerificationRequest request);
+    AdminCompanyVerificationRequestResponse rejectCompanyVerificationRequest(Long requestId, RejectCompanyVerificationRequest request);
 
     PageResponse<AdminCompanySummaryResponse> getAdminCompanies(
             String keyword,
@@ -42,7 +51,7 @@ public interface CompanyService {
 
     AdminCompanyOverviewResponse getAdminCompanyOverview(Long companyId);
 
-    AdminCompanyDetailResponse updateAdminCompany(Long companyId, UpdateCompanyRequest request);
+    AdminCompanyDetailResponse updateAdminCompany(Long companyId, AdminUpdateCompanyRequest request);
 
     AdminCompanyDetailResponse updateAdminCompanyVerificationStatus(
             Long companyId,

@@ -3,8 +3,6 @@ package org.backend.role.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.backend.audit.AdminAuditService;
 import java.util.Map;
-import org.backend.audit.AdminAuditService;
-import java.util.Map;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ConflictException;
@@ -22,6 +20,7 @@ import org.backend.role.service.RoleService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
+import org.backend.user.admin.service.AdminUserState;
 import org.backend.permission.permissions.UserPermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +41,8 @@ public class RoleServiceImpl implements RoleService {
     private final UserRepository userRepository;
     private final AdminAccessPolicy access;
     private final AdminAuditService audit;
+    private final AdminUserState userState;
+    private final jakarta.persistence.EntityManager entities;
 
     @Override
     @Transactional(readOnly = true)
@@ -49,7 +50,7 @@ public class RoleServiceImpl implements RoleService {
         access.requireAdmin(RolePermission.ROLE_READ);
         return roleRepository.findAllWithPermissions()
                 .stream()
-                .map(RoleResponse::from)
+                .map(this::response)
                 .toList();
     }
 
@@ -57,7 +58,7 @@ public class RoleServiceImpl implements RoleService {
     @Transactional(readOnly = true)
     public RoleResponse getRoleById(Long id) {
         access.requireAdmin(RolePermission.ROLE_READ);
-        return RoleResponse.from(getRoleWithPermissions(id));
+        return response(getRoleWithPermissions(id));
     }
 
     @Override
@@ -88,7 +89,7 @@ public class RoleServiceImpl implements RoleService {
 
         Role saved = roleRepository.save(role);
         audit.record(actor, "ROLE_CREATE", "ROLE", saved.getId(), Map.of(), audit.roleState(saved));
-        return RoleResponse.from(saved);
+        return mutationResponse(saved);
     }
 
     @Override
@@ -112,6 +113,11 @@ public class RoleServiceImpl implements RoleService {
         access.requirePermissionScope(actor, permissions);
         if (access.isSuperAdminRole(role)) access.requireRecoveryPermissions(permissions);
 
+        if (request.getExpectedVersion() == null || request.getExpectedVersion() < 0)
+            throw new BadRequestException("expectedVersion is required");
+        if (request.getExpectedVersion() != org.backend.role.service.AdminRoleReadToken.of(role))
+            throw new ConflictException("Role changed; reload before saving");
+
         if (request.isDefaultRole() && !role.isDefaultRole()) {
             clearDefaultRoles(actor);
         }
@@ -123,7 +129,7 @@ public class RoleServiceImpl implements RoleService {
 
         Role saved = roleRepository.save(role);
         audit.record(actor, "ROLE_UPDATE", "ROLE", saved.getId(), before, audit.roleState(saved));
-        return RoleResponse.from(saved);
+        return mutationResponse(saved);
     }
 
     @Override
@@ -132,7 +138,7 @@ public class RoleServiceImpl implements RoleService {
         User actor = access.beginMutation(RolePermission.ROLE_DELETE);
         Role role = getRoleWithPermissions(id);
         access.requireRoleScope(actor, role);
-        if (role.getSystemCode() != null) {
+        if (access.isSuperAdminRole(role)) {
             throw new BadRequestException(ErrorMessage.ROLE_SYSTEM_MODIFICATION_NOT_ALLOWED);
         }
         if (role.isDefaultRole()) {
@@ -157,7 +163,7 @@ public class RoleServiceImpl implements RoleService {
         role.getPermissions().addAll(permissions);
         Role saved = roleRepository.save(role);
         audit.record(actor, "ROLE_PERMISSION_ASSIGN", "ROLE", saved.getId(), before, audit.roleState(saved));
-        return RoleResponse.from(saved);
+        return mutationResponse(saved);
     }
 
     @Override
@@ -177,7 +183,7 @@ public class RoleServiceImpl implements RoleService {
         role.getPermissions().removeAll(permissions);
         Role saved = roleRepository.save(role);
         audit.record(actor, "ROLE_PERMISSION_REMOVE", "ROLE", saved.getId(), before, audit.roleState(saved));
-        return RoleResponse.from(saved);
+        return mutationResponse(saved);
     }
 
     @Override
@@ -187,6 +193,7 @@ public class RoleServiceImpl implements RoleService {
         validateIds(roleIds, true);
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
+        userState.lock(user);
         if (user.getRole() != UserRole.ADMIN) {
             throw new BadRequestException(ErrorMessage.ROLE_ADMIN_USER_REQUIRED);
         }
@@ -197,6 +204,7 @@ public class RoleServiceImpl implements RoleService {
         roles.forEach(role -> access.requireRoleScope(actor, role));
         user.getRoles().addAll(roles);
         userRepository.saveAndFlush(user);
+        userState.refreshAfterWrite(user);
         audit.record(actor, "USER_ROLE_ASSIGN", "USER", userId, before, audit.userState(user));
     }
 
@@ -206,6 +214,7 @@ public class RoleServiceImpl implements RoleService {
         User actor = access.beginMutation(UserPermission.INTERNAL_USER_REMOVE_ROLE);
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
+        userState.lock(user);
         if (user.getRole() != UserRole.ADMIN) throw new BadRequestException(ErrorMessage.ROLE_ADMIN_USER_REQUIRED);
         access.requireTargetScope(actor, user);
         Map<String, Object> before = audit.userState(user);
@@ -215,11 +224,13 @@ public class RoleServiceImpl implements RoleService {
         access.requireRemainingSuperAdmin(user, user.isActive(), user.isEmailVerified(), user.getRole(), remaining);
         user.getRoles().removeIf(existingRole -> existingRole.getId().equals(role.getId()));
         userRepository.saveAndFlush(user);
+        userState.refreshAfterWrite(user);
         audit.record(actor, "USER_ROLE_REMOVE", "USER", userId, before, audit.userState(user));
     }
 
     private void clearDefaultRoles(User actor) {
         var defaults = roleRepository.findAllWithPermissions().stream().filter(Role::isDefaultRole).toList();
+        defaults.forEach(role -> access.requireRoleScope(actor, role));
         for (Role previous : defaults) {
             Map<String, Object> before = audit.roleState(previous);
             previous.setDefaultRole(false);
@@ -257,6 +268,17 @@ public class RoleServiceImpl implements RoleService {
 
     private String normalizeName(String name) {
         return name.trim();
+    }
+
+    private RoleResponse response(Role role) {
+        return RoleResponse.from(role, access.systemCode(role));
+    }
+
+    private RoleResponse mutationResponse(Role role) {
+        roleRepository.flush();
+        // Timestamp precision in PostgreSQL may differ from the just-written Java Instant.
+        entities.refresh(role);
+        return response(role);
     }
 }
 

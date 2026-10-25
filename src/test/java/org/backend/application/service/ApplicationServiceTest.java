@@ -48,6 +48,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ApplicationServiceTest {
+    @Test
+    void explicitAdminHoldCannotReceiveANewApplication() {
+        givenOpenPost();
+        when(publication.isContentCurrent(any())).thenReturn(false);
+        assertThrows(org.backend.common.exception.ResourceNotFoundException.class,
+                () -> service.submit(1L, request));
+        verify(applications, never()).saveAndFlush(any());
+    }
     private final ApplicationRepository applications = mock(ApplicationRepository.class);
     private final ApplicationStatusHistoryRepository histories = mock(ApplicationStatusHistoryRepository.class);
     private final EmployerPostRepository posts = mock(EmployerPostRepository.class);
@@ -55,7 +63,8 @@ class ApplicationServiceTest {
     private final UserService users = mock(UserService.class);
     private final ResumeService resumeService = mock(ResumeService.class);
     private final ApplicationProperties properties = new ApplicationProperties();
-    private final ApplicationService service = new ApplicationServiceImpl(applications, histories, posts, resumes,
+    private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
+    private final ApplicationService service = new ApplicationServiceImpl(publication, applications, histories, posts, resumes,
             resumeService, users, properties, mock(ApplicationEventPublisher.class));
     private final User candidate = User.builder().id(7L).fullName("A").email("a@mail.local").build();
     private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, "A",
@@ -204,6 +213,8 @@ class ApplicationServiceTest {
 
     private void givenOpenPost() {
         when(users.getCurrentUserLogin()).thenReturn(candidate);
+        when(publication.isContentCurrent(any())).thenReturn(true);
+        when(publication.lockPost(1L)).thenAnswer(i -> posts.findById(1L).orElseThrow());
         when(posts.findById(1L)).thenReturn(Optional.of(EmployerPost.builder().id(1L).status(PostStatus.ACTIVE)
                 .company(Company.builder().verificationStatus(CompanyVerificationStatus.VERIFIED).build()).build()));
     }

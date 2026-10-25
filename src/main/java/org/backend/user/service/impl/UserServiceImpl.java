@@ -7,8 +7,9 @@ import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.security.CurrentUserPrincipal;
 import org.backend.role.entity.Role;
 import org.backend.role.repository.RoleRepository;
-import org.backend.role.enums.SystemRoleCode;
 import org.backend.role.service.AdminMutationLock;
+import org.backend.role.service.AdminRoleIdentity;
+import org.backend.permission.repository.PermissionRepository;
 import org.backend.user.config.AdminSeedProperties;
 import org.backend.user.entity.User;
 import org.backend.user.entity.UserSetting;
@@ -38,6 +39,8 @@ public class UserServiceImpl implements UserService {
     private final RoleRepository roleRepository;
     private final AdminMutationLock mutationLock;
     private final PasswordEncoder passwordEncoder;
+    private final AdminRoleIdentity adminRoleIdentity;
+    private final PermissionRepository permissionRepository;
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -52,8 +55,6 @@ public class UserServiceImpl implements UserService {
         }
 
         mutationLock.acquire();
-        Role superAdminRole = roleRepository.findBySystemCode(SystemRoleCode.SUPER_ADMIN)
-                .orElseThrow(() -> new IllegalStateException("Seed trusted system roles before bootstrapping Admin"));
         String email = adminSeedProperties.getEmail().trim().toLowerCase();
         User existingAdmin = userRepository.findByEmailIgnoreCaseWithRolesAndPermissions(email, UserRole.ADMIN).orElse(null);
         if (existingAdmin != null) {
@@ -64,6 +65,20 @@ public class UserServiceImpl implements UserService {
         if (userRepository.existsByRole(UserRole.ADMIN)) {
             log.info("Admin accounts already exist; initial Admin bootstrap is skipped.");
             return;
+        }
+
+        Role superAdminRole;
+        if (adminRoleIdentity.reviewedRoleId().isPresent()) {
+            superAdminRole = adminRoleIdentity.requireBootstrapRole();
+        } else {
+            if (roleRepository.existsByNameIgnoreCase(Role.SUPER_ADMIN_NAME)) {
+                log.warn("Initial Admin bootstrap requires review of the existing role and APP_ADMIN_SUPER_ROLE_ID; no role was adopted by name.");
+                return;
+            }
+            superAdminRole = roleRepository.saveAndFlush(Role.builder().name(Role.SUPER_ADMIN_NAME)
+                    .description("Initial Admin bootstrap role; deployment must review and configure its ID")
+                    .defaultRole(false).permissions(new HashSet<>(permissionRepository.findAll())).build());
+            log.info("Initial Admin role created with ID {}. Review it and set APP_ADMIN_SUPER_ROLE_ID to enable Admin mutations.", superAdminRole.getId());
         }
 
         String fullName = StringUtils.hasText(adminSeedProperties.getFullName())

@@ -31,10 +31,12 @@ public class AdminAccessPolicy {
     private final AdminMutationLock mutationLock;
     private final UserService userService;
     private final UserRepository userRepository;
+    private final AdminRoleIdentity roleIdentity;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public User beginMutation(AppPermission requiredPermission) {
         mutationLock.acquire();
+        roleIdentity.requireValidDeployment();
         return requireAdmin(requiredPermission);
     }
 
@@ -52,7 +54,11 @@ public class AdminAccessPolicy {
     }
 
     public boolean isSuperAdminRole(Role role) {
-        return role.getSystemCode() == SystemRoleCode.SUPER_ADMIN;
+        return roleIdentity.isSuperAdminRole(role);
+    }
+
+    public SystemRoleCode systemCode(Role role) {
+        return roleIdentity.systemCode(role);
     }
 
     public Set<String> permissionNames(User user) {
@@ -92,7 +98,7 @@ public class AdminAccessPolicy {
         boolean remains = nextActor == UserRole.ADMIN && nextActive && nextVerified
                 && nextRoles.stream().anyMatch(this::isSuperAdminRole);
         if (available && !remains
-                && userRepository.countAvailableSystemAdmins(SystemRoleCode.SUPER_ADMIN, target.getId()) == 0) {
+                && userRepository.countAvailableAdminsByRoleId(roleIdentity.reviewedRoleId().orElseThrow(), target.getId()) == 0) {
             throw new ConflictException(ErrorMessage.ROLE_LAST_SUPER_ADMIN_REQUIRED);
         }
     }

@@ -1,11 +1,13 @@
 package org.backend.post.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.lookup.service.LookupReferences;
 import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
 import org.backend.address.service.AddressService;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.exception.BadRequestException;
+import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ForbiddenException;
 import org.backend.common.exception.ResourceNotFoundException;
@@ -62,6 +64,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     private static final int DEFAULT_EXPIRE_DAYS = 30;
 
+    private final org.backend.post.service.PostPublicationPolicy publication;
     private final EmployerPostRepository employerPostRepository;
     private final CompanyRepository companyRepository;
     private final UserService userService;
@@ -148,8 +151,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheConfig.PUBLIC_POST_SEARCH,
-            key = "T(org.backend.common.cache.CacheKeys).publicPostSearch(#p0)")
+    // Query current moderation state. A cached page can outlive a hide/revocation decision.
     public Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request) {
         PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
         return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
@@ -157,11 +159,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheConfig.PUBLIC_POST_DETAIL,
-            key = "T(org.backend.common.cache.CacheKeys).publicPost(#p0)")
     public EmployerPostResponse getPublicPost(Long id) {
         return employerPostRepository.findById(id)
-                .filter(post -> post.getStatus() != PostStatus.DRAFT)
+                .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
                 .map(this::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
     }
@@ -170,16 +170,15 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     @Transactional(readOnly = true)
     public Page<EmployerPostResponse> searchAdminPosts(EmployerPostFilterRequest request) {
         EmployerPostFilterRequest filter = request == null ? new EmployerPostFilterRequest() : request;
-        return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable())
-                .map(this::toResponse);
+        return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
     public EmployerPostResponse getAdminPost(Long id) {
-        return employerPostRepository.findById(id)
-                .map(this::toResponse)
+        var post = employerPostRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+        return toResponse(post);
     }
 
     private void applyRequest(EmployerPost post, EmployerPostRequest request, Company company, boolean create) {
@@ -197,10 +196,10 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setMinExperience(request.getMinExperience());
         post.setMaxExperience(request.getMaxExperience());
         validateExperienceRange(post.getMinExperience(), post.getMaxExperience());
-        post.setExperienceLevelCode(validateOptionalLookupCode(request.getExperienceLevelCode(), LookupTypes.POST_EXPERIENCE_LEVEL));
-        post.setSkillCodes(validateLookupCodes(request.getSkillCodes(), LookupTypes.POST_SKILL));
-        post.setBenefitCodes(validateLookupCodes(request.getBenefitCodes(), LookupTypes.POST_BENEFIT));
-        post.setJobPositionCode(validateOptionalLookupCode(request.getJobPositionCode(), LookupTypes.POST_JOB_POSITION));
+        post.setExperienceLevelCode(validateOptionalLookupCode(request.getExperienceLevelCode(), LookupTypes.POST_EXPERIENCE_LEVEL, create ? null : post.getExperienceLevelCode()));
+        post.setSkillCodes(validateLookupCodes(request.getSkillCodes(), LookupTypes.POST_SKILL, create ? List.of() : post.getSkillCodes()));
+        post.setBenefitCodes(validateLookupCodes(request.getBenefitCodes(), LookupTypes.POST_BENEFIT, create ? List.of() : post.getBenefitCodes()));
+        post.setJobPositionCode(validateOptionalLookupCode(request.getJobPositionCode(), LookupTypes.POST_JOB_POSITION, create ? null : post.getJobPositionCode()));
         post.setReceiveNotifyNewApplication(request.isReceiveNotifyNewApplication());
         post.setShowContactInformation(request.isShowContactInformation());
         post.setExpireDate(request.getExpireDate());
@@ -347,38 +346,17 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         return user;
     }
 
-    private List<String> validateLookupCodes(List<String> values, String type) {
-        List<String> normalizedValues = normalizeCodeList(values);
-        if (normalizedValues.isEmpty()) {
-            return normalizedValues;
-        }
-
-        Set<String> activeCodes = lookupValueRepository.findByTypeAndCodeInAndActiveTrue(type, normalizedValues).stream()
-                .map(LookupValue::getCode)
-                .collect(Collectors.toSet());
-        if (activeCodes.size() != normalizedValues.size()) {
-            throw new BadRequestException(ErrorMessage.EMPLOYER_POST_LOOKUP_INVALID);
-        }
-        return normalizedValues;
+    private List<String> validateLookupCodes(List<String> values, String type, List<String> previous) {
+        List<String> selected = normalizeCodeList(values);
+        LookupReferences.validate(lookupValueRepository, type, selected, previous, ErrorMessage.EMPLOYER_POST_LOOKUP_INVALID);
+        return selected;
     }
 
-    private String validateOptionalLookupCode(String value, String type) {
-        String normalizedValue = normalizeOptionalCode(value);
-        if (normalizedValue == null) {
-            return null;
-        }
-        return validateRequiredLookupCode(normalizedValue, type);
-    }
-
-    private String validateRequiredLookupCode(String value, String type) {
-        String normalizedValue = normalizeOptionalCode(value);
-        if (normalizedValue == null) {
-            throw new BadRequestException(ErrorMessage.EMPLOYER_POST_LOOKUP_INVALID);
-        }
-        if (lookupValueRepository.findByTypeAndCodeInAndActiveTrue(type, List.of(normalizedValue)).isEmpty()) {
-            throw new BadRequestException(ErrorMessage.EMPLOYER_POST_LOOKUP_INVALID);
-        }
-        return normalizedValue;
+    private String validateOptionalLookupCode(String value, String type, String previous) {
+        String selected = normalizeOptionalCode(value);
+        LookupReferences.validate(lookupValueRepository, type, LookupReferences.single(selected),
+                LookupReferences.single(previous), ErrorMessage.EMPLOYER_POST_LOOKUP_INVALID);
+        return selected;
     }
 
     private LookupValueResponse lookupResponse(String type, String code) {
@@ -386,7 +364,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         if (normalizedCode == null) {
             return null;
         }
-        return lookupService.getActiveValues(type).stream()
+        return lookupService.resolveReferences(type, List.of(normalizedCode)).stream()
                 .filter(value -> normalizedCode.equals(value.getCode()))
                 .findFirst()
                 .orElse(null);
@@ -398,7 +376,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
             return List.of();
         }
 
-        Map<String, LookupValueResponse> lookupByCode = lookupService.getActiveValues(type)
+        Map<String, LookupValueResponse> lookupByCode = lookupService.resolveReferences(type, normalizedCodes)
                 .stream()
                 .collect(Collectors.toMap(LookupValueResponse::getCode, value -> value));
         return normalizedCodes.stream()

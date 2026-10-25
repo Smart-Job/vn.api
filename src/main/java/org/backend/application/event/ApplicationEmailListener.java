@@ -110,7 +110,7 @@ public class ApplicationEmailListener {
         if (application.getStatus() != ApplicationStatus.REJECTED) return "";
         String message = "";
         if (application.isRejectionShared()) {
-            String reason = lookupValueRepository.findByTypeAndCodeInAndActiveTrue(
+            String reason = lookupValueRepository.findByTypeAndCodeIn(
                             LookupTypes.APPLICATION_REJECTION_REASON, List.of(application.getRejectionReasonCode()))
                     .stream().findFirst().map(value -> LookupValueResponse.from(value).getName())
                     .orElse(application.getRejectionReasonCode());

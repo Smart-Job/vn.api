@@ -5,6 +5,8 @@ import lombok.Getter;
 import org.backend.user.admin.enums.UserAccountStatus;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
+import org.backend.role.service.AdminAccessPolicy;
+import org.backend.user.admin.service.AdminUserReadToken;
 
 import java.time.Instant;
 import java.util.Set;
@@ -29,16 +31,16 @@ public class AdminUserDetailResponse {
     private Instant updatedAt;
     private Set<AdminUserRoleResponse> roles;
 
-    public static AdminUserDetailResponse from(User user, Long companyId, String companyName) {
+    public static AdminUserDetailResponse from(User user, Long companyId, String companyName, AdminAccessPolicy access) {
         Set<AdminUserRoleResponse> roles = user.getRoles() == null
                 ? Set.of()
                 : user.getRoles().stream()
-                        .map(AdminUserRoleResponse::from)
+                        .map(role -> AdminUserRoleResponse.from(role, access.systemCode(role)))
                         .collect(Collectors.toSet());
 
         return AdminUserDetailResponse.builder()
                 .id(user.getId())
-                .version(user.getVersion())
+                .version(AdminUserReadToken.of(user))
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole())

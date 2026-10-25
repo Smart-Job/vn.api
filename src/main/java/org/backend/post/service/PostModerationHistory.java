@@ -1,0 +1,24 @@
+package org.backend.post.service;
+
+import lombok.RequiredArgsConstructor;
+import org.backend.post.entity.*;
+import org.backend.post.enums.PostModerationStatus;
+import org.backend.post.repository.PostModerationEventRepository;
+import org.backend.user.entity.User;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import java.util.*;
+
+@Service @RequiredArgsConstructor
+public class PostModerationHistory {
+    private final PostModerationEventRepository events;
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void record(EmployerPost post,User actor,String action,PostModerationStatus target,
+                       PostAdditionalContentReader.Content current,String reason) {
+        var snapshot=PostContent.snapshot(post);
+        snapshot.put("additionalContent",current.reviewed());snapshot.put("reviewContent",current.reviewContent());
+        snapshot.put("operationalSettings",current.fields());
+        events.saveAndFlush(new PostModerationEvent(post,actor,action,"ADMIN",current.state().moderationStatus(),target,
+                current.state().contentRevision(),current.state().version(),reason,snapshot));
+    }
+}

@@ -9,5 +9,9 @@ public interface CompanyVerificationHistoryRepository extends JpaRepository<Comp
 
     List<CompanyVerificationHistory> findByVerificationRequestIdOrderByReviewedAtDesc(Long verificationRequestId);
 
+    List<CompanyVerificationHistory> findByVerificationRequestIdOrderByReviewedAtDescIdDesc(Long verificationRequestId);
+
     List<CompanyVerificationHistory> findByCompanyIdOrderByReviewedAtDesc(Long companyId);
+
+    List<CompanyVerificationHistory> findByCompanyIdOrderByReviewedAtDescIdDesc(Long companyId);
 }

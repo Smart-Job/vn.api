@@ -25,6 +25,8 @@ import org.backend.user.admin.dto.response.AdminUserDetailResponse;
 import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
 import org.backend.user.admin.dto.response.AdminUserSummaryResponse;
 import org.backend.user.admin.service.AdminUserManagementService;
+import org.backend.user.admin.service.AdminUserState;
+import org.backend.user.admin.service.AdminUserReadToken;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
@@ -55,6 +57,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     private final ResumeRepository resumeRepository;
     private final ApplicationRepository applicationRepository;
     private final EmployerPostRepository employerPostRepository;
+    private final AdminUserState userState;
 
     @Override
     @Transactional(readOnly = true)
@@ -64,17 +67,47 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
             Boolean active,
             Boolean emailVerified,
             Pageable pageable) {
+        return getUsers(keyword,role,active,emailVerified,null,null,null,null,pageable);
+    }
+
+    @Override
+    @Transactional(readOnly=true)
+    public PageResponse<AdminUserSummaryResponse> getUsers(String keyword,UserRole role,Boolean active,
+            Boolean emailVerified,Instant createdFrom,Instant createdTo,Instant lastLoginFrom,Instant lastLoginTo,
+            Pageable pageable) {
         access.requireAdmin(UserPermission.INTERNAL_USER_READ);
+        validateRange(createdFrom,createdTo,"createdFrom/createdTo");
+        validateRange(lastLoginFrom,lastLoginTo,"lastLoginFrom/lastLoginTo");
+        if(keyword!=null&&keyword.length()>200)throw new BadRequestException("keyword must not exceed 200 characters");
         String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
-        Page<AdminUserSummaryResponse> users = userRepository
-                .findAll(buildUserSearchSpec(normalizedKeyword, role, active, emailVerified), pageable)
-                .map(user -> {
-                    Optional<Company> company = companyRepository.findByOwnerId(user.getId());
-                    return AdminUserSummaryResponse.from(
-                            user,
-                            company.map(Company::getId).orElse(null),
-                            company.map(Company::getName).orElse(null));
-                });
+        var spec=buildUserSearchSpec(normalizedKeyword,role,active,emailVerified,createdFrom,createdTo,lastLoginFrom,lastLoginTo);
+        // Criteria sorting does not support Sort.NullHandling. Apply explicit null precedence here.
+        var loginOrder=pageable.getSort().getOrderFor("lastLoginAt");
+        if(loginOrder!=null){
+            boolean ascending=loginOrder.isAscending();
+            spec=spec.and((root,query,cb)->{
+                if(query!=null&&query.getResultType()!=Long.class&&query.getResultType()!=long.class){
+                    var missing=cb.<Integer>selectCase().when(cb.isNull(root.get("lastLoginAt")),1).otherwise(0);
+                    query.orderBy(cb.asc(missing),ascending?cb.asc(root.get("lastLoginAt")):cb.desc(root.get("lastLoginAt")),
+                            ascending?cb.asc(root.get("id")):cb.desc(root.get("id")));
+                }
+                return cb.conjunction();
+            });
+            pageable=org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(),pageable.getPageSize());
+        }
+        Page<User> page = userRepository.findAll(spec,pageable);
+        var ids = page.getContent().stream().map(User::getId).toList();
+        Map<Long, CompanyRepository.AdminOwnerSummary> companies = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            // Fetch collections after pagination so the DB still applies the page limit.
+            userRepository.findAdminPageUsersWithRoles(ids);
+            companyRepository.findAdminSummariesByOwnerIds(ids).forEach(c -> companies.put(c.getOwnerId(), c));
+        }
+        Page<AdminUserSummaryResponse> users = page.map(user -> {
+            var company = companies.get(user.getId());
+            return AdminUserSummaryResponse.from(user, company == null ? null : company.getCompanyId(),
+                    company == null ? null : company.getCompanyName());
+        });
 
         return PageResponse.from(users);
     }
@@ -88,19 +121,19 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         return AdminUserDetailResponse.from(
                 user,
                 company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null));
+                company.map(Company::getName).orElse(null), access);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true,isolation = Isolation.REPEATABLE_READ)
     public AdminUserOverviewResponse getUserOverview(Long userId) {
-        access.requireAdmin(UserPermission.INTERNAL_USER_READ);
+        var actor=access.requireAdmin(UserPermission.INTERNAL_USER_READ);
         User user = getUserWithRoles(userId);
         Optional<Company> company = companyRepository.findByOwnerId(user.getId());
         AdminUserDetailResponse userDetail = AdminUserDetailResponse.from(
                 user,
                 company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null));
+                company.map(Company::getName).orElse(null), access);
 
         return AdminUserOverviewResponse.builder()
                 .user(userDetail)
@@ -114,6 +147,9 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
                 .submittedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForCandidate(userId)))
                 .receivedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForEmployer(userId)))
                 .postsByStatus(toPostStatusMap(employerPostRepository.countByStatusForEmployer(userId)))
+                .generatedAt(Instant.now())
+                .relatedResources(org.backend.user.admin.service.AdminUserRelatedResources.forUser(userId,
+                        company.map(Company::getId).orElse(null),access.permissionNames(actor)))
                 .build();
     }
 
@@ -122,6 +158,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     public AdminUserDetailResponse updateUser(Long userId, AdminUpdateUserRequest request) {
         User actor = access.beginMutation(UserPermission.INTERNAL_USER_UPDATE);
         User user = getUserWithRoles(userId);
+        userState.lock(user);
         Map<String, Object> before = audit.userState(user);
         boolean profileChanged = StringUtils.hasText(request.getFullName())
                 && !request.getFullName().trim().equals(user.getFullName());
@@ -144,6 +181,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         }
 
         User savedUser = userRepository.saveAndFlush(user);
+        userState.refreshAfterWrite(savedUser);
         Map<String, Object> after = new java.util.LinkedHashMap<>(audit.userState(savedUser));
         after.put("profileChanged", profileChanged);
         audit.record(actor, "USER_UPDATE", "USER", userId, before, after);
@@ -151,7 +189,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         return AdminUserDetailResponse.from(
                 savedUser,
                 company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null));
+                company.map(Company::getName).orElse(null), access);
     }
 
     @Override
@@ -159,6 +197,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     public AdminUserDetailResponse updateStatus(Long userId, AdminUpdateUserStatusRequest request) {
         User actor = access.beginMutation(UserPermission.INTERNAL_USER_STATUS_UPDATE);
         User user = getUserWithRoles(userId);
+        userState.lock(user);
         Map<String, Object> before = audit.userState(user);
         access.requireTargetScope(actor, user);
         protectSelfDeactivation(user, request.getActive(), actor);
@@ -175,6 +214,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         }
 
         User savedUser = userRepository.saveAndFlush(user);
+        userState.refreshAfterWrite(savedUser);
         Map<String, Object> after = new java.util.LinkedHashMap<>(audit.userState(savedUser));
         after.put("reasonCode", request.getReasonCode());
         audit.record(actor, "USER_STATUS_UPDATE", "USER", userId, before, after);
@@ -182,7 +222,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         return AdminUserDetailResponse.from(
                 savedUser,
                 company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null));
+                company.map(Company::getName).orElse(null), access);
     }
 
     @Override
@@ -190,6 +230,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     public AdminUserDetailResponse updateEmailVerification(Long userId, AdminUpdateEmailVerificationRequest request) {
         User actor = access.beginMutation(UserPermission.INTERNAL_USER_EMAIL_UPDATE);
         User user = getUserWithRoles(userId);
+        userState.lock(user);
         access.requireTargetScope(actor, user);
         requireVersion(user, request.getExpectedVersion());
         if (request.getEmailVerified() == null || request.getSupportReference() == null || !request.getSupportReference().matches("[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}"))
@@ -204,16 +245,17 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         user.setEmailVerified(request.getEmailVerified());
         if (!request.getEmailVerified()) refreshTokenRepository.revokeActiveTokensByUserId(userId, Instant.now());
         User saved = userRepository.saveAndFlush(user);
+        userState.refreshAfterWrite(saved);
         Map<String, Object> after = new java.util.LinkedHashMap<>(audit.userState(saved));
         after.put("reasonCode", request.getReasonCode()); after.put("supportReference", request.getSupportReference());
         audit.record(actor, "USER_EMAIL_VERIFICATION_UPDATE", "USER", userId, before, after);
         var company = companyRepository.findByOwnerId(userId);
-        return AdminUserDetailResponse.from(saved, company.map(Company::getId).orElse(null), company.map(Company::getName).orElse(null));
+        return AdminUserDetailResponse.from(saved, company.map(Company::getId).orElse(null), company.map(Company::getName).orElse(null), access);
     }
 
     private void requireVersion(User user, Long expected) {
         if (expected == null || expected < 0) throw new BadRequestException("expectedVersion is required");
-        if (expected != user.getVersion()) throw new org.backend.common.exception.ConflictException(ErrorMessage.USER_MODIFIED);
+        if (expected != AdminUserReadToken.of(user)) throw new org.backend.common.exception.ConflictException(ErrorMessage.USER_MODIFIED);
     }
 
     private User getUserWithRoles(Long userId) {
@@ -243,15 +285,21 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         return counts;
     }
 
-    private Specification<User> buildUserSearchSpec(String keyword, UserRole role, Boolean active, Boolean emailVerified) {
+    private void validateRange(Instant from,Instant to,String name){
+        if(from!=null&&to!=null&&from.isAfter(to))throw new BadRequestException(name+": start must not exceed end");
+    }
+
+    private Specification<User> buildUserSearchSpec(String keyword, UserRole role, Boolean active, Boolean emailVerified,
+            Instant createdFrom,Instant createdTo,Instant lastLoginFrom,Instant lastLoginTo) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             if (StringUtils.hasText(keyword)) {
-                String pattern = "%" + keyword.toLowerCase() + "%";
+                String pattern = "%" + keyword.toLowerCase(java.util.Locale.ROOT)
+                        .replace("\\","\\\\").replace("%","\\%").replace("_","\\_") + "%";
                 predicates.add(criteriaBuilder.or(
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), pattern),
-                        criteriaBuilder.like(criteriaBuilder.lower(root.get("fullName")), pattern)));
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), pattern,'\\'),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("fullName")), pattern,'\\')));
             }
             if (role != null) {
                 predicates.add(criteriaBuilder.equal(root.get("role"), role));
@@ -262,6 +310,10 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
             if (emailVerified != null) {
                 predicates.add(criteriaBuilder.equal(root.get("emailVerified"), emailVerified));
             }
+            if(createdFrom!=null)predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"),createdFrom));
+            if(createdTo!=null)predicates.add(criteriaBuilder.lessThan(root.get("createdAt"),createdTo));
+            if(lastLoginFrom!=null)predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("lastLoginAt"),lastLoginFrom));
+            if(lastLoginTo!=null)predicates.add(criteriaBuilder.lessThan(root.get("lastLoginAt"),lastLoginTo));
 
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };

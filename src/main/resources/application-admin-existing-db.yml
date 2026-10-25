@@ -1,0 +1,9 @@
+# Select explicitly after reviewing the Admin migration plan on a verified existing database.
+# Keeps original business migration history/checksums outside this migration scope.
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-admin.yaml
+app:
+  seed:
+    admin:
+      enabled: false
