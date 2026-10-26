@@ -15,9 +15,15 @@ public class PostModerationHistory {
     @Transactional(propagation=Propagation.MANDATORY)
     public void record(EmployerPost post,User actor,String action,PostModerationStatus target,
                        PostAdditionalContentReader.Content current,String reason) {
+        record(post,actor,action,target,current,reason,null);
+    }
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void record(EmployerPost post,User actor,String action,PostModerationStatus target,
+                       PostAdditionalContentReader.Content current,String reason,String note) {
         var snapshot=PostContent.snapshot(post);
         snapshot.put("additionalContent",current.reviewed());snapshot.put("reviewContent",current.reviewContent());
         snapshot.put("operationalSettings",current.fields());
+        if(note!=null)snapshot.put("note",note);
         events.saveAndFlush(new PostModerationEvent(post,actor,action,"ADMIN",current.state().moderationStatus(),target,
                 current.state().contentRevision(),current.state().version(),reason,snapshot));
     }

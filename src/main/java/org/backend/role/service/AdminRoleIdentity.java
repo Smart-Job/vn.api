@@ -16,11 +16,6 @@ import java.util.stream.Collectors;
 /** Deployment-reviewed role identity. No name or preselected database ID confers trust. */
 @Service
 public class AdminRoleIdentity {
-    static final Set<String> BASE_RECOVERY_PERMISSIONS = Set.of(
-            "internal_user_read", "internal_user_update", "internal_user_assign_role", "internal_user_remove_role",
-            "role_read", "role_create", "role_update", "role_delete", "role_assign_permission", "role_unassign_permission",
-            "permission_read");
-
     private final RoleRepository roles;
     private final UserRepository users;
     private final String configuredRoleId;
@@ -60,7 +55,7 @@ public class AdminRoleIdentity {
         Long id = reviewedRoleId().orElseThrow(this::configurationRequired);
         Role role = roles.findByIdWithPermissions(id).orElseThrow(this::configurationRequired);
         Set<String> permissions = role.getPermissions().stream().map(Permission::getName).collect(Collectors.toSet());
-        if (role.isDefaultRole() || !permissions.containsAll(BASE_RECOVERY_PERMISSIONS)) throw configurationRequired();
+        if (role.isDefaultRole() || !permissions.containsAll(AdminRecoveryPermissions.REQUIRED)) throw configurationRequired();
         return role;
     }
 

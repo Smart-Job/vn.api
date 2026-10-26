@@ -501,7 +501,10 @@ public class CompanyServiceImpl implements CompanyService {
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return PageResponse.from(verificationRequestRepository.findAll(spec, pageable).map(this::adminRequestResponse));
+        var page = verificationRequestRepository.findAll(spec, pageable);
+        var metadata = adminProjection.requests(page.getContent().stream().map(CompanyVerificationRequest::getId).toList());
+        return PageResponse.from(page.map(request ->
+                AdminCompanyVerificationRequestResponse.from(request, metadata.get(request.getId()))));
     }
 
     @Override
