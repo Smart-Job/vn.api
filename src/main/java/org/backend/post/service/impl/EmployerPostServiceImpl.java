@@ -20,6 +20,7 @@ import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
+import org.backend.lookup.service.JobCategoryCatalog;
 import org.backend.lookup.service.LookupService;
 import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostFilterRequest;
@@ -72,6 +73,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final LookupService lookupService;
     private final AddressService addressService;
     private final ApplicationRepository applicationRepository;
+    private final JobCategoryCatalog jobCategoryCatalog;
 
     @Override
     @Transactional(readOnly = true)
@@ -154,6 +156,13 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     // Query current moderation state. A cached page can outlive a hide/revocation decision.
     public Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request) {
         PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
+        if (StringUtils.hasText(filter.getCategoryCode())) {
+            List<String> positionCodes = jobCategoryCatalog.jobPositionCodes(filter.getCategoryCode());
+            if (positionCodes.isEmpty()) {
+                return Page.empty(filter.toPageable());
+            }
+            filter.applyCategoryJobPositionCodes(positionCodes);
+        }
         return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
     }
 
@@ -164,6 +173,12 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
                 .map(this::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmployerPostResponse> toPublicResponses(List<EmployerPost> posts) {
+        return posts.stream().map(this::toResponse).toList();
     }
 
     @Override

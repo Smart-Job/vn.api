@@ -7,7 +7,10 @@ import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.entity.EmployerPost;
 import org.springframework.data.domain.Page;
+
+import java.util.List;
 
 public interface EmployerPostService {
 
@@ -26,6 +29,9 @@ public interface EmployerPostService {
     Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request);
 
     EmployerPostResponse getPublicPost(Long id);
+
+    /** Maps posts the caller already checked as public, e.g. home-screen rankings. */
+    List<EmployerPostResponse> toPublicResponses(List<EmployerPost> posts);
 
     Page<EmployerPostResponse> searchAdminPosts(EmployerPostFilterRequest request);
 

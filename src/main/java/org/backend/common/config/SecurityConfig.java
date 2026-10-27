@@ -54,6 +54,10 @@ public class SecurityConfig {
                                 "/api/v1/auth/verify-email",
                                 "/api/v1/lookups/**",
                                 "/api/v1/posts/*",
+                                "/api/v1/home",
+                                "/api/v1/home/**",
+                                "/api/v1/addresses/provinces",
+                                "/api/v1/addresses/provinces/*/wards",
                                 "/api/v1/files/*/download",
                                 "/resume-test/**").permitAll()
                         .requestMatchers(

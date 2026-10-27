@@ -30,7 +30,12 @@ public final class CacheKeys {
         var page = filter.toPageable();
         return key(page.getPageNumber(), page.getPageSize(), filter.getKeyword(),
                 upper(filter.getJobPositionCode()), upper(filter.getExperienceLevelCode()),
-                trim(filter.getWorkType()), trim(filter.getJobType()), language().getTag(), origin());
+                trim(filter.getWorkType()), trim(filter.getJobType()), upper(filter.getCategoryCode()),
+                filter.getProvinceCode(), upper(filter.getSkillCode()), language().getTag(), origin());
+    }
+
+    public static String home() {
+        return key(language().getTag());
     }
 
     public static String publicTemplate(Long id) {
