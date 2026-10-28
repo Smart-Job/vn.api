@@ -1,7 +1,6 @@
 package org.backend.user.admin.service;
 
 import org.backend.common.response.PageResponse;
-import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
 import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
@@ -25,10 +24,6 @@ public interface AdminUserManagementService {
     AdminUserDetailResponse getUserById(Long userId);
 
     AdminUserOverviewResponse getUserOverview(Long userId);
-
-    AdminUserDetailResponse updateUser(Long userId, AdminUpdateUserRequest request);
-
-    AdminUserDetailResponse updateEmailVerification(Long userId, org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest request);
 
     AdminUserDetailResponse updateStatus(Long userId, AdminUpdateUserStatusRequest request);
 }

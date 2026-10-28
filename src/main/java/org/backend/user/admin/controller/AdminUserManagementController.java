@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
-import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
 import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
@@ -85,17 +84,6 @@ public class AdminUserManagementController {
                 "USER_OVERVIEW_SUCCESS"));
     }
 
-    @Operation(summary = "Update user", description = "Update basic user information for admin")
-    @PatchMapping("/{userId}")
-    @PreAuthorize("hasAuthority('internal_user_update')")
-    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateUser(
-            @PathVariable Long userId,
-            @Valid @RequestBody AdminUpdateUserRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                adminUserManagementService.updateUser(userId, request),
-                "USER_UPDATE_SUCCESS"));
-    }
-
     @Operation(summary = "Update user status", description = "Activate or deactivate a user account")
     @PatchMapping("/{userId}/status")
     @PreAuthorize("hasAuthority('internal_user_status_update')")
@@ -105,13 +93,6 @@ public class AdminUserManagementController {
         return ResponseEntity.ok(ApiResponse.success(
                 adminUserManagementService.updateStatus(userId, request),
                 "USER_UPDATE_STATUS_SUCCESS"));
-    }
-
-    @PatchMapping("/{userId}/email-verification")
-    @PreAuthorize("hasAuthority('internal_user_email_verification_update')")
-    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateEmailVerification(
-            @PathVariable Long userId, @Valid @RequestBody org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(adminUserManagementService.updateEmailVerification(userId, request)));
     }
 
     private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {

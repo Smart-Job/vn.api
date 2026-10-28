@@ -1,0 +1,68 @@
+package org.backend.dashboard;
+
+import lombok.RequiredArgsConstructor;
+import org.backend.application.permissions.ApplicationPermission;
+import org.backend.common.exception.BadRequestException;
+import org.backend.company.permissions.CompanyPermission;
+import org.backend.permission.permissions.UserPermission;
+import org.backend.post.permissions.PostPermission;
+import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.service.PostPublicationPolicy;
+import org.backend.role.service.AdminAccessPolicy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)
+public class AdminDashboardService {
+    private final AdminDashboardRepository repository;
+    private final AdminAccessPolicy access;
+    private final EmployerPostRepository posts;
+
+    public DashboardResponse<DashboardResponse.Accounts> accounts(LocalDate from, LocalDate to, DashboardPeriod.GroupBy groupBy) {
+        access.requireAdmin(UserPermission.INTERNAL_USER_READ);
+        Instant now = Instant.now();
+        var period = DashboardPeriod.resolve(from, to, groupBy, now);
+        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.accounts(period),
+                period.series(repository.trend(AdminDashboardRepository.Resource.ACCOUNTS, period)));
+    }
+
+    public DashboardResponse<DashboardResponse.Companies> companies(LocalDate from, LocalDate to,
+            DashboardPeriod.GroupBy groupBy, int pendingLimit) {
+        access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
+        requireLimit(pendingLimit);
+        Instant now = Instant.now();
+        var period = DashboardPeriod.resolve(from, to, groupBy, now);
+        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.companies(period, pendingLimit),
+                period.series(repository.trend(AdminDashboardRepository.Resource.COMPANIES, period)));
+    }
+
+    public DashboardResponse<DashboardResponse.Posts> posts(LocalDate from, LocalDate to,
+            DashboardPeriod.GroupBy groupBy, int pendingLimit) {
+        access.requireAdmin(PostPermission.POST_ADMIN_READ);
+        requireLimit(pendingLimit);
+        Instant now = Instant.now();
+        var period = DashboardPeriod.resolve(from, to, groupBy, now);
+        // Reuse the actual publication predicate instead of treating ACTIVE as publicly visible.
+        long visible = posts.count(PostPublicationPolicy.openSpecification(now));
+        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.posts(period, pendingLimit, visible),
+                period.series(repository.trend(AdminDashboardRepository.Resource.POSTS, period)));
+    }
+
+    public DashboardResponse<DashboardResponse.Applications> applications(LocalDate from, LocalDate to, DashboardPeriod.GroupBy groupBy) {
+        access.requireAdmin(ApplicationPermission.APPLICATION_ADMIN_READ);
+        Instant now = Instant.now();
+        var period = DashboardPeriod.resolve(from, to, groupBy, now);
+        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.applications(period),
+                period.series(repository.trend(AdminDashboardRepository.Resource.APPLICATIONS, period)));
+    }
+
+    private void requireLimit(int limit) {
+        if (limit < 1 || limit > 20) throw new BadRequestException("pendingLimit must be between 1 and 20");
+    }
+}

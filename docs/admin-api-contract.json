@@ -1,0 +1,1727 @@
+{
+  "contractVersion" : "ADMIN-SCOPE-STEP-3-ADMIN-ONLY",
+  "actor" : "ADMIN (CurrentUserPrincipal.role, not a granted role name)",
+  "endpoints" : [ {
+    "method" : "GET",
+    "path" : "/api/v1/admin/audit-logs",
+    "permission" : "admin_audit_read",
+    "handler" : "org.backend.audit.AdminAuditController#search",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "actorId",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "action",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "targetType",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "targetId",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.audit.AdminAuditEvent>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/companies",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyController#getCompanies",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "keyword",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "verificationStatus",
+      "required" : false,
+      "type" : "org.backend.company.enums.CompanyVerificationStatus"
+    }, {
+      "in" : "query",
+      "name" : "companyType",
+      "required" : false,
+      "type" : "org.backend.company.enums.CompanyType"
+    }, {
+      "in" : "query",
+      "name" : "ownerUserId",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "provinceCode",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "sortBy",
+      "required" : false,
+      "default" : "createdAt",
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "sortDirection",
+      "required" : false,
+      "default" : "desc",
+      "type" : "java.lang.String"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.company.dto.response.admin.AdminCompanySummaryResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/companies/{companyId}",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyController#getCompanyById",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "companyId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyDetailResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/companies/{companyId}/overview",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyController#getCompanyOverview",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "companyId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyOverviewSummary"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/companies/{companyId}/verification-histories",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyController#getVerificationHistories",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "companyId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "java.util.List<org.backend.company.dto.response.CompanyVerificationHistoryResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/company-verification-requests",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyVerificationController#search",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "status",
+      "required" : false,
+      "default" : "PENDING",
+      "type" : "org.backend.company.enums.CompanyVerificationRequestStatus"
+    }, {
+      "in" : "query",
+      "name" : "companyId",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "keyword",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/company-verification-requests/{requestId}",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyVerificationController#detail",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "requestId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyVerificationDossierResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/company-verification-requests/{requestId}/histories",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.company.controller.AdminCompanyVerificationController#getHistories",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "requestId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "java.util.List<org.backend.company.dto.response.CompanyVerificationHistoryResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/dashboard/accounts",
+    "permission" : "internal_user_read",
+    "handler" : "org.backend.dashboard.AdminDashboardController#accounts",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "groupBy",
+      "required" : false,
+      "default" : "DAY",
+      "type" : "org.backend.dashboard.DashboardPeriod$GroupBy"
+    } ],
+    "responseDataType" : "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Accounts>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/dashboard/applications",
+    "permission" : "application_admin_read",
+    "handler" : "org.backend.dashboard.AdminDashboardController#applications",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "groupBy",
+      "required" : false,
+      "default" : "DAY",
+      "type" : "org.backend.dashboard.DashboardPeriod$GroupBy"
+    } ],
+    "responseDataType" : "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Applications>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/dashboard/companies",
+    "permission" : "company_verification_read",
+    "handler" : "org.backend.dashboard.AdminDashboardController#companies",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "groupBy",
+      "required" : false,
+      "default" : "DAY",
+      "type" : "org.backend.dashboard.DashboardPeriod$GroupBy"
+    }, {
+      "in" : "query",
+      "name" : "pendingLimit",
+      "required" : false,
+      "default" : "5",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Companies>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/dashboard/posts",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.dashboard.AdminDashboardController#posts",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "groupBy",
+      "required" : false,
+      "default" : "DAY",
+      "type" : "org.backend.dashboard.DashboardPeriod$GroupBy"
+    }, {
+      "in" : "query",
+      "name" : "pendingLimit",
+      "required" : false,
+      "default" : "5",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Posts>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/lookups",
+    "permission" : "lookup_admin_read",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#search",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "type",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "active",
+      "required" : false,
+      "type" : "java.lang.Boolean"
+    }, {
+      "in" : "query",
+      "name" : "keyword",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.lookup.dto.response.AdminLookupResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/lookups/types",
+    "permission" : "lookup_admin_read",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#types",
+    "parameters" : [ ],
+    "responseDataType" : "java.util.List<org.backend.lookup.service.AdminLookupService$Catalog>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/lookups/{id}",
+    "permission" : "lookup_admin_read",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#detail",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/posts/moderation-queue",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#queue",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "status",
+      "required" : false,
+      "default" : "PENDING",
+      "type" : "org.backend.post.enums.PostModerationStatus"
+    }, {
+      "in" : "query",
+      "name" : "companyId",
+      "required" : false,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "keyword",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.post.dto.response.PostModerationResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/posts/{id}",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.post.controller.AdminPostController#getPost",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.AdminPostResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/posts/{id}/moderation-histories",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#histories",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.post.entity.PostModerationEvent>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/resume-templates/{id}",
+    "permission" : "resume_template_manage",
+    "handler" : "org.backend.resume.controller.AdminResumeTemplateController#get",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/users",
+    "permission" : "internal_user_read",
+    "handler" : "org.backend.user.admin.controller.AdminUserManagementController#getUsers",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "keyword",
+      "required" : false,
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "role",
+      "required" : false,
+      "type" : "org.backend.user.enums.UserRole"
+    }, {
+      "in" : "query",
+      "name" : "active",
+      "required" : false,
+      "type" : "java.lang.Boolean"
+    }, {
+      "in" : "query",
+      "name" : "emailVerified",
+      "required" : false,
+      "type" : "java.lang.Boolean"
+    }, {
+      "in" : "query",
+      "name" : "createdFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "createdTo",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "lastLoginFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "lastLoginTo",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "sortBy",
+      "required" : false,
+      "default" : "createdAt",
+      "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "sortDirection",
+      "required" : false,
+      "default" : "desc",
+      "type" : "java.lang.String"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.user.admin.dto.response.AdminUserSummaryResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/users/{userId}",
+    "permission" : "internal_user_read",
+    "handler" : "org.backend.user.admin.controller.AdminUserManagementController#getUserById",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "userId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.user.admin.dto.response.AdminUserDetailResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/users/{userId}/overview",
+    "permission" : "internal_user_read",
+    "handler" : "org.backend.user.admin.controller.AdminUserManagementController#getUserOverview",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "userId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.user.admin.dto.response.AdminUserOverviewResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/users/{userId}/status-histories",
+    "permission" : "internal_user_status_history_read",
+    "handler" : "org.backend.user.admin.controller.AdminUserManagementController#statusHistories",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "userId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "page",
+      "required" : false,
+      "default" : "0",
+      "type" : "int"
+    }, {
+      "in" : "query",
+      "name" : "size",
+      "required" : false,
+      "default" : "20",
+      "type" : "int"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.audit.AdminAuditEvent>"
+  }, {
+    "method" : "PATCH",
+    "path" : "/api/v1/admin/companies/{companyId}/verification-status",
+    "permission" : "company_verification_review",
+    "handler" : "org.backend.company.controller.AdminCompanyController#updateVerificationStatus",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "companyId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyDetailResponse"
+  }, {
+    "method" : "PATCH",
+    "path" : "/api/v1/admin/lookups/{id}/status",
+    "permission" : "lookup_admin_manage",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#status",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.lookup.dto.request.LookupStatusRequest"
+    } ],
+    "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
+  }, {
+    "method" : "PATCH",
+    "path" : "/api/v1/admin/resume-templates/{id}/active",
+    "permission" : "resume_template_manage",
+    "handler" : "org.backend.resume.controller.AdminResumeTemplateController#setActive",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.resume.dto.request.admin.AdminUpdateResumeTemplateActiveRequest"
+    } ],
+    "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  }, {
+    "method" : "PATCH",
+    "path" : "/api/v1/admin/users/{userId}/status",
+    "permission" : "internal_user_status_update",
+    "handler" : "org.backend.user.admin.controller.AdminUserManagementController#updateStatus",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "userId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest"
+    } ],
+    "responseDataType" : "org.backend.user.admin.dto.response.AdminUserDetailResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/company-verification-requests/{requestId}/approve",
+    "permission" : "company_verification_review",
+    "handler" : "org.backend.company.controller.AdminCompanyVerificationController#approve",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "requestId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.company.dto.request.ApproveCompanyVerificationRequest"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/company-verification-requests/{requestId}/reject",
+    "permission" : "company_verification_review",
+    "handler" : "org.backend.company.controller.AdminCompanyVerificationController#reject",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "requestId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.company.dto.request.RejectCompanyVerificationRequest"
+    } ],
+    "responseDataType" : "org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/lookups",
+    "permission" : "lookup_admin_manage",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#create",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.lookup.dto.request.CreateLookupRequest"
+    } ],
+    "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/search",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.post.controller.AdminPostController#searchPosts",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : false,
+      "validated" : false,
+      "type" : "org.backend.post.dto.request.admin.AdminPostFilterRequest"
+    } ],
+    "responseDataType" : "org.springframework.data.domain.Page<org.backend.post.dto.response.AdminPostResponse>"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/{id}/approve",
+    "permission" : "post_admin_review",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#approve",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.post.dto.request.admin.PostReviewRequest"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/{id}/hide",
+    "permission" : "post_admin_moderate",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#hide",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.post.dto.request.admin.PostModerateRequest"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/{id}/reject",
+    "permission" : "post_admin_review",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#reject",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.post.dto.request.admin.PostRejectRequest"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/{id}/restore",
+    "permission" : "post_admin_moderate",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#restore",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.post.dto.request.admin.PostModerateRequest"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/resume-templates",
+    "permission" : "resume_template_manage",
+    "handler" : "org.backend.resume.controller.AdminResumeTemplateController#create",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.resume.dto.request.CreateResumeTemplateRequest"
+    } ],
+    "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/resume-templates/search",
+    "permission" : "resume_template_manage",
+    "handler" : "org.backend.resume.controller.AdminResumeTemplateController#search",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : false,
+      "validated" : true,
+      "type" : "org.backend.resume.dto.request.ResumeTemplateFilterRequest"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.resume.dto.response.ResumeTemplateSummaryResponse>"
+  }, {
+    "method" : "PUT",
+    "path" : "/api/v1/admin/lookups/{id}",
+    "permission" : "lookup_admin_manage",
+    "handler" : "org.backend.lookup.controller.AdminLookupController#update",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.lookup.dto.request.UpdateLookupRequest"
+    } ],
+    "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
+  }, {
+    "method" : "PUT",
+    "path" : "/api/v1/admin/resume-templates/{id}",
+    "permission" : "resume_template_manage",
+    "handler" : "org.backend.resume.controller.AdminResumeTemplateController#update",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.resume.dto.request.admin.AdminUpdateResumeTemplateRequest"
+    } ],
+    "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  } ],
+  "jsonTypes" : {
+    "org.backend.address.dto.response.AddressResponse" : {
+      "properties" : {
+        "detailAddress" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "latitude" : "java.lang.Double",
+        "longitude" : "java.lang.Double",
+        "province" : "org.backend.address.dto.response.ProvinceResponse",
+        "ward" : "org.backend.address.dto.response.WardResponse"
+      }
+    },
+    "org.backend.address.dto.response.ProvinceResponse" : {
+      "properties" : {
+        "code" : "java.lang.Long",
+        "divisionType" : "java.lang.String",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String"
+      }
+    },
+    "org.backend.address.dto.response.WardResponse" : {
+      "properties" : {
+        "code" : "java.lang.Long",
+        "divisionType" : "java.lang.String",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "provinceCode" : "java.lang.Long"
+      }
+    },
+    "org.backend.application.enums.ApplicationStatus" : {
+      "values" : [ "APPLIED", "REVIEWING", "INTERVIEW", "OFFER", "HIRED", "REJECTED", "WITHDRAWN" ]
+    },
+    "org.backend.audit.AdminAuditEvent" : {
+      "properties" : {
+        "action" : "java.lang.String",
+        "actorId" : "java.lang.Long",
+        "afterState" : "java.util.Map<java.lang.String,java.lang.Object>",
+        "beforeState" : "java.util.Map<java.lang.String,java.lang.Object>",
+        "id" : "java.lang.Long",
+        "occurredAt" : "java.time.Instant",
+        "outcome" : "java.lang.String",
+        "reason" : "java.lang.String",
+        "requestId" : "java.lang.String",
+        "targetId" : "java.lang.Long",
+        "targetType" : "java.lang.String"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.audit.AdminAuditEvent>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.audit.AdminAuditEvent>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.company.dto.response.admin.AdminCompanySummaryResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.company.dto.response.admin.AdminCompanySummaryResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.lookup.dto.response.AdminLookupResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.lookup.dto.response.AdminLookupResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.post.dto.response.PostModerationResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.post.dto.response.PostModerationResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.post.entity.PostModerationEvent>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.post.entity.PostModerationEvent>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.resume.dto.response.ResumeTemplateSummaryResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.resume.dto.response.ResumeTemplateSummaryResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.user.admin.dto.response.AdminUserSummaryResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.user.admin.dto.response.AdminUserSummaryResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.company.dto.request.ApproveCompanyVerificationRequest" : {
+      "properties" : {
+        "expectedVersion" : "java.lang.Long",
+        "note" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "note" : [ "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.company.dto.request.RejectCompanyVerificationRequest" : {
+      "properties" : {
+        "expectedVersion" : "java.lang.Long",
+        "note" : "java.lang.String",
+        "rejectionReason" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "note" : [ "Size[max=500, min=0]" ],
+        "rejectionReason" : [ "NotBlank[]", "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest" : {
+      "properties" : {
+        "expectedVersion" : "java.lang.Long",
+        "note" : "java.lang.String",
+        "verificationStatus" : "org.backend.company.enums.CompanyVerificationStatus"
+      },
+      "fieldValidation" : {
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "note" : [ "NotBlank[]", "Size[max=500, min=0]" ],
+        "verificationStatus" : [ "NotNull[]" ]
+      }
+    },
+    "org.backend.company.dto.response.CompanyVerificationHistoryResponse" : {
+      "properties" : {
+        "action" : "org.backend.company.enums.CompanyVerificationRequestStatus",
+        "companyId" : "java.lang.Long",
+        "id" : "java.lang.Long",
+        "newCompanyStatus" : "org.backend.company.enums.CompanyVerificationStatus",
+        "newRequestStatus" : "org.backend.company.enums.CompanyVerificationRequestStatus",
+        "note" : "java.lang.String",
+        "previousCompanyStatus" : "org.backend.company.enums.CompanyVerificationStatus",
+        "previousRequestStatus" : "org.backend.company.enums.CompanyVerificationRequestStatus",
+        "rejectionReason" : "java.lang.String",
+        "reviewedAt" : "java.time.Instant",
+        "reviewerName" : "java.lang.String",
+        "reviewerUserId" : "java.lang.Long",
+        "verificationRequestId" : "java.lang.Long"
+      }
+    },
+    "org.backend.company.dto.response.admin.AdminCompanyDetailResponse" : {
+      "properties" : {
+        "activityFieldCodes" : "java.util.List<java.lang.String>",
+        "address" : "org.backend.address.dto.response.AddressResponse",
+        "companyType" : "org.backend.company.enums.CompanyType",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "employeeBenefits" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "imageFileIds" : "java.util.List<java.lang.Long>",
+        "imageUrls" : "java.util.List<java.lang.String>",
+        "latestVerificationRequestId" : "java.lang.Long",
+        "latestVerificationRequestStatus" : "org.backend.company.enums.CompanyVerificationRequestStatus",
+        "latestVerificationReviewedAt" : "java.time.Instant",
+        "latestVerificationSubmittedAt" : "java.time.Instant",
+        "logoFileId" : "java.lang.Long",
+        "logoUrl" : "java.lang.String",
+        "mainActivityCode" : "java.lang.String",
+        "market" : "java.lang.String",
+        "name" : "java.lang.String",
+        "noLogo" : "boolean",
+        "noWebsite" : "boolean",
+        "ownerEmail" : "java.lang.String",
+        "ownerFullName" : "java.lang.String",
+        "ownerUserId" : "java.lang.Long",
+        "phone" : "java.lang.String",
+        "targetCustomers" : "java.lang.String",
+        "taxCode" : "java.lang.String",
+        "tradeLicenseUrl" : "java.lang.String",
+        "tradeName" : "java.lang.String",
+        "tradeNameSameAsRegisteredName" : "boolean",
+        "updatedAt" : "java.time.Instant",
+        "verificationNote" : "java.lang.String",
+        "verificationStatus" : "org.backend.company.enums.CompanyVerificationStatus",
+        "version" : "long",
+        "website" : "java.lang.String"
+      }
+    },
+    "org.backend.company.dto.response.admin.AdminCompanyOverviewSummary" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "generatedAt" : "java.time.Instant",
+        "postCount" : "java.lang.Long",
+        "postsByStatus" : "java.util.Map<org.backend.post.enums.PostStatus,java.lang.Long>"
+      }
+    },
+    "org.backend.company.dto.response.admin.AdminCompanySummaryResponse" : {
+      "properties" : {
+        "companyType" : "org.backend.company.enums.CompanyType",
+        "createdAt" : "java.time.Instant",
+        "detailAddress" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "ownerEmail" : "java.lang.String",
+        "ownerFullName" : "java.lang.String",
+        "ownerUserId" : "java.lang.Long",
+        "provinceName" : "java.lang.String",
+        "taxCode" : "java.lang.String",
+        "tradeName" : "java.lang.String",
+        "updatedAt" : "java.time.Instant",
+        "verificationStatus" : "org.backend.company.enums.CompanyVerificationStatus",
+        "wardName" : "java.lang.String"
+      }
+    },
+    "org.backend.company.dto.response.admin.AdminCompanyVerificationDossierResponse" : {
+      "properties" : {
+        "company" : "org.backend.company.dto.response.admin.AdminCompanyDetailResponse",
+        "verificationRequest" : "org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse"
+      }
+    },
+    "org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse" : {
+      "properties" : {
+        "businessRegistrationDocumentFileId" : "java.lang.Long",
+        "businessRegistrationDocumentUrl" : "java.lang.String",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "note" : "java.lang.String",
+        "rejectionReason" : "java.lang.String",
+        "reviewedAt" : "java.time.Instant",
+        "reviewerName" : "java.lang.String",
+        "reviewerUserId" : "java.lang.Long",
+        "status" : "org.backend.company.enums.CompanyVerificationRequestStatus",
+        "submittedAt" : "java.time.Instant",
+        "taxCode" : "java.lang.String",
+        "version" : "long"
+      }
+    },
+    "org.backend.company.enums.CompanyType" : {
+      "values" : [ "ENTERPRISE", "LIMITED_LIABILITY_COMPANY", "SINGLE_MEMBER_LLC", "MULTI_MEMBER_LLC", "JOINT_STOCK_COMPANY", "PARTNERSHIP_COMPANY", "PRIVATE_ENTERPRISE", "BUSINESS_HOUSEHOLD", "COOPERATIVE" ]
+    },
+    "org.backend.company.enums.CompanyVerificationRequestStatus" : {
+      "values" : [ "PENDING", "APPROVED", "REJECTED" ]
+    },
+    "org.backend.company.enums.CompanyVerificationStatus" : {
+      "values" : [ "NOT_SUBMITTED", "PENDING", "VERIFIED", "REJECTED" ]
+    },
+    "org.backend.dashboard.DashboardPeriod$GroupBy" : {
+      "values" : [ "DAY", "MONTH" ]
+    },
+    "org.backend.dashboard.DashboardResponse$Accounts" : {
+      "properties" : {
+        "byRole" : "java.util.Map<org.backend.user.enums.UserRole,java.lang.Long>",
+        "emailUnverified" : "long",
+        "locked" : "long",
+        "newByRole" : "java.util.Map<org.backend.user.enums.UserRole,java.lang.Long>",
+        "newInPeriod" : "long",
+        "total" : "long"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$Applications" : {
+      "properties" : {
+        "cohortByStatus" : "java.util.Map<org.backend.application.enums.ApplicationStatus,java.lang.Long>",
+        "currentByStatus" : "java.util.Map<org.backend.application.enums.ApplicationStatus,java.lang.Long>",
+        "newInPeriod" : "long",
+        "total" : "long"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$Companies" : {
+      "properties" : {
+        "byVerificationStatus" : "java.util.Map<org.backend.company.enums.CompanyVerificationStatus,java.lang.Long>",
+        "newInPeriod" : "long",
+        "oldestPendingRequests" : "java.util.List<org.backend.dashboard.DashboardResponse$PendingCompanyRequest>",
+        "pendingVerificationRequests" : "long",
+        "total" : "long"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$PendingCompanyRequest" : {
+      "properties" : {
+        "companyId" : "long",
+        "companyName" : "java.lang.String",
+        "detailPath" : "java.lang.String",
+        "requestId" : "long",
+        "submittedAt" : "java.time.Instant"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$PendingPost" : {
+      "properties" : {
+        "companyId" : "long",
+        "companyName" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "detailPath" : "java.lang.String",
+        "postId" : "long",
+        "title" : "java.lang.String"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$Period" : {
+      "properties" : {
+        "from" : "java.time.LocalDate",
+        "fromInclusive" : "java.time.Instant",
+        "groupBy" : "org.backend.dashboard.DashboardPeriod$GroupBy",
+        "to" : "java.time.LocalDate",
+        "toExclusive" : "java.time.Instant",
+        "zoneId" : "java.lang.String"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$Posts" : {
+      "properties" : {
+        "byModerationStatus" : "java.util.Map<org.backend.post.enums.PostModerationStatus,java.lang.Long>",
+        "byStatus" : "java.util.Map<org.backend.post.enums.PostStatus,java.lang.Long>",
+        "newInPeriod" : "long",
+        "oldestPendingByCreatedAt" : "java.util.List<org.backend.dashboard.DashboardResponse$PendingPost>",
+        "pendingReview" : "long",
+        "total" : "long",
+        "visibleNow" : "long"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse$TrendPoint" : {
+      "properties" : {
+        "bucketEndExclusive" : "java.time.LocalDate",
+        "bucketStart" : "java.time.LocalDate",
+        "count" : "long"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Accounts>" : {
+      "properties" : {
+        "generatedAt" : "java.time.Instant",
+        "period" : "org.backend.dashboard.DashboardResponse$Period",
+        "series" : "java.util.List<org.backend.dashboard.DashboardResponse$TrendPoint>",
+        "summary" : "org.backend.dashboard.DashboardResponse$Accounts"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Applications>" : {
+      "properties" : {
+        "generatedAt" : "java.time.Instant",
+        "period" : "org.backend.dashboard.DashboardResponse$Period",
+        "series" : "java.util.List<org.backend.dashboard.DashboardResponse$TrendPoint>",
+        "summary" : "org.backend.dashboard.DashboardResponse$Applications"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Companies>" : {
+      "properties" : {
+        "generatedAt" : "java.time.Instant",
+        "period" : "org.backend.dashboard.DashboardResponse$Period",
+        "series" : "java.util.List<org.backend.dashboard.DashboardResponse$TrendPoint>",
+        "summary" : "org.backend.dashboard.DashboardResponse$Companies"
+      }
+    },
+    "org.backend.dashboard.DashboardResponse<org.backend.dashboard.DashboardResponse$Posts>" : {
+      "properties" : {
+        "generatedAt" : "java.time.Instant",
+        "period" : "org.backend.dashboard.DashboardResponse$Period",
+        "series" : "java.util.List<org.backend.dashboard.DashboardResponse$TrendPoint>",
+        "summary" : "org.backend.dashboard.DashboardResponse$Posts"
+      }
+    },
+    "org.backend.lookup.dto.request.CreateLookupRequest" : {
+      "properties" : {
+        "code" : "java.lang.String",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "displayOrder" : "java.lang.Integer",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "type" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "code" : [ "NotBlank[]", "Pattern[flags=[], regexp=\"[A-Za-z][A-Za-z0-9_]{0,49}\"]" ],
+        "description" : [ "Size[max=255, min=0]" ],
+        "descriptionEn" : [ "Size[max=255, min=0]" ],
+        "displayOrder" : [ "Max[value=1000000]", "Min[value=0]", "NotNull[]" ],
+        "name" : [ "NotBlank[]", "Size[max=100, min=0]" ],
+        "nameEn" : [ "Size[max=100, min=0]" ],
+        "type" : [ "NotBlank[]", "Size[max=50, min=0]" ]
+      }
+    },
+    "org.backend.lookup.dto.request.LookupStatusRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "expectedVersion" : "java.lang.Long",
+        "reason" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "active" : [ "NotNull[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "reason" : [ "NotBlank[]", "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.lookup.dto.request.UpdateLookupRequest" : {
+      "properties" : {
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "displayOrder" : "java.lang.Integer",
+        "expectedVersion" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "description" : [ "Size[max=255, min=0]" ],
+        "descriptionEn" : [ "Size[max=255, min=0]" ],
+        "displayOrder" : [ "Max[value=1000000]", "Min[value=0]", "NotNull[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "name" : [ "NotBlank[]", "Size[max=100, min=0]" ],
+        "nameEn" : [ "Size[max=100, min=0]" ]
+      }
+    },
+    "org.backend.lookup.dto.response.AdminLookupResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "code" : "java.lang.String",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "displayOrder" : "java.lang.Integer",
+        "id" : "java.lang.Long",
+        "managed" : "boolean",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "retirementAllowed" : "boolean",
+        "type" : "java.lang.String",
+        "version" : "long"
+      }
+    },
+    "org.backend.lookup.dto.response.LookupValueResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "code" : "java.lang.String",
+        "description" : "java.lang.String",
+        "displayOrder" : "java.lang.Integer",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "type" : "java.lang.String"
+      }
+    },
+    "org.backend.lookup.service.AdminLookupService$Catalog" : {
+      "properties" : {
+        "managed" : "boolean",
+        "type" : "java.lang.String"
+      }
+    },
+    "org.backend.post.dto.request.admin.AdminPostFilterRequest" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "employerId" : "java.lang.Long",
+        "keyword" : "java.lang.String",
+        "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
+        "page" : "java.lang.Integer",
+        "size" : "java.lang.Integer",
+        "status" : "org.backend.post.enums.PostStatus"
+      }
+    },
+    "org.backend.post.dto.request.admin.PostModerateRequest" : {
+      "properties" : {
+        "expectedVersion" : "java.lang.Long",
+        "reason" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "reason" : [ "NotBlank[]", "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.post.dto.request.admin.PostRejectRequest" : {
+      "properties" : {
+        "expectedContentRevision" : "java.lang.Long",
+        "expectedVersion" : "java.lang.Long",
+        "note" : "java.lang.String",
+        "reason" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "expectedContentRevision" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "note" : [ "Size[max=500, min=0]" ],
+        "reason" : [ "NotBlank[]", "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.post.dto.request.admin.PostReviewRequest" : {
+      "properties" : {
+        "expectedContentRevision" : "java.lang.Long",
+        "expectedVersion" : "java.lang.Long",
+        "note" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "expectedContentRevision" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "note" : [ "Size[max=500, min=0]" ]
+      }
+    },
+    "org.backend.post.dto.response.AdminPostAdditionalFields" : {
+      "properties" : {
+        "autoApproveApplication" : "java.lang.Boolean",
+        "endTime" : "java.time.Instant",
+        "featureDuration" : "java.lang.Integer",
+        "featureJob" : "java.lang.Boolean",
+        "featureStartTime" : "java.time.Instant",
+        "industryCode" : "java.lang.String",
+        "languageCodes" : "java.util.List<java.lang.String>",
+        "payrollCycle" : "java.lang.String",
+        "requiredDocumentCodes" : "java.util.List<java.lang.String>",
+        "startTime" : "java.time.Instant",
+        "urgentHiring" : "java.lang.Boolean",
+        "workConditionCodes" : "java.util.List<java.lang.String>",
+        "workEquipmentCodes" : "java.util.List<java.lang.String>",
+        "workingDayCodes" : "java.util.List<java.lang.String>",
+        "workingHourPerDay" : "java.lang.Integer",
+        "workingShiftCodes" : "java.util.List<java.lang.String>"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostResponse" : {
+      "properties" : {
+        "activeDate" : "java.time.Instant",
+        "additionalContentCurrent" : "java.lang.Boolean",
+        "approvedRevision" : "java.lang.Long",
+        "autoApproveApplication" : "java.lang.Boolean",
+        "benefitCodes" : "java.util.List<java.lang.String>",
+        "benefits" : "java.util.List<org.backend.lookup.dto.response.LookupValueResponse>",
+        "company" : "org.backend.post.dto.response.EmployerPostCompanyResponse",
+        "contentRevision" : "long",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "employerId" : "java.lang.Long",
+        "endTime" : "java.time.Instant",
+        "experienceLevel" : "org.backend.lookup.dto.response.LookupValueResponse",
+        "experienceLevelCode" : "java.lang.String",
+        "expireDate" : "java.time.Instant",
+        "featureDuration" : "java.lang.Integer",
+        "featureJob" : "java.lang.Boolean",
+        "featureStartTime" : "java.time.Instant",
+        "id" : "java.lang.Long",
+        "industryCode" : "java.lang.String",
+        "jobPosition" : "org.backend.lookup.dto.response.LookupValueResponse",
+        "jobPositionCode" : "java.lang.String",
+        "jobType" : "java.lang.String",
+        "languageCodes" : "java.util.List<java.lang.String>",
+        "lastModifiedAt" : "java.time.Instant",
+        "lastReviewedAt" : "java.time.Instant",
+        "location" : "org.backend.address.dto.response.AddressResponse",
+        "maxExperience" : "java.lang.Integer",
+        "minExperience" : "java.lang.Integer",
+        "moderationReason" : "java.lang.String",
+        "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
+        "payrollCycle" : "java.lang.String",
+        "positions" : "java.lang.Integer",
+        "publicationHeld" : "boolean",
+        "receiveNotifyNewApplication" : "boolean",
+        "requiredDocumentCodes" : "java.util.List<java.lang.String>",
+        "reviewSubmittedAt" : "java.time.Instant",
+        "salary" : "org.backend.post.dto.response.EmployerSalaryResponse",
+        "showContactInformation" : "boolean",
+        "skillCodes" : "java.util.List<java.lang.String>",
+        "skills" : "java.util.List<org.backend.lookup.dto.response.LookupValueResponse>",
+        "startTime" : "java.time.Instant",
+        "status" : "org.backend.post.enums.PostStatus",
+        "submittedRevision" : "java.lang.Long",
+        "title" : "java.lang.String",
+        "urgentHiring" : "java.lang.Boolean",
+        "version" : "long",
+        "workConditionCodes" : "java.util.List<java.lang.String>",
+        "workEquipmentCodes" : "java.util.List<java.lang.String>",
+        "workType" : "java.lang.String",
+        "workingDayCodes" : "java.util.List<java.lang.String>",
+        "workingHourPerDay" : "java.lang.Integer",
+        "workingShiftCodes" : "java.util.List<java.lang.String>"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostReviewFields" : {
+      "properties" : {
+        "approvedRevision" : "java.lang.Long",
+        "contentRevision" : "long",
+        "lastReviewedAt" : "java.time.Instant",
+        "moderationReason" : "java.lang.String",
+        "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
+        "publicationHeld" : "boolean",
+        "reviewSubmittedAt" : "java.time.Instant",
+        "submittedRevision" : "java.lang.Long",
+        "version" : "long"
+      }
+    },
+    "org.backend.post.dto.response.EmployerPostCompanyResponse" : {
+      "properties" : {
+        "id" : "java.lang.Long",
+        "logoUrl" : "java.lang.String",
+        "name" : "java.lang.String",
+        "tradeName" : "java.lang.String",
+        "verificationStatus" : "org.backend.company.enums.CompanyVerificationStatus"
+      }
+    },
+    "org.backend.post.dto.response.EmployerPostResponse" : {
+      "properties" : {
+        "activeDate" : "java.time.Instant",
+        "benefitCodes" : "java.util.List<java.lang.String>",
+        "benefits" : "java.util.List<org.backend.lookup.dto.response.LookupValueResponse>",
+        "company" : "org.backend.post.dto.response.EmployerPostCompanyResponse",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "employerId" : "java.lang.Long",
+        "experienceLevel" : "org.backend.lookup.dto.response.LookupValueResponse",
+        "experienceLevelCode" : "java.lang.String",
+        "expireDate" : "java.time.Instant",
+        "id" : "java.lang.Long",
+        "jobPosition" : "org.backend.lookup.dto.response.LookupValueResponse",
+        "jobPositionCode" : "java.lang.String",
+        "jobType" : "java.lang.String",
+        "lastModifiedAt" : "java.time.Instant",
+        "location" : "org.backend.address.dto.response.AddressResponse",
+        "maxExperience" : "java.lang.Integer",
+        "minExperience" : "java.lang.Integer",
+        "positions" : "java.lang.Integer",
+        "receiveNotifyNewApplication" : "boolean",
+        "salary" : "org.backend.post.dto.response.EmployerSalaryResponse",
+        "showContactInformation" : "boolean",
+        "skillCodes" : "java.util.List<java.lang.String>",
+        "skills" : "java.util.List<org.backend.lookup.dto.response.LookupValueResponse>",
+        "status" : "org.backend.post.enums.PostStatus",
+        "title" : "java.lang.String",
+        "workType" : "java.lang.String"
+      }
+    },
+    "org.backend.post.dto.response.EmployerSalaryResponse" : {
+      "properties" : {
+        "amount" : "java.lang.Integer",
+        "currency" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "max" : "java.lang.Integer",
+        "min" : "java.lang.Integer",
+        "period" : "java.lang.String",
+        "salaryMode" : "org.backend.post.enums.SalaryMode",
+        "salaryTarget" : "org.backend.post.enums.EmployerSalaryTarget"
+      }
+    },
+    "org.backend.post.dto.response.PostModerationResponse" : {
+      "properties" : {
+        "approvedRevision" : "java.lang.Long",
+        "companyId" : "java.lang.Long",
+        "contentRevision" : "long",
+        "id" : "java.lang.Long",
+        "lastReviewedAt" : "java.time.Instant",
+        "moderationReason" : "java.lang.String",
+        "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
+        "publicationHeld" : "boolean",
+        "reviewSubmittedAt" : "java.time.Instant",
+        "status" : "org.backend.post.enums.PostStatus",
+        "submittedRevision" : "java.lang.Long",
+        "title" : "java.lang.String",
+        "version" : "long"
+      }
+    },
+    "org.backend.post.entity.PostModerationEvent" : {
+      "properties" : {
+        "action" : "java.lang.String",
+        "actorId" : "java.lang.Long",
+        "contentRevision" : "long",
+        "id" : "java.lang.Long",
+        "newStatus" : "org.backend.post.enums.PostModerationStatus",
+        "occurredAt" : "java.time.Instant",
+        "postId" : "java.lang.Long",
+        "postVersion" : "long",
+        "previousStatus" : "org.backend.post.enums.PostModerationStatus",
+        "reason" : "java.lang.String",
+        "snapshot" : "java.util.Map<java.lang.String,java.lang.Object>",
+        "source" : "java.lang.String"
+      }
+    },
+    "org.backend.post.enums.EmployerSalaryTarget" : {
+      "values" : [ "PERSON", "GROUP" ]
+    },
+    "org.backend.post.enums.PostModerationStatus" : {
+      "values" : [ "NOT_SUBMITTED", "PENDING", "APPROVED", "REJECTED", "HIDDEN" ]
+    },
+    "org.backend.post.enums.PostStatus" : {
+      "values" : [ "DRAFT", "ACTIVE", "CLOSED", "EXPIRED" ]
+    },
+    "org.backend.post.enums.SalaryMode" : {
+      "values" : [ "NEGOTIABLE", "RANGE", "FIXED" ]
+    },
+    "org.backend.resume.dto.request.CreateResumeTemplateRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "code" : "java.lang.String",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "templateHtml" : "java.lang.String",
+        "thumbnailFileId" : "java.lang.Long"
+      },
+      "fieldValidation" : {
+        "code" : [ "NotBlank[]", "Pattern[flags=[], regexp=\"[a-z][a-z0-9_-]{1,49}\"]" ],
+        "description" : [ "Size[max=255, min=0]" ],
+        "descriptionEn" : [ "Size[max=255, min=0]" ],
+        "name" : [ "NotBlank[]", "Size[max=100, min=0]" ],
+        "nameEn" : [ "Size[max=100, min=0]" ],
+        "templateHtml" : [ "NotBlank[]" ]
+      }
+    },
+    "org.backend.resume.dto.request.ResumeTemplateFilterRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "keyword" : "java.lang.String",
+        "page" : "java.lang.Integer",
+        "size" : "java.lang.Integer"
+      },
+      "fieldValidation" : {
+        "keyword" : [ "Size[max=100, min=0]" ],
+        "page" : [ "Min[value=0]" ],
+        "size" : [ "Max[value=100]", "Min[value=1]" ]
+      }
+    },
+    "org.backend.resume.dto.request.admin.AdminUpdateResumeTemplateActiveRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "expectedVersion" : "java.lang.Long"
+      },
+      "fieldValidation" : {
+        "active" : [ "NotNull[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ]
+      }
+    },
+    "org.backend.resume.dto.request.admin.AdminUpdateResumeTemplateRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "expectedVersion" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "templateHtml" : "java.lang.String",
+        "thumbnailFileId" : "java.lang.Long"
+      },
+      "fieldValidation" : {
+        "description" : [ "Size[max=255, min=0]" ],
+        "descriptionEn" : [ "Size[max=255, min=0]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "name" : [ "NotBlank[]", "Size[max=100, min=0]" ],
+        "nameEn" : [ "Size[max=100, min=0]" ],
+        "templateHtml" : [ "NotBlank[]" ]
+      }
+    },
+    "org.backend.resume.dto.response.AdminResumeTemplateResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "code" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "revisionId" : "java.lang.Long",
+        "revisionNo" : "java.lang.Integer",
+        "templateHtml" : "java.lang.String",
+        "thumbnailFileId" : "java.lang.Long",
+        "thumbnailUrl" : "java.lang.String",
+        "version" : "long"
+      }
+    },
+    "org.backend.resume.dto.response.ResumeTemplateResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "code" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "revisionId" : "java.lang.Long",
+        "revisionNo" : "java.lang.Integer",
+        "templateHtml" : "java.lang.String",
+        "thumbnailFileId" : "java.lang.Long",
+        "thumbnailUrl" : "java.lang.String"
+      }
+    },
+    "org.backend.resume.dto.response.ResumeTemplateSummaryResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "code" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "description" : "java.lang.String",
+        "descriptionEn" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "nameEn" : "java.lang.String",
+        "revisionId" : "java.lang.Long",
+        "revisionNo" : "java.lang.Integer",
+        "thumbnailFileId" : "java.lang.Long",
+        "thumbnailUrl" : "java.lang.String"
+      }
+    },
+    "org.backend.role.enums.SystemRoleCode" : {
+      "values" : [ "SUPER_ADMIN", "OPERATIONS", "READ_ONLY" ]
+    },
+    "org.backend.user.admin.dto.request.AccountActionReason" : {
+      "values" : [ "POLICY_VIOLATION", "SECURITY_INCIDENT", "USER_REQUEST", "APPEAL_ACCEPTED", "ACCOUNT_RECOVERED", "EMAIL_OWNERSHIP_CONFIRMED", "EMAIL_COMPROMISED" ]
+    },
+    "org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "expectedVersion" : "java.lang.Long",
+        "reasonCode" : "org.backend.user.admin.dto.request.AccountActionReason"
+      },
+      "fieldValidation" : {
+        "active" : [ "NotNull[]" ],
+        "expectedVersion" : [ "NotNull[]", "PositiveOrZero[]" ],
+        "reasonCode" : [ "NotNull[]" ]
+      }
+    },
+    "org.backend.user.admin.dto.response.AdminUserDetailResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "email" : "java.lang.String",
+        "emailVerified" : "boolean",
+        "fullName" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "lastLoginAt" : "java.time.Instant",
+        "role" : "org.backend.user.enums.UserRole",
+        "roles" : "java.util.Set<org.backend.user.admin.dto.response.AdminUserRoleResponse>",
+        "status" : "org.backend.user.admin.enums.UserAccountStatus",
+        "updatedAt" : "java.time.Instant",
+        "version" : "long"
+      }
+    },
+    "org.backend.user.admin.dto.response.AdminUserOverviewResponse" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "companyVerificationStatus" : "org.backend.company.enums.CompanyVerificationStatus",
+        "employerPostCount" : "java.lang.Long",
+        "generatedAt" : "java.time.Instant",
+        "postsByStatus" : "java.util.Map<org.backend.post.enums.PostStatus,java.lang.Long>",
+        "relatedResources" : "java.util.Map<java.lang.String,org.backend.user.admin.dto.response.AdminUserRelatedResource>",
+        "userId" : "java.lang.Long"
+      }
+    },
+    "org.backend.user.admin.dto.response.AdminUserRelatedResource" : {
+      "properties" : {
+        "body" : "java.util.Map<java.lang.String,java.lang.Object>",
+        "method" : "java.lang.String",
+        "path" : "java.lang.String",
+        "permission" : "java.lang.String"
+      }
+    },
+    "org.backend.user.admin.dto.response.AdminUserRoleResponse" : {
+      "properties" : {
+        "defaultRole" : "boolean",
+        "description" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "systemCode" : "org.backend.role.enums.SystemRoleCode"
+      }
+    },
+    "org.backend.user.admin.dto.response.AdminUserSummaryResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "email" : "java.lang.String",
+        "emailVerified" : "boolean",
+        "fullName" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "lastLoginAt" : "java.time.Instant",
+        "role" : "org.backend.user.enums.UserRole",
+        "status" : "org.backend.user.admin.enums.UserAccountStatus",
+        "updatedAt" : "java.time.Instant",
+        "version" : "long"
+      }
+    },
+    "org.backend.user.admin.enums.UserAccountStatus" : {
+      "values" : [ "ACTIVE", "INACTIVE", "PENDING_VERIFICATION" ]
+    },
+    "org.backend.user.enums.UserRole" : {
+      "values" : [ "ADMIN", "EMPLOYER", "JOB_SEEKER" ]
+    }
+  }
+}

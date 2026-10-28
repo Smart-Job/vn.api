@@ -2,7 +2,6 @@ package org.backend.company.controller;
 
 import org.backend.common.response.PageResponse;
 import org.backend.company.enums.CompanyVerificationRequestStatus;
-import org.backend.company.dto.response.admin.AdminCompanyVerificationDetailResponse;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -17,6 +16,8 @@ import org.backend.company.dto.request.RejectCompanyVerificationRequest;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.admin.AdminCompanyVerificationRequestResponse;
 import org.backend.company.service.CompanyService;
+import org.backend.company.service.AdminCompanyReadService;
+import org.backend.company.dto.response.admin.AdminCompanyVerificationDossierResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +36,7 @@ import java.util.List;
 public class AdminCompanyVerificationController {
 
     private final CompanyService companyService;
+    private final AdminCompanyReadService adminRead;
 
     @Operation(summary = "Search company verification requests", description = "Pending queue by default; filter status, companyId and keyword; page starts at zero")
     @GetMapping
@@ -50,11 +52,11 @@ public class AdminCompanyVerificationController {
         return ResponseEntity.ok(ApiResponse.success(companyService.getAdminVerificationRequests(status, companyId, keyword, pageable), "COMPANY_VERIFICATION_QUEUE_SUCCESS"));
     }
 
-    @Operation(summary = "Get verification dossier", description = "Company, submitted document reference, request version and decision history; download documents using the protected File API")
+    @Operation(summary = "Get verification dossier", description = "Company, submitted document reference and request version. Load decision history separately at /{requestId}/histories; download documents using the protected File API")
     @GetMapping("/{requestId}")
     @PreAuthorize("hasAuthority('company_verification_read')")
-    public ResponseEntity<ApiResponse<AdminCompanyVerificationDetailResponse>> detail(@PathVariable Long requestId) {
-        return ResponseEntity.ok(ApiResponse.success(companyService.getAdminVerificationRequest(requestId), "COMPANY_VERIFICATION_DETAIL_SUCCESS"));
+    public ResponseEntity<ApiResponse<AdminCompanyVerificationDossierResponse>> detail(@PathVariable Long requestId) {
+        return ResponseEntity.ok(ApiResponse.success(adminRead.dossier(requestId), "COMPANY_VERIFICATION_DETAIL_SUCCESS"));
     }
 
     @Operation(summary = "Approve company verification request", description = "Approve a pending company verification request")
