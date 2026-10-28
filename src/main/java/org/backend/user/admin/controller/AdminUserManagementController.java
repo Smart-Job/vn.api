@@ -75,7 +75,7 @@ public class AdminUserManagementController {
                 "USER_DETAIL_SUCCESS"));
     }
 
-    @Operation(summary = "Get user overview", description = "Get admin overview counters for a user")
+    @Operation(summary = "Get user overview", description = "Return userId, permitted company/post statistics and related links. Does not duplicate the user profile or expose individual CV/application counts.")
     @GetMapping("/{userId}/overview")
     @PreAuthorize("hasAuthority('internal_user_read')")
     public ResponseEntity<ApiResponse<AdminUserOverviewResponse>> getUserOverview(@PathVariable Long userId) {
@@ -105,6 +105,7 @@ public class AdminUserManagementController {
         return PageRequest.of(safePage, safeSize,sort);
     }
 
+    @Operation(summary = "Get account status history", description = "Read USER_STATUS_UPDATE audit entries for this user. Page is zero-based and size must be 1..100; invalid pagination returns 400.")
     @GetMapping("/{userId}/status-histories")
     @PreAuthorize("hasAuthority('internal_user_status_history_read')")
     public ResponseEntity<ApiResponse<PageResponse<org.backend.audit.AdminAuditEvent>>> statusHistories(

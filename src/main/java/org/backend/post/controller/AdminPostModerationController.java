@@ -38,18 +38,21 @@ public class AdminPostModerationController {
         return ResponseEntity.ok(ApiResponse.success(moderation.queue(status, companyId, keyword, pageable), "POST_MODERATION_QUEUE_SUCCESS"));
     }
 
+    @Operation(summary = "Approve post content", description = "Requires expectedVersion and expectedContentRevision from current detail. Company must be verified. Reconsidering REJECTED requires a note. Approval-before-publication is not enforced by this Admin-only change.")
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAuthority('post_admin_review')")
     public ResponseEntity<ApiResponse<PostModerationResponse>> approve(@PathVariable Long id, @Valid @RequestBody PostReviewRequest request) {
         return ResponseEntity.ok(ApiResponse.success(moderation.approve(id, request), "POST_MODERATION_DECISION_SUCCESS"));
     }
 
+    @Operation(summary = "Reject post content", description = "Requires expectedVersion, expectedContentRevision and reason. Optional note is stored separately; stale content returns 409.")
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAuthority('post_admin_review')")
     public ResponseEntity<ApiResponse<PostModerationResponse>> reject(@PathVariable Long id, @Valid @RequestBody PostRejectRequest request) {
         return ResponseEntity.ok(ApiResponse.success(moderation.reject(id, request), "POST_MODERATION_DECISION_SUCCESS"));
     }
 
+    @Operation(summary = "Hide a post", description = "Requires expectedVersion and reason. Adds an explicit publication hold without changing recruitment status.")
     @PostMapping("/{id}/hide")
     @PreAuthorize("hasAuthority('post_admin_moderate')")
     public ResponseEntity<ApiResponse<PostModerationResponse>> hide(@PathVariable Long id, @Valid @RequestBody PostModerateRequest request) {
@@ -63,6 +66,7 @@ public class AdminPostModerationController {
         return ResponseEntity.ok(ApiResponse.success(moderation.restore(id, request), "POST_MODERATION_DECISION_SUCCESS"));
     }
 
+    @Operation(summary = "Get post moderation history", description = "Read decisions, reasons, notes and content snapshots. Zero-based pagination; history cannot be edited or deleted here.")
     @GetMapping("/{id}/moderation-histories")
     @PreAuthorize("hasAuthority('post_admin_read')")
     public ResponseEntity<ApiResponse<PageResponse<PostModerationEvent>>> histories(

@@ -76,7 +76,7 @@ public class AdminCompanyController {
                 "COMPANY_DETAIL_SUCCESS"));
     }
 
-    @Operation(summary = "Get company overview", description = "Get admin overview counters for a company")
+    @Operation(summary = "Get company overview", description = "Return companyId and post statistics only when the caller also has post_admin_read. Does not duplicate the company profile or expose application counts.")
     @GetMapping("/{companyId}/overview")
     @PreAuthorize("hasAuthority('company_verification_read')")
     public ResponseEntity<ApiResponse<AdminCompanyOverviewSummary>> getCompanyOverview(@PathVariable Long companyId) {
