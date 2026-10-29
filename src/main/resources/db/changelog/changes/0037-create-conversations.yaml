@@ -1,0 +1,34 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0037-create-conversations
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE conversations (
+              id BIGSERIAL PRIMARY KEY,
+              user_id BIGINT NOT NULL REFERENCES users(id),
+              title VARCHAR(100) NOT NULL,
+              last_message_at TIMESTAMPTZ NOT NULL,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE
+              );
+              CREATE INDEX idx_conversations_user_last_message ON conversations(user_id, last_message_at DESC)
+                WHERE NOT is_deleted;
+              CREATE TABLE conversation_messages (
+              id BIGSERIAL PRIMARY KEY,
+              conversation_id BIGINT NOT NULL REFERENCES conversations(id),
+              role VARCHAR(20) NOT NULL,
+              content TEXT NOT NULL,
+              resume_id BIGINT,
+              jobs JSONB,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_conversation_messages_role CHECK (role IN ('USER','ASSISTANT'))
+              );
+              CREATE INDEX idx_conversation_messages_conversation ON conversation_messages(conversation_id, id);

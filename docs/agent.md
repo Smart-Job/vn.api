@@ -10,9 +10,11 @@
 
 1. Người dùng gõ câu hỏi.
 2. (Tùy chọn) Người dùng đính kèm CV: FE gọi `POST /resumes/search` để lấy danh sách CV của chính họ, cho chọn một CV hoặc không chọn. **Chọn CV là việc của FE**; BE chỉ nhận `resumeId`.
-3. FE gọi `POST /agent/chat` với câu hỏi, `resumeId` (nếu có) và lịch sử chat.
-4. Hiển thị `reply` (Markdown) và các thẻ việc làm trong `jobs`.
-5. Thêm câu hỏi (`role: user`) và `reply` (`role: assistant`) vào lịch sử để gửi kèm ở lần hỏi sau.
+3. FE gọi `POST /agent/chat` với câu hỏi, `resumeId` (nếu có) và `conversationId` (nếu đang tiếp tục một đoạn chat).
+4. Hiển thị `reply` (Markdown) và các thẻ việc làm trong `jobs` (tối đa 10).
+5. **Đã đăng nhập**: giữ `conversationId` trong response và gửi lại ở câu hỏi sau; BE tự lấy lịch sử, FE không cần gửi `history`. **Khách**: không có `conversationId`, FE tự giữ lịch sử và gửi trong `history`.
+
+Mở màn chat: gọi `GET /agent/conversations/latest` để hiện lại đoạn chat gần nhất; danh sách đoạn chat ở `POST /agent/conversations/search`, mở một đoạn bằng `GET /agent/conversations/{id}` (mục 2b).
 
 Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiển thị trạng thái "đang trả lời…" và không cho gửi lặp.
 
@@ -20,7 +22,9 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 
 ## 2. `POST /agent/chat`
 
-**API công khai, không cần token.** Riêng khi gửi `resumeId` (đính kèm CV) thì phải đăng nhập ứng viên và gửi `Authorization: Bearer <accessToken>`; thiếu token trả 401.
+**API công khai, không cần token.** Riêng khi gửi `resumeId` (đính kèm CV) hoặc `conversationId` thì phải đăng nhập và gửi `Authorization: Bearer <accessToken>`; thiếu token trả 401.
+
+Có token thì mỗi lượt hỏi đáp được lưu vào đoạn chat: không gửi `conversationId` thì BE tạo đoạn chat mới (tiêu đề là câu hỏi đầu). Tin nhắn được lưu **bất đồng bộ** sau khi trả lời, nên không làm chậm API.
 
 ### Request
 
@@ -28,10 +32,7 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 {
   "message": "Tìm giúp mình việc Java backend ở Hà Nội lương trên 20 triệu",
   "resumeId": 12,
-  "history": [
-    { "role": "user", "content": "Chào bạn" },
-    { "role": "assistant", "content": "Chào bạn, mình có thể giúp gì?" }
-  ]
+  "conversationId": 55
 }
 ```
 
@@ -39,7 +40,8 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 | --- | --- | --- | --- |
 | `message` | Có | 1–2000 ký tự | Câu hỏi hiện tại |
 | `resumeId` | Không | CV của chính người gọi, cần token | `null`/bỏ trống = không đính kèm CV |
-| `history` | Không | Tối đa 50 tin; `role` là `user` hoặc `assistant`; `content` 1–4000 ký tự | Cũ → mới. BE chỉ dùng 10 tin gần nhất |
+| `conversationId` | Không | Đoạn chat của chính người gọi, cần token | Bỏ trống = bắt đầu đoạn chat mới. Có giá trị thì BE lấy 10 tin gần nhất từ DB và **bỏ qua `history`** |
+| `history` | Không | Tối đa 50 tin; `role` là `user` hoặc `assistant`; `content` 1–4000 ký tự | Chỉ dành cho khách (không lưu đoạn chat). Cũ → mới, BE dùng 10 tin gần nhất |
 
 ### Response
 
@@ -47,6 +49,7 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 {
   "data": {
     "reply": "Chào bạn, Smart Job đã tìm thấy 2 công việc phù hợp...\n\n1. **Java Backend Developer**...",
+    "conversationId": 55,
     "resumeId": 12,
     "jobs": [
       {
@@ -66,9 +69,10 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 
 | Trường | Ý nghĩa |
 | --- | --- |
-| `reply` | Câu trả lời dạng Markdown (in đậm, danh sách). Lưu vào `history` với `role: assistant` |
+| `reply` | Câu trả lời dạng Markdown (in đậm, danh sách) |
+| `conversationId` | Đoạn chat chứa lượt này, gửi lại ở câu hỏi sau. `null` khi chưa đăng nhập (khách thì lưu `reply` vào `history` với `role: assistant`) |
 | `resumeId` | CV đã dùng, `null` nếu không đính kèm |
-| `jobs` | Các việc BE đã dùng để trả lời, tối đa khoảng 10. **Cùng dạng `HomeJobResponse` của `GET /home/featured-jobs`**, FE dùng lại component thẻ việc làm. Rỗng khi câu hỏi không cần tìm việc (vd chào hỏi) |
+| `jobs` | Các việc BE đã dùng để trả lời, **tối đa 10**. **Cùng dạng `HomeJobResponse` của `GET /home/featured-jobs`**, FE dùng lại component thẻ việc làm. Rỗng khi câu hỏi không cần tìm việc (vd chào hỏi) |
 | `jobs[].matchScore` | Điểm phù hợp 0–100, chỉ có khi tìm theo CV; `null` khi tìm theo tiêu chí |
 | `jobs[].matchedSkills` | Kỹ năng trùng với CV (tìm theo CV) hoặc với kỹ năng người dùng hỏi (tìm theo tiêu chí) |
 | `jobs[].featured`, `urgentHiring` | Chỉ chính xác khi tìm theo CV; tìm theo tiêu chí luôn `false` |
@@ -78,9 +82,41 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 | HTTP | `message` (key) | Khi nào |
 | --- | --- | --- |
 | 400 | `AGENT_VALID_*` | Request sai ràng buộc ở bảng trên |
-| 401 | `COMMON_UNAUTHORIZED` | Gửi `resumeId` mà không có token; hoặc gửi token hết hạn/sai (kể cả khi không đính kèm CV) |
+| 401 | `COMMON_UNAUTHORIZED` | Gửi `resumeId`/`conversationId` mà không có token; hoặc gửi token hết hạn/sai |
 | 404 | `RESUME_NOT_FOUND` | `resumeId` không tồn tại hoặc không phải CV của người gọi |
+| 404 | `AGENT_CONVERSATION_NOT_FOUND` | `conversationId` không tồn tại hoặc không phải của người gọi |
 | 503 | `AGENT_UNAVAILABLE` | Wrapper LLM lỗi, quá thời gian hoặc chưa cấu hình. FE cho phép thử lại |
+
+---
+
+## 2b. Đoạn chat đã lưu (cần token)
+
+| API | Mô tả |
+| --- | --- |
+| `GET /agent/conversations/latest` | Đoạn chat hoạt động gần nhất kèm toàn bộ tin nhắn. `data = null` nếu chưa có |
+| `POST /agent/conversations/search` | Danh sách đoạn chat của người gọi, mới hoạt động trước. Body (tùy chọn): `{ "page": 0, "size": 20, "keyword": "java" }` (`keyword` tìm theo tiêu đề, tối đa 100 ký tự). Trả `PageResponse` |
+| `GET /agent/conversations/{id}` | Một đoạn chat kèm tin nhắn; 404 `AGENT_CONVERSATION_NOT_FOUND` nếu không phải của người gọi |
+
+Phần tử danh sách: `{ id, title, lastMessageAt, createdAt }`.
+
+Chi tiết đoạn chat:
+
+```json
+{
+  "id": 55,
+  "title": "Tìm giúp mình việc Java backend ở Hà Nội",
+  "lastMessageAt": "2026-10-29T03:00:12Z",
+  "createdAt": "2026-10-29T03:00:12Z",
+  "messages": [
+    { "id": 1, "role": "user", "content": "Tìm giúp mình việc Java...", "resumeId": 12, "jobs": null, "createdAt": "..." },
+    { "id": 2, "role": "assistant", "content": "Smart Job đã tìm thấy...", "resumeId": null, "jobs": [ { "job": { "id": 101, "...": "..." }, "matchScore": 86, "...": "..." } ], "createdAt": "..." }
+  ]
+}
+```
+
+`messages[].jobs` là ảnh chụp các thẻ việc lúc trả lời (cùng dạng `jobs` của API chat), nên tin có thể đã đóng hoặc đổi lương sau đó.
+
+Tin nhắn được lưu bất đồng bộ: gọi `latest`/`{id}` ngay sau khi nhận câu trả lời có thể chưa thấy lượt vừa hỏi. FE nên tự thêm lượt vừa hỏi vào màn hình thay vì tải lại.
 
 ---
 
@@ -102,8 +138,8 @@ Câu trả lời chỉ dựa trên `jobs`; trợ lý được dặn không bịa
 
 - Khách chưa đăng nhập: ẩn nút đính kèm CV (hoặc yêu cầu đăng nhập), chỉ hỏi theo tiêu chí. Đã đăng nhập thì gửi token như các API khác.
 - Token hết hạn thì refresh rồi gửi lại, hoặc gọi không kèm token nếu không đính kèm CV — gửi token hỏng luôn bị 401.
-- Lịch sử chat do FE giữ (BE không lưu hội thoại). Đổi CV đính kèm giữa chừng vẫn dùng chung lịch sử được.
-- `history` chỉ gồm văn bản; không cần gửi lại `jobs`.
+- Đã đăng nhập: chỉ cần gửi `conversationId`; bấm "Đoạn chat mới" thì bỏ `conversationId`. Đổi CV đính kèm giữa chừng vẫn dùng chung đoạn chat.
+- Khách: lịch sử do FE giữ trong `history`, chỉ gồm văn bản, không cần gửi lại `jobs`.
 - Không tự gắn `resumeId` của người khác: BE luôn kiểm tra CV thuộc người gọi.
 
 ---
@@ -113,6 +149,7 @@ Câu trả lời chỉ dựa trên `jobs`; trợ lý được dặn không bịa
 ```
 POST /api/v1/agent/chat
   AgentController ─► AgentServiceImpl
+     0. conversationId? → ConversationService.recentHistory (404 nếu không phải của mình), không thì dùng history
      1. resumeId? → ResumeRepository.findByIdAndUser_Id (404 nếu không phải của mình)
                   → CandidateProfileResolver → AgentResumeSummary (kỹ năng, vị trí, địa điểm, số năm KN)
      2. Bước chọn tool  ── LlmClient.generate ──► wrapper /api/core-ai/llm/generate (Gemini function calling)
@@ -120,13 +157,17 @@ POST /api/v1/agent/chat
           lặp tối đa max-steps, dừng sớm khi đã có việc
      3. Bước viết câu trả lời ── LlmClient.chatText ──► wrapper /api/core-ai/chat/text
           prompt = câu hỏi + CV (nếu có) + danh sách việc (AgentJobSummary, JSON)
-  ◄─ AgentChatResponse { reply, resumeId, jobs }
+     4. Đã đăng nhập mà chưa có conversationId → ConversationService.start (tạo đoạn chat sau khi trả lời thành công)
+        publishEvent(ConversationExchangedEvent) ──► ConversationMessageListener (@Async) lưu 2 tin nhắn
+  ◄─ AgentChatResponse { reply, conversationId, resumeId, jobs }
 ```
 
 | Package | Nội dung |
 | --- | --- |
 | `agent.controller` | `AgentController` |
-| `agent.service` | `AgentService`, `impl/AgentServiceImpl` — hai bước ở trên |
+| `agent.service` | `AgentService`, `impl/AgentServiceImpl` — hai bước ở trên; `ConversationService` — đọc/tạo đoạn chat |
+| `agent.entity`, `agent.repository`, `agent.enums` | `Conversation` (bảng `conversations`), `ConversationMessage` (bảng `conversation_messages`, cột `jobs` JSONB) |
+| `agent.event` | `ConversationExchangedEvent`, `ConversationMessageListener` — lưu tin nhắn bất đồng bộ |
 | `agent.tool` | `AgentTool` (interface), `AgentToolRegistry`, `AgentContext`, `AgentLookupResolver` |
 | `agent.tool.impl` | `SearchJobsTool`, `MatchJobsForResumeTool`, `ToolArgs` |
 | `agent.llm` | `LlmClient`, `LlmException`, `dto/` (định dạng Gemini và chat/text) |
@@ -142,6 +183,8 @@ Một số quyết định:
 - **Model không chọn được CV**: `match_jobs_for_resume` không có tham số; CV lấy từ `resumeId` của FE và chỉ khai báo tool khi có CV. Tool không khai báo cho lượt này coi như không tồn tại.
 - **Tool lỗi không làm hỏng request**: lỗi được trả cho model dạng `{"error": "..."}` để nó thử cách khác.
 - **Không `@Transactional`** ở service: một lượt chat có nhiều lần gọi LLM, không giữ kết nối DB suốt thời gian đó.
+- **Lưu tin nhắn bằng sự kiện**: listener dùng `@Async @EventListener` + `REQUIRES_NEW`, không dùng `@TransactionalEventListener` vì service không có giao dịch nên sự kiện sau commit sẽ không chạy. Đoạn chat được tạo đồng bộ (một lệnh insert) để trả `conversationId` ngay, và chỉ tạo khi LLM trả lời thành công. Lưu lỗi chỉ ghi log, câu trả lời đã trả về vẫn đúng.
+- **Tối đa 10 việc một lượt**: `AgentContext.MAX_JOBS` chặn cộng dồn qua nhiều lần gọi tool; hai tool cũng lấy tối đa 10.
 - CV gửi cho LLM chỉ gồm tiêu đề, headline, vị trí, kỹ năng, địa điểm, số năm kinh nghiệm — **không có email, số điện thoại**.
 
 ---

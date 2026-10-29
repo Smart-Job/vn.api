@@ -27,6 +27,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -110,6 +111,16 @@ public class UserServiceImpl implements UserService {
 
         return userRepository.findByIdWithRolesAndPermissions(principal.id())
                 .orElseThrow(() -> new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<User> findCurrentUserLogin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof CurrentUserPrincipal principal)) {
+            return Optional.empty();
+        }
+        return userRepository.findByIdWithRolesAndPermissions(principal.id());
     }
 
     private void createDefaultUserSetting(User user) {

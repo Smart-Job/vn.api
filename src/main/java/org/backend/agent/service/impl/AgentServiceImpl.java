@@ -23,7 +23,9 @@ import org.backend.agent.llm.dto.GenerateContentRequest.ToolConfig;
 import org.backend.agent.llm.dto.LlmContent;
 import org.backend.agent.llm.dto.LlmContent.FunctionCall;
 import org.backend.agent.llm.dto.LlmContent.FunctionResponse;
+import org.backend.agent.event.ConversationExchangedEvent;
 import org.backend.agent.service.AgentService;
+import org.backend.agent.service.ConversationService;
 import org.backend.agent.tool.AgentContext;
 import org.backend.agent.tool.AgentTool;
 import org.backend.agent.tool.AgentToolRegistry;
@@ -34,9 +36,11 @@ import org.backend.home.service.CandidateProfileResolver;
 import org.backend.resume.entity.Resume;
 import org.backend.resume.repository.ResumeRepository;
 import org.backend.user.service.UserService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -58,20 +62,41 @@ public class AgentServiceImpl implements AgentService {
     private final ResumeRepository resumeRepository;
     private final CandidateProfileResolver candidateProfileResolver;
     private final UserService userService;
+    private final ConversationService conversationService;
+    private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * Có conversationId: lịch sử lấy từ DB. Không có: người đã đăng nhập được tạo đoạn chat mới sau khi trả lời
+     * thành công (lỗi LLM không để lại đoạn chat rỗng); khách dùng history FE gửi và không lưu gì.
+     * Tin nhắn được lưu qua sự kiện bất đồng bộ nên không làm chậm câu trả lời.
+     */
     @Override
     public AgentChatResponse chat(AgentChatRequest request) {
+        Long conversationId = request.getConversationId();
+        List<ChatMessage> history = conversationId == null
+                ? recentHistory(request.getHistory())
+                : conversationService.recentHistory(conversationId, properties.getMaxHistoryMessages());
         AgentContext context = new AgentContext(attachedResume(request.getResumeId()));
-        List<ChatMessage> history = recentHistory(request.getHistory());
+        String reply;
         try {
             runTools(request.getMessage(), history, context);
-            String reply = llmClient.chatText(new ChatTextRequest(answerPrompt(request.getMessage(), context),
+            reply = llmClient.chatText(new ChatTextRequest(answerPrompt(request.getMessage(), context),
                     properties.getAnswerSystemPrompt(), properties.getAnswerMaxTokens(), history));
-            return new AgentChatResponse(reply, request.getResumeId(), context.jobs());
         } catch (LlmException exception) {
             log.warn("Agent chat failed: {}", exception.getMessage());
             throw new ServiceUnavailableException(ErrorMessage.AGENT_UNAVAILABLE);
         }
+        Instant answeredAt = Instant.now();
+        if (conversationId == null) {
+            conversationId = userService.findCurrentUserLogin()
+                    .map(user -> conversationService.start(user, request.getMessage(), answeredAt))
+                    .orElse(null);
+        }
+        if (conversationId != null) {
+            eventPublisher.publishEvent(new ConversationExchangedEvent(conversationId, request.getMessage(),
+                    request.getResumeId(), reply, context.jobs(), answeredAt));
+        }
+        return new AgentChatResponse(reply, conversationId, request.getResumeId(), context.jobs());
     }
 
     /**

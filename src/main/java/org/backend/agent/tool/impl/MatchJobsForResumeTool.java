@@ -21,7 +21,7 @@ import java.util.Map;
 public class MatchJobsForResumeTool implements AgentTool {
 
     public static final String NAME = "match_jobs_for_resume";
-    private static final int RESULT_LIMIT = 10;
+    private static final int RESULT_LIMIT = AgentContext.MAX_JOBS;
 
     private static final FunctionDeclaration DECLARATION = new FunctionDeclaration(NAME,
             "Tìm các việc phù hợp nhất với CV người dùng đã đính kèm, xếp theo điểm phù hợp (kỹ năng, vị trí, "

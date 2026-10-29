@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 public class SearchJobsTool implements AgentTool {
 
     public static final String NAME = "search_jobs";
-    private static final int RESULT_LIMIT = 10;
+    private static final int RESULT_LIMIT = AgentContext.MAX_JOBS;
     private static final int POOL_SIZE = 30;
     private static final int MAX_SKILL_QUERIES = 3;
     // Giá trị work_type/job_type đang lưu trong employer_posts.

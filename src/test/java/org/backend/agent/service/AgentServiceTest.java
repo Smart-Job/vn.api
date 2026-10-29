@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.backend.agent.config.AgentProperties;
 import org.backend.agent.dto.request.AgentChatRequest;
 import org.backend.agent.dto.response.AgentChatResponse;
+import org.backend.agent.event.ConversationExchangedEvent;
 import org.backend.agent.llm.LlmClient;
 import org.backend.agent.llm.LlmException;
 import org.backend.agent.llm.dto.ChatMessage;
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,9 +46,11 @@ import java.util.Set;
 import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -59,6 +63,8 @@ class AgentServiceTest {
     private final ResumeRepository resumeRepository = mock(ResumeRepository.class);
     private final CandidateProfileResolver profileResolver = mock(CandidateProfileResolver.class);
     private final UserService userService = mock(UserService.class);
+    private final ConversationService conversationService = mock(ConversationService.class);
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final AgentProperties properties = new AgentProperties();
 
     @BeforeEach
@@ -236,6 +242,84 @@ class AgentServiceTest {
         verify(llmClient, never()).chatText(any());
     }
 
+    @Test
+    void loggedInUserStartsConversationAndMessagesAreSavedByEvent() {
+        User user = User.builder().id(7L).build();
+        when(userService.findCurrentUserLogin()).thenReturn(Optional.of(user));
+        when(conversationService.start(eq(user), eq("Tìm việc Java"), any())).thenReturn(55L);
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            context.addJobs(List.of(card(101L, "Java Backend")));
+            return Map.of("total", 1);
+        }));
+        when(llmClient.generate(any())).thenReturn(call("c1", "search_jobs", Map.of(), null));
+
+        AgentChatResponse response = service.chat(request("Tìm việc Java", null));
+
+        assertEquals(55L, response.conversationId());
+        ArgumentCaptor<ConversationExchangedEvent> captor = ArgumentCaptor.forClass(ConversationExchangedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertEquals(55L, captor.getValue().conversationId());
+        assertEquals("Tìm việc Java", captor.getValue().question());
+        assertEquals("Có 1 việc phù hợp.", captor.getValue().reply());
+        assertEquals(List.of(101L), captor.getValue().jobs().stream().map(job -> job.job().getId()).toList());
+    }
+
+    @Test
+    void conversationIdLoadsHistoryFromServerAndIgnoresClientHistory() {
+        properties.setMaxHistoryMessages(4);
+        when(conversationService.recentHistory(55L, 4)).thenReturn(List.of(
+                new ChatMessage("user", "Việc Java?"), new ChatMessage("assistant", "Có 1 việc.")));
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("ok"));
+        AgentChatRequest request = request("Lương bao nhiêu?", null);
+        request.setConversationId(55L);
+        request.setHistory(List.of(new ChatMessage("user", "bỏ qua")));
+
+        AgentChatResponse response = service.chat(request);
+
+        assertEquals(55L, response.conversationId());
+        assertEquals(List.of("Việc Java?", "Có 1 việc."),
+                captureAnswer().chatHistory().stream().map(ChatMessage::content).toList());
+        verify(conversationService, never()).start(any(), any(), any());
+        verify(eventPublisher).publishEvent(any(ConversationExchangedEvent.class));
+    }
+
+    @Test
+    void anonymousChatIsNotSaved() {
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("ok"));
+
+        assertNull(service.chat(request("Xin chào", null)).conversationId());
+        verify(conversationService, never()).start(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void failedAnswerCreatesNoConversation() {
+        when(userService.findCurrentUserLogin()).thenReturn(Optional.of(User.builder().id(7L).build()));
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenThrow(new LlmException("timeout"));
+
+        assertThrows(ServiceUnavailableException.class, () -> service.chat(request("?", null)));
+        verify(conversationService, never()).start(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void jobsAreCappedAtTenAcrossToolCalls() {
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            context.addJobs(java.util.stream.LongStream.rangeClosed(1, 8).mapToObj(id -> card(id, "A" + id)).toList());
+            context.addJobs(java.util.stream.LongStream.rangeClosed(5, 15).mapToObj(id -> card(id, "B" + id)).toList());
+            return Map.of();
+        }));
+        when(llmClient.generate(any())).thenReturn(call("c1", "search_jobs", Map.of(), null));
+
+        AgentChatResponse response = service.chat(request("?", null));
+
+        assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L),
+                response.jobs().stream().map(job -> job.job().getId()).toList());
+    }
+
     private ChatTextRequest captureAnswer() {
         ArgumentCaptor<ChatTextRequest> captor = ArgumentCaptor.forClass(ChatTextRequest.class);
         verify(llmClient).chatText(captor.capture());
@@ -250,7 +334,7 @@ class AgentServiceTest {
         AgentToolRegistry registry = new AgentToolRegistry(
                 new StaticListableBeanFactory(beans).getBeanProvider(AgentTool.class));
         return new AgentServiceImpl(llmClient, registry, properties, new ObjectMapper(), resumeRepository,
-                profileResolver, userService);
+                profileResolver, userService, conversationService, eventPublisher);
     }
 
     private static AgentChatRequest request(String message, Long resumeId) {

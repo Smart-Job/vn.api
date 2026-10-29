@@ -13,6 +13,9 @@ import java.util.Map;
  */
 public class AgentContext {
 
+    /** Số việc tối đa gợi ý trong một lượt, cộng dồn qua mọi lần gọi tool. */
+    public static final int MAX_JOBS = 10;
+
     private final AgentResumeSummary resume;
     private final Map<Long, HomeJobResponse> jobs = new LinkedHashMap<>();
 
@@ -25,7 +28,12 @@ public class AgentContext {
     }
 
     public void addJobs(List<HomeJobResponse> found) {
-        found.forEach(job -> jobs.putIfAbsent(job.job().getId(), job));
+        for (HomeJobResponse job : found) {
+            if (jobs.size() >= MAX_JOBS) {
+                return;
+            }
+            jobs.putIfAbsent(job.job().getId(), job);
+        }
     }
 
     public List<HomeJobResponse> jobs() {

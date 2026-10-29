@@ -63,3 +63,5 @@ databaseChangeLog:
       file: db/changelog/changes/0031-enrich-lookup-values.yaml
   - include:
       file: db/changelog/changes/0032-index-post-search.yaml
+  - include:
+      file: db/changelog/changes/0037-create-conversations.yaml

@@ -23,7 +23,13 @@ public class AgentChatRequest {
     /** CV người dùng chọn đính kèm (lấy từ /api/v1/resumes/search); null nếu không đính kèm. */
     private Long resumeId;
 
-    /** Các tin nhắn trước đó, cũ đến mới, đúng như các reply đã nhận. */
+    /**
+     * Đoạn chat đang tiếp tục (conversationId của lần trả lời trước); BE tự lấy lịch sử từ DB, cần đăng nhập.
+     * Để trống khi bắt đầu đoạn chat mới.
+     */
+    private Long conversationId;
+
+    /** Chỉ dùng khi chưa đăng nhập (không lưu đoạn chat): các tin nhắn trước đó, cũ đến mới. */
     @Valid
     @Size(max = 50, message = "AGENT_VALID_HISTORY_MAX_50")
     private List<ChatMessage> history = new ArrayList<>();
