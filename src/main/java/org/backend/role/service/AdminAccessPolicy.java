@@ -23,10 +23,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AdminAccessPolicy {
     /** Keep enough real permissions to restore account/role access through the published APIs. */
-    public static final Set<String> RECOVERY_PERMISSIONS = Set.of(
-            "internal_user_read", "internal_user_update", "internal_user_status_update", "internal_user_assign_role", "internal_user_remove_role",
-            "role_read", "role_create", "role_update", "role_delete", "role_assign_permission", "role_unassign_permission",
-            "permission_read");
+    public static final Set<String> RECOVERY_PERMISSIONS = AdminRecoveryPermissions.REQUIRED;
 
     private final AdminMutationLock mutationLock;
     private final UserService userService;

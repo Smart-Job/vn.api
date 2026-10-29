@@ -1,7 +1,6 @@
 package org.backend.file.admin.service;
 
 import lombok.RequiredArgsConstructor;
-import org.backend.application.permissions.ApplicationPermission;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.company.permissions.CompanyPermission;
@@ -9,7 +8,6 @@ import org.backend.file.admin.repository.AdminFileReferenceRepository;
 import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.permission.entity.Permission;
-import org.backend.resume.permissions.ResumePermission;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.springframework.stereotype.Service;
@@ -35,16 +33,6 @@ public class AdminFileAccessPolicy {
                 && hasPermission(admin, CompanyPermission.COMPANY_VERIFICATION_READ.getValue())
                 && references.isCompanyVerificationDocument(file.getId(), file.getOwnerUserId())) {
             return;
-        }
-        if (file.getType() == FileType.RESUME_AVATAR) {
-            if (hasPermission(admin, ResumePermission.RESUME_ADMIN_READ.getValue())
-                    && references.isResumeAvatar(file.getId(), file.getOwnerUserId())) {
-                return;
-            }
-            if (hasPermission(admin, ApplicationPermission.APPLICATION_ADMIN_READ.getValue())
-                    && references.isApplicationSnapshotAvatar(file.getId(), file.getOwnerUserId())) {
-                return;
-            }
         }
         deny();
     }

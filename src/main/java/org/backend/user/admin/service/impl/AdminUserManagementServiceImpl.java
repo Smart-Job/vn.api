@@ -3,8 +3,6 @@ package org.backend.user.admin.service.impl;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.backend.audit.AdminAuditService;
-import org.backend.application.enums.ApplicationStatus;
-import org.backend.application.repository.ApplicationRepository;
 import org.backend.auth.repository.RefreshTokenRepository;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
@@ -12,13 +10,12 @@ import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
+import org.backend.company.permissions.CompanyPermission;
+import org.backend.post.permissions.PostPermission;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.repository.EmployerPostRepository;
-import org.backend.resume.repository.ResumeRepository;
 import org.backend.role.service.AdminAccessPolicy;
 import org.backend.permission.permissions.UserPermission;
-import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
-import org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest;
 import org.backend.user.admin.dto.request.AccountActionReason;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
@@ -54,8 +51,6 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     private final AdminAuditService audit;
     private final CompanyRepository companyRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final ResumeRepository resumeRepository;
-    private final ApplicationRepository applicationRepository;
     private final EmployerPostRepository employerPostRepository;
     private final AdminUserState userState;
 
@@ -129,67 +124,22 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     public AdminUserOverviewResponse getUserOverview(Long userId) {
         var actor=access.requireAdmin(UserPermission.INTERNAL_USER_READ);
         User user = getUserWithRoles(userId);
-        Optional<Company> company = companyRepository.findByOwnerId(user.getId());
-        AdminUserDetailResponse userDetail = AdminUserDetailResponse.from(
-                user,
-                company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null), access);
+        var permissions=access.permissionNames(actor);
+        Optional<Company> company=permissions.contains(CompanyPermission.COMPANY_VERIFICATION_READ.getValue())
+                ? companyRepository.findByOwnerId(user.getId()):Optional.empty();
+        boolean readPosts=permissions.contains(PostPermission.POST_ADMIN_READ.getValue());
 
         return AdminUserOverviewResponse.builder()
-                .user(userDetail)
+                .userId(user.getId())
                 .companyId(company.map(Company::getId).orElse(null))
                 .companyName(company.map(Company::getName).orElse(null))
                 .companyVerificationStatus(company.map(Company::getVerificationStatus).orElse(null))
-                .resumeCount(resumeRepository.countByUser_Id(userId))
-                .submittedApplicationCount(applicationRepository.countByCandidate_Id(userId))
-                .receivedApplicationCount(applicationRepository.countByPost_Employer_Id(userId))
-                .employerPostCount(employerPostRepository.countByEmployer_Id(userId))
-                .submittedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForCandidate(userId)))
-                .receivedApplicationsByStatus(toApplicationStatusMap(applicationRepository.countByStatusForEmployer(userId)))
-                .postsByStatus(toPostStatusMap(employerPostRepository.countByStatusForEmployer(userId)))
+                .employerPostCount(readPosts?employerPostRepository.countByEmployer_Id(userId):null)
+                .postsByStatus(readPosts?toPostStatusMap(employerPostRepository.countByStatusForEmployer(userId)):null)
                 .generatedAt(Instant.now())
                 .relatedResources(org.backend.user.admin.service.AdminUserRelatedResources.forUser(userId,
-                        company.map(Company::getId).orElse(null),access.permissionNames(actor)))
+                        company.map(Company::getId).orElse(null),permissions))
                 .build();
-    }
-
-    @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public AdminUserDetailResponse updateUser(Long userId, AdminUpdateUserRequest request) {
-        User actor = access.beginMutation(UserPermission.INTERNAL_USER_UPDATE);
-        User user = getUserWithRoles(userId);
-        userState.lock(user);
-        Map<String, Object> before = audit.userState(user);
-        boolean profileChanged = StringUtils.hasText(request.getFullName())
-                && !request.getFullName().trim().equals(user.getFullName());
-        access.requireTargetScope(actor, user);
-        if (request.getRole() != null && request.getRole() != user.getRole()) {
-            throw new BadRequestException(ErrorMessage.ADMIN_USER_ACTOR_CHANGE_NOT_ALLOWED);
-        }
-        if (request.getActive() != null || request.getEmailVerified() != null) {
-            throw new BadRequestException("Use the dedicated status or email-verification API");
-        }
-        requireVersion(user, request.getExpectedVersion());
-        if (!StringUtils.hasText(request.getFullName())) throw new BadRequestException("Full name must not be blank");
-        access.requireRemainingSuperAdmin(user,
-                request.getActive() == null ? user.isActive() : request.getActive(),
-                request.getEmailVerified() == null ? user.isEmailVerified() : request.getEmailVerified(),
-                user.getRole(), user.getRoles());
-
-        if (StringUtils.hasText(request.getFullName())) {
-            user.setFullName(request.getFullName().trim());
-        }
-
-        User savedUser = userRepository.saveAndFlush(user);
-        userState.refreshAfterWrite(savedUser);
-        Map<String, Object> after = new java.util.LinkedHashMap<>(audit.userState(savedUser));
-        after.put("profileChanged", profileChanged);
-        audit.record(actor, "USER_UPDATE", "USER", userId, before, after);
-        Optional<Company> company = companyRepository.findByOwnerId(savedUser.getId());
-        return AdminUserDetailResponse.from(
-                savedUser,
-                company.map(Company::getId).orElse(null),
-                company.map(Company::getName).orElse(null), access);
     }
 
     @Override
@@ -225,34 +175,6 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
                 company.map(Company::getName).orElse(null), access);
     }
 
-    @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public AdminUserDetailResponse updateEmailVerification(Long userId, AdminUpdateEmailVerificationRequest request) {
-        User actor = access.beginMutation(UserPermission.INTERNAL_USER_EMAIL_UPDATE);
-        User user = getUserWithRoles(userId);
-        userState.lock(user);
-        access.requireTargetScope(actor, user);
-        requireVersion(user, request.getExpectedVersion());
-        if (request.getEmailVerified() == null || request.getSupportReference() == null || !request.getSupportReference().matches("[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}"))
-            throw new BadRequestException("A valid support reference is required");
-        if (request.getReasonCode() != (request.getEmailVerified()
-                ? AccountActionReason.EMAIL_OWNERSHIP_CONFIRMED
-                : AccountActionReason.EMAIL_COMPROMISED))
-            throw new BadRequestException("Invalid email verification reason");
-        protectSelfEmailUnverify(user, request.getEmailVerified(), actor);
-        access.requireRemainingSuperAdmin(user, user.isActive(), request.getEmailVerified(), user.getRole(), user.getRoles());
-        Map<String, Object> before = audit.userState(user);
-        user.setEmailVerified(request.getEmailVerified());
-        if (!request.getEmailVerified()) refreshTokenRepository.revokeActiveTokensByUserId(userId, Instant.now());
-        User saved = userRepository.saveAndFlush(user);
-        userState.refreshAfterWrite(saved);
-        Map<String, Object> after = new java.util.LinkedHashMap<>(audit.userState(saved));
-        after.put("reasonCode", request.getReasonCode()); after.put("supportReference", request.getSupportReference());
-        audit.record(actor, "USER_EMAIL_VERIFICATION_UPDATE", "USER", userId, before, after);
-        var company = companyRepository.findByOwnerId(userId);
-        return AdminUserDetailResponse.from(saved, company.map(Company::getId).orElse(null), company.map(Company::getName).orElse(null), access);
-    }
-
     private void requireVersion(User user, Long expected) {
         if (expected == null || expected < 0) throw new BadRequestException("expectedVersion is required");
         if (expected != AdminUserReadToken.of(user)) throw new org.backend.common.exception.ConflictException(ErrorMessage.USER_MODIFIED);
@@ -261,17 +183,6 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     private User getUserWithRoles(Long userId) {
         return userRepository.findWithRolesById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
-    }
-
-    private Map<ApplicationStatus, Long> toApplicationStatusMap(List<Object[]> rows) {
-        Map<ApplicationStatus, Long> counts = new EnumMap<>(ApplicationStatus.class);
-        for (ApplicationStatus status : ApplicationStatus.values()) {
-            counts.put(status, 0L);
-        }
-        for (Object[] row : rows) {
-            counts.put((ApplicationStatus) row[0], ((Number) row[1]).longValue());
-        }
-        return counts;
     }
 
     private Map<PostStatus, Long> toPostStatusMap(List<Object[]> rows) {
@@ -325,10 +236,5 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
         }
     }
 
-    private void protectSelfEmailUnverify(User user, boolean emailVerified, User actor) {
-        if (!emailVerified && user.getId().equals(actor.getId())) {
-            throw new BadRequestException("Không thể tự bỏ xác thực email của chính tài khoản đang đăng nhập");
-        }
-    }
 
 }

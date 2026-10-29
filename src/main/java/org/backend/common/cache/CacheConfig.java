@@ -37,6 +37,7 @@ public class CacheConfig {
     public static final String PUBLIC_POST_DETAIL = "publicPostDetail";
     public static final String PUBLIC_TEMPLATE_SEARCH = "publicTemplateSearch";
     public static final String PUBLIC_TEMPLATE_DETAIL = "publicTemplateDetail";
+    public static final String HOME_SUMMARY = "homeSummary";
 
     @Bean
     RedisConnectionFactory cacheRedisConnectionFactory(CacheProperties properties) {

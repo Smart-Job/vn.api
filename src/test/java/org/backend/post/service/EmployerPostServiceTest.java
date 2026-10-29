@@ -66,7 +66,7 @@ class EmployerPostServiceTest {
         service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 mock(ApplicationRepository.class), publishing, mock(org.backend.payment.service.PostStatsService.class),
-                new org.backend.payment.config.PaymentProperties());
+                new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class));
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)

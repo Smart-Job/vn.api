@@ -67,9 +67,11 @@ public class AdminPostModerationService {
             PostPublicationPolicy.requireReviewable(post);
         }
         if(request.getNote()!=null&&request.getNote().length()>500)throw new BadRequestException("Note exceeds 500 characters");
-        history.record(post,actor,target.name(),target,current,reason==null?request.getNote():reason);
+        history.record(post,actor,target.name(),target,current,reason==null?request.getNote():reason,request.getNote());
         var after=content.read(id);
-        audit.record(actor,"POST_"+target.name(),"POST",id,state(current),state(after));
+        var afterState=state(after);
+        if(request.getNote()!=null)afterState.put("note",request.getNote());
+        audit.record(actor,"POST_"+target.name(),"POST",id,state(current),afterState);
         return PostModerationResponse.from(post,after.state());
     }
     @Transactional @CacheEvict(cacheNames={CacheConfig.PUBLIC_POST_SEARCH,CacheConfig.PUBLIC_POST_DETAIL},allEntries=true)

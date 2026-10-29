@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
-import org.backend.user.admin.dto.request.AdminUpdateUserRequest;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
 import org.backend.user.admin.dto.response.AdminUserDetailResponse;
 import org.backend.user.admin.dto.response.AdminUserOverviewResponse;
@@ -76,24 +75,13 @@ public class AdminUserManagementController {
                 "USER_DETAIL_SUCCESS"));
     }
 
-    @Operation(summary = "Get user overview", description = "Get admin overview counters for a user")
+    @Operation(summary = "Get user overview", description = "Return userId, permitted company/post statistics and related links. Does not duplicate the user profile or expose individual CV/application counts.")
     @GetMapping("/{userId}/overview")
     @PreAuthorize("hasAuthority('internal_user_read')")
     public ResponseEntity<ApiResponse<AdminUserOverviewResponse>> getUserOverview(@PathVariable Long userId) {
         return ResponseEntity.ok(ApiResponse.success(
                 adminUserManagementService.getUserOverview(userId),
                 "USER_OVERVIEW_SUCCESS"));
-    }
-
-    @Operation(summary = "Update user", description = "Update basic user information for admin")
-    @PatchMapping("/{userId}")
-    @PreAuthorize("hasAuthority('internal_user_update')")
-    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateUser(
-            @PathVariable Long userId,
-            @Valid @RequestBody AdminUpdateUserRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                adminUserManagementService.updateUser(userId, request),
-                "USER_UPDATE_SUCCESS"));
     }
 
     @Operation(summary = "Update user status", description = "Activate or deactivate a user account")
@@ -107,13 +95,6 @@ public class AdminUserManagementController {
                 "USER_UPDATE_STATUS_SUCCESS"));
     }
 
-    @PatchMapping("/{userId}/email-verification")
-    @PreAuthorize("hasAuthority('internal_user_email_verification_update')")
-    public ResponseEntity<ApiResponse<AdminUserDetailResponse>> updateEmailVerification(
-            @PathVariable Long userId, @Valid @RequestBody org.backend.user.admin.dto.request.AdminUpdateEmailVerificationRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(adminUserManagementService.updateEmailVerification(userId, request)));
-    }
-
     private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -124,6 +105,7 @@ public class AdminUserManagementController {
         return PageRequest.of(safePage, safeSize,sort);
     }
 
+    @Operation(summary = "Get account status history", description = "Read USER_STATUS_UPDATE audit entries for this user. Page is zero-based and size must be 1..100; invalid pagination returns 400.")
     @GetMapping("/{userId}/status-histories")
     @PreAuthorize("hasAuthority('internal_user_status_history_read')")
     public ResponseEntity<ApiResponse<PageResponse<org.backend.audit.AdminAuditEvent>>> statusHistories(

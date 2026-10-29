@@ -86,3 +86,8 @@ tools/
 
 # Thiệp 20/10 cá nhân và ảnh đi kèm
 /src/main/resources/static/20-10/
+
+
+### Claude ###
+.claude/
+.claude/*

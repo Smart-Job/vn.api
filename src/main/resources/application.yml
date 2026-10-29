@@ -79,6 +79,7 @@ app:
         '[publicPostDetail]': ${APP_CACHE_PUBLIC_POST_DETAIL_TTL_SECONDS:30}
         '[publicTemplateSearch]': ${APP_CACHE_PUBLIC_TEMPLATE_SEARCH_TTL_SECONDS:300}
         '[publicTemplateDetail]': ${APP_CACHE_PUBLIC_TEMPLATE_DETAIL_TTL_SECONDS:300}
+        '[homeSummary]': ${APP_CACHE_HOME_SUMMARY_TTL_SECONDS:60}
   jwt:
     secret: ${JWT_SECRET}
     access-token-expiration-ms: ${JWT_ACCESS_TOKEN_EXPIRATION_MS:900000}
@@ -124,6 +125,19 @@ app:
     webhook-secret: ${VIDEOSDK_WEBHOOK_SECRET:}
     verify-signature: ${VIDEOSDK_VERIFY_SIGNATURE:true}
     timeout: ${VIDEOSDK_TIMEOUT:5s}
+  llm:
+    # Wrapper Gemini nội bộ; để trống thì tính năng agent bị tắt
+    base-url: ${LLM_BASE_URL:}
+    generate-path: ${LLM_GENERATE_PATH:/api/core-ai/llm/generate}
+    chat-path: ${LLM_CHAT_PATH:/api/core-ai/chat/text}
+    api-key: ${LLM_API_KEY:}
+    chat-token: ${LLM_CHAT_TOKEN:}
+    timeout: ${LLM_TIMEOUT:90s}
+  agent:
+    max-steps: ${AGENT_MAX_STEPS:4}
+    thinking-level: ${AGENT_THINKING_LEVEL:low}
+    max-history-messages: ${AGENT_MAX_HISTORY_MESSAGES:10}
+    answer-max-tokens: ${AGENT_ANSWER_MAX_TOKENS:1500}
   interview:
     min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:15}
     max-schedule-days: ${APP_INTERVIEW_MAX_SCHEDULE_DAYS:60}

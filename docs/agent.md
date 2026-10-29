@@ -1,0 +1,223 @@
+# Trợ lý tìm việc AI (`agent`)
+
+Ứng viên hỏi về việc làm bằng ngôn ngữ tự nhiên, có thể đính kèm một CV có sẵn; BE tìm các tin đang mở phù hợp rồi viết câu trả lời. Phần 1–4 dành cho FE, phần 5–9 cho BE.
+
+Đường dẫn có tiền tố `/api/v1`, response bọc trong `ApiResponse` như các API khác (`data`, `message`, `statusCode`, `success`).
+
+---
+
+## 1. Luồng trên màn chat
+
+1. Người dùng gõ câu hỏi.
+2. (Tùy chọn) Người dùng đính kèm CV: FE gọi `POST /resumes/search` để lấy danh sách CV của chính họ, cho chọn một CV hoặc không chọn. **Chọn CV là việc của FE**; BE chỉ nhận `resumeId`.
+3. FE gọi `POST /agent/chat` với câu hỏi, `resumeId` (nếu có) và lịch sử chat.
+4. Hiển thị `reply` (Markdown) và các thẻ việc làm trong `jobs`.
+5. Thêm câu hỏi (`role: user`) và `reply` (`role: assistant`) vào lịch sử để gửi kèm ở lần hỏi sau.
+
+Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiển thị trạng thái "đang trả lời…" và không cho gửi lặp.
+
+---
+
+## 2. `POST /agent/chat`
+
+Yêu cầu đăng nhập, role **JOB_SEEKER** (`Authorization: Bearer <accessToken>`).
+
+### Request
+
+```json
+{
+  "message": "Tìm giúp mình việc Java backend ở Hà Nội lương trên 20 triệu",
+  "resumeId": 12,
+  "history": [
+    { "role": "user", "content": "Chào bạn" },
+    { "role": "assistant", "content": "Chào bạn, mình có thể giúp gì?" }
+  ]
+}
+```
+
+| Trường | Bắt buộc | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| `message` | Có | 1–2000 ký tự | Câu hỏi hiện tại |
+| `resumeId` | Không | CV của chính người gọi | `null`/bỏ trống = không đính kèm CV |
+| `history` | Không | Tối đa 50 tin; `role` là `user` hoặc `assistant`; `content` 1–4000 ký tự | Cũ → mới. BE chỉ dùng 10 tin gần nhất |
+
+### Response
+
+```json
+{
+  "data": {
+    "reply": "Chào bạn, Smart Job đã tìm thấy 2 công việc phù hợp...\n\n1. **Java Backend Developer**...",
+    "resumeId": 12,
+    "jobs": [
+      {
+        "job": { "id": 101, "title": "Java Backend Developer", "company": { "name": "ABC Tech", "logoUrl": "..." }, "salary": { "...": "..." }, "...": "..." },
+        "featured": false,
+        "urgentHiring": false,
+        "matchScore": 86,
+        "matchedSkills": ["Java", "Spring Boot"]
+      }
+    ]
+  },
+  "message": "Trợ lý đã trả lời",
+  "statusCode": 200,
+  "success": true
+}
+```
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `reply` | Câu trả lời dạng Markdown (in đậm, danh sách). Lưu vào `history` với `role: assistant` |
+| `resumeId` | CV đã dùng, `null` nếu không đính kèm |
+| `jobs` | Các việc BE đã dùng để trả lời, tối đa khoảng 10. **Cùng dạng `HomeJobResponse` của `GET /home/featured-jobs`**, FE dùng lại component thẻ việc làm. Rỗng khi câu hỏi không cần tìm việc (vd chào hỏi) |
+| `jobs[].matchScore` | Điểm phù hợp 0–100, chỉ có khi tìm theo CV; `null` khi tìm theo tiêu chí |
+| `jobs[].matchedSkills` | Kỹ năng trùng với CV (tìm theo CV) hoặc với kỹ năng người dùng hỏi (tìm theo tiêu chí) |
+| `jobs[].featured`, `urgentHiring` | Chỉ chính xác khi tìm theo CV; tìm theo tiêu chí luôn `false` |
+
+### Lỗi
+
+| HTTP | `message` (key) | Khi nào |
+| --- | --- | --- |
+| 400 | `AGENT_VALID_*` | Request sai ràng buộc ở bảng trên |
+| 401 / 403 | — | Chưa đăng nhập / không phải JOB_SEEKER |
+| 404 | `RESUME_NOT_FOUND` | `resumeId` không tồn tại hoặc không phải CV của người gọi |
+| 503 | `AGENT_UNAVAILABLE` | Wrapper LLM lỗi, quá thời gian hoặc chưa cấu hình. FE cho phép thử lại |
+
+---
+
+## 3. Các kiểu câu hỏi
+
+| Câu hỏi | BE làm gì | `jobs` |
+| --- | --- | --- |
+| Nêu tiêu chí: "việc Java ở Hà Nội lương trên 20 triệu", "thực tập remote" | Tìm theo kỹ năng, vị trí, tỉnh, hình thức, loại việc, lương, số năm kinh nghiệm | Có, không có `matchScore` |
+| Đính kèm CV: "có việc nào hợp với CV của mình không?" | Chấm điểm giống khối Featured jobs ở trang chủ | Có `matchScore` |
+| Đính kèm CV + tiêu chí: "việc theo CV này nhưng ở Hồ Chí Minh" | Tìm theo tiêu chí, kết hợp kỹ năng/kinh nghiệm trong CV | Có |
+| Chào hỏi, hỏi chung | Không tìm việc, trả lời trực tiếp | Rỗng |
+| Ngoài chủ đề việc làm | Từ chối lịch sự | Rỗng |
+
+Câu trả lời chỉ dựa trên `jobs`; trợ lý được dặn không bịa công việc, công ty hay mức lương.
+
+---
+
+## 4. Lưu ý cho FE
+
+- Lịch sử chat do FE giữ (BE không lưu hội thoại). Đổi CV đính kèm giữa chừng vẫn dùng chung lịch sử được.
+- `history` chỉ gồm văn bản; không cần gửi lại `jobs`.
+- Không tự gắn `resumeId` của người khác: BE luôn kiểm tra CV thuộc người gọi.
+
+---
+
+## 5. Kiến trúc BE
+
+```
+POST /api/v1/agent/chat
+  AgentController ─► AgentServiceImpl
+     1. resumeId? → ResumeRepository.findByIdAndUser_Id (404 nếu không phải của mình)
+                  → CandidateProfileResolver → AgentResumeSummary (kỹ năng, vị trí, địa điểm, số năm KN)
+     2. Bước chọn tool  ── LlmClient.generate ──► wrapper /api/core-ai/llm/generate (Gemini function calling)
+          model trả functionCall → AgentToolRegistry → tool.execute(args, AgentContext)
+          lặp tối đa max-steps, dừng sớm khi đã có việc
+     3. Bước viết câu trả lời ── LlmClient.chatText ──► wrapper /api/core-ai/chat/text
+          prompt = câu hỏi + CV (nếu có) + danh sách việc (AgentJobSummary, JSON)
+  ◄─ AgentChatResponse { reply, resumeId, jobs }
+```
+
+| Package | Nội dung |
+| --- | --- |
+| `agent.controller` | `AgentController` |
+| `agent.service` | `AgentService`, `impl/AgentServiceImpl` — hai bước ở trên |
+| `agent.tool` | `AgentTool` (interface), `AgentToolRegistry`, `AgentContext`, `AgentLookupResolver` |
+| `agent.tool.impl` | `SearchJobsTool`, `MatchJobsForResumeTool`, `ToolArgs` |
+| `agent.llm` | `LlmClient`, `LlmException`, `dto/` (định dạng Gemini và chat/text) |
+| `agent.dto` | Request/response, `AgentJobSummary`, `AgentResumeSummary` |
+| `agent.config` | `LlmProperties` (`app.llm.*`), `AgentProperties` (`app.agent.*`, gồm cả 2 system prompt) |
+
+Một số quyết định:
+
+- **Hai bước, hai API**: `llm/generate` chỉ để chọn/gọi tool (văn bản model trả ở bước này bị bỏ), `chat/text` viết câu trả lời. Lịch sử giữa các lượt là văn bản thuần, nên không phải lưu `thoughtSignature` của Gemini qua các request.
+- **Trong một request**, lượt `model` có `functionCall` được gửi lại nguyên vẹn kèm `thoughtSignature` (Gemini 3 trả 400 nếu thiếu).
+- **Tool chạy trong thread của request**, gọi service có sẵn nên quyền của người đang đăng nhập vẫn giữ nguyên.
+- **Model không chọn được CV**: `match_jobs_for_resume` không có tham số; CV lấy từ `resumeId` của FE và chỉ khai báo tool khi có CV. Tool không khai báo cho lượt này coi như không tồn tại.
+- **Tool lỗi không làm hỏng request**: lỗi được trả cho model dạng `{"error": "..."}` để nó thử cách khác.
+- **Không `@Transactional`** ở service: một lượt chat có nhiều lần gọi LLM, không giữ kết nối DB suốt thời gian đó.
+- CV gửi cho LLM chỉ gồm tiêu đề, headline, vị trí, kỹ năng, địa điểm, số năm kinh nghiệm — **không có email, số điện thoại**.
+
+---
+
+## 6. Tool
+
+### 6.1. `search_jobs`
+
+Tham số model có thể điền (đều tùy chọn): `skills[]`, `position`, `keyword`, `province`, `work_type` (`ONSITE|HYBRID|REMOTE`), `job_type` (`FULL_TIME|PART_TIME|INTERNSHIP`), `min_salary` (VND/tháng, số đầy đủ), `experience_years`.
+
+Xử lý:
+
+1. `AgentLookupResolver` đổi chữ sang mã, cùng luật so khớp với trang chủ (`JobMatchScorer`), ưu tiên trùng khít:
+   - kỹ năng → lookup `POST_SKILL` (`matchesSkill`, "java" không khớp "javascript");
+   - vị trí → `POST_JOB_POSITION` (`matchesPosition`);
+   - tỉnh → `provinces` (`matchesProvince`, hiểu "HCM", "Sài Gòn", "HN"…).
+   Chữ không nhận ra được trả lại trong `unrecognized`; nếu không có kỹ năng/vị trí nào nhận ra thì dùng làm `keyword`.
+2. Gọi `EmployerPostService.searchPublicPosts` — đúng bộ lọc của `POST /posts/search`, nên chỉ ra tin đang mở của công ty đã xác minh, chưa bị Admin ẩn. Bộ lọc này chỉ nhận một kỹ năng nên mỗi kỹ năng một truy vấn (tối đa 3, mỗi truy vấn 30 tin), gộp theo id.
+3. Lọc thêm ở BE (API tìm kiếm chưa hỗ trợ):
+   - lương: loại tin có mức trần (`max`, hoặc `amount` nếu FIXED) thấp hơn `min_salary`; tin thỏa thuận/chưa nhập lương **được giữ**;
+   - kinh nghiệm: loại tin có `minExperience` lớn hơn `experience_years`.
+4. Xếp theo số kỹ năng trùng (giữ thứ tự mới nhất khi bằng nhau), lấy 10.
+
+Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (`AgentJobSummary`, không có mô tả dài).
+
+### 6.2. `match_jobs_for_resume`
+
+Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId)` — cùng cách chấm điểm của khối Featured jobs (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10, bỏ việc dưới 30 điểm). Nếu không có việc đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
+
+### 6.3. Thêm tool mới
+
+1. Tạo class trong `agent.tool.impl`, implement `AgentTool`, đánh dấu `@Component`:
+   - `declaration()`: tên (snake_case, duy nhất), mô tả để model biết khi nào dùng, `parameters` theo JSON Schema (`type`, `properties`, `enum`, `description`); không có tham số thì để `null`.
+   - `execute(args, context)`: đọc tham số qua `ToolArgs` (sai kiểu coi như không có), gọi service có sẵn, trả `Map`/record (BE tự chuyển sang JSON; list được bọc vào `"result"`). Việc tìm được đưa vào `context.addJobs(...)` nếu muốn FE hiển thị.
+   - `isAvailable(context)` nếu tool chỉ dùng được trong một số trường hợp.
+2. Cập nhật `app.agent.tool-system-instruction` (trong `AgentProperties`) để model biết khi nào gọi tool mới.
+3. Tool **chỉ đọc**. Tool ghi dữ liệu (ứng tuyển, rút đơn…) cần thêm bước xác nhận của người dùng trước khi chạy — chưa có trong bản này.
+
+---
+
+## 7. Wrapper LLM
+
+| API | Dùng ở | Header | Body / Response |
+| --- | --- | --- | --- |
+| `POST /api/core-ai/llm/generate` | Bước chọn tool | `x-goog-api-key` | Đúng định dạng `generateContent` của Gemini (`systemInstruction`, `contents`, `tools`, `toolConfig`, `generationConfig`). Mode `AUTO`, `thinkingLevel` theo cấu hình |
+| `POST /api/core-ai/chat/text` | Bước viết câu trả lời | `Authorization: Bearer` (hiện để trống được) | `user_prompt`, `system_prompt`, `max_token`, `chat_history[{role, content}]` → `{response_code, message, data}`; thành công khi `response_code = 0`, câu trả lời ở `data` |
+
+Đo thực tế (gemini-3.8-flash): `chat/text` ~5 giây; `llm/generate` không giới hạn suy nghĩ ~40 giây cho một lần chọn hàm (4.600 token suy nghĩ), nên `thinking-level` mặc định là `low`.
+
+---
+
+## 8. Cấu hình
+
+Đặt trong `.env` (đã có trong `.env.example`, `LLM_API_KEY` để trống):
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `LLM_BASE_URL` | trống | Địa chỉ wrapper, vd `http://100.113.115.89:8204`. Trống = agent trả 503 |
+| `LLM_GENERATE_PATH` | `/api/core-ai/llm/generate` | |
+| `LLM_CHAT_PATH` | `/api/core-ai/chat/text` | |
+| `LLM_API_KEY` | trống | Key cho `llm/generate`. **Không commit** |
+| `LLM_CHAT_TOKEN` | trống | Bearer cho `chat/text`, nếu wrapper bắt buộc |
+| `LLM_TIMEOUT` | `90s` | Timeout mỗi lần gọi wrapper |
+| `AGENT_MAX_STEPS` | `4` | Số lần gọi `llm/generate` tối đa trong một lượt chat |
+| `AGENT_THINKING_LEVEL` | `low` | `minimal` / `low` / `medium` / `high`; trống = mặc định của model |
+| `AGENT_MAX_HISTORY_MESSAGES` | `10` | Số tin lịch sử gần nhất gửi cho LLM |
+| `AGENT_ANSWER_MAX_TOKENS` | `1500` | `max_token` cho `chat/text` |
+
+Hai system prompt (`tool-system-instruction`, `answer-system-prompt`) có giá trị mặc định trong `AgentProperties`, có thể ghi đè bằng `app.agent.*`.
+
+---
+
+## 9. Kiểm thử và giới hạn
+
+Test: `AgentServiceTest`, `SearchJobsToolTest`, `MatchJobsForResumeToolTest`, `LlmDtoContractTest` (dùng response thật của wrapper). Chạy `mvn test` bằng JDK 21/22 — JDK 26 làm Lombok lỗi biên dịch.
+
+Giới hạn hiện tại:
+
+- Chỉ đọc, chưa có tool ứng tuyển hay xem chi tiết đơn.
+- Lọc lương/kinh nghiệm làm sau khi lấy tối đa 30 tin mỗi truy vấn, nên với dữ liệu lớn có thể sót tin; khi cần, thêm bộ lọc lương vào `PublicPostFilterRequest`.
+- Chưa có giới hạn tần suất gọi (rate limit) cho `/agent/chat`.
+- Chưa có Postman cho API này.

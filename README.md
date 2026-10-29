@@ -158,66 +158,28 @@ email_templates
 
 Khi app khởi động, hệ thống tự seed template mặc định `EMAIL_VERIFICATION` nếu chưa tồn tại.
 
-## Role & Permission
+## Phạm vi BE Admin
 
-Khi app khởi động, hệ thống sẽ seed danh sách quyền mặc định vào bảng `permissions`.
-Nếu bật `ADMIN_SEED_ENABLED=true`, tài khoản admin mặc định sẽ được tạo và tự gán vai trò `Super Admin`.
+Admin kiểm tra actor `ADMIN` ở biên HTTP và permission tại từng action. Role/permission và các bảng nối hiện có vẫn được giữ cho phân quyền; không có API quản lý role động trong phạm vi Admin hiện tại.
 
-Endpoint quản trị:
+Đã gỡ 21 API ngoài phạm vi: đọc đơn ứng tuyển/CV cá nhân, quản lý role/permission và gán role, sửa hộ tên tài khoản/hồ sơ công ty, xác thực email thủ công. API của ứng viên và Employer giữ nguyên. Các collection hoặc FE gọi API Admin cũ cần được cập nhật.
 
-```text
-GET    /api/v1/admin/permissions
-GET    /api/v1/admin/permissions/{id}
+Các nhóm API Admin còn lại:
 
-GET    /api/v1/admin/roles
-GET    /api/v1/admin/roles/{id}
-POST   /api/v1/admin/roles
-PUT    /api/v1/admin/roles/{id}
-DELETE /api/v1/admin/roles/{id}
+- `/api/v1/admin/users`: tìm kiếm, chi tiết, overview, khóa/mở và lịch sử trạng thái.
+- `/api/v1/admin/companies`: tìm kiếm, chi tiết, overview, thu hồi xác minh và lịch sử.
+- `/api/v1/admin/company-verification-requests`: hồ sơ, duyệt/từ chối và lịch sử xác minh.
+- `/api/v1/admin/posts`: tìm kiếm, chi tiết, kiểm duyệt và lịch sử tin.
+- `/api/v1/admin/lookups`: danh mục được giao cho Admin quản lý.
+- `/api/v1/admin/resume-templates`: mẫu CV dùng chung.
+- `/api/v1/admin/audit-logs`: nhật ký quản trị.
+- `/api/v1/admin/dashboard`: thống kê tổng hợp tài khoản, công ty, tin và ứng tuyển.
 
-GET    /api/v1/admin/users
-GET    /api/v1/admin/users/{userId}
-GET    /api/v1/admin/users/{userId}/overview
-GET    /api/v1/admin/users/{userId}/resumes
-GET    /api/v1/admin/users/{userId}/resumes/{resumeId}
-POST   /api/v1/admin/roles/{roleId}/permissions
-DELETE /api/v1/admin/roles/{roleId}/permissions
+Hợp đồng request/response: [admin-api-contract.json](docs/admin-api-contract.json).
+Phạm vi thay đổi và ảnh hưởng tích hợp: [BE-ADMIN-SCOPE-STEP-2.md](docs/BE-ADMIN-SCOPE-STEP-2.md).
+Thu gọn dữ liệu chỉ trong Admin và các mục cần phối hợp được để lại: [BE-ADMIN-STEP-3-ADMIN-ONLY.md](docs/BE-ADMIN-STEP-3-ADMIN-ONLY.md).
 
-POST   /api/v1/admin/users/{userId}/roles
-DELETE /api/v1/admin/users/{userId}/roles/{roleId}
-
-GET    /api/v1/admin/companies
-GET    /api/v1/admin/companies/{companyId}
-GET    /api/v1/admin/companies/{companyId}/overview
-
-POST   /api/v1/admin/posts/search
-GET    /api/v1/admin/posts/{id}
-
-POST   /api/v1/admin/applications/search
-GET    /api/v1/admin/applications/{id}
-GET    /api/v1/admin/applications/{id}/resume
-GET    /api/v1/admin/applications/{id}/histories
-GET    /api/v1/admin/applications/{id}/notes
-```
-
-Controller sẽ check quyền bằng `@PreAuthorize("hasAuthority('permission_name')")`, ví dụ:
-
-```java
-@PreAuthorize("hasAuthority('role_read')")
-```
-
-Admin map dữ liệu người dùng:
-
-```text
-User detail -> /api/v1/admin/users/{userId}
-User overview -> /api/v1/admin/users/{userId}/overview
-User resumes -> /api/v1/admin/users/{userId}/resumes
-Company overview -> /api/v1/admin/companies/{companyId}/overview
-Employer posts -> /api/v1/admin/posts/search với employerId hoặc companyId
-Candidate applications -> /api/v1/admin/applications/search với candidateId
-Employer/company applications -> /api/v1/admin/applications/search với employerId hoặc companyId
-Application detail/CV/history/notes -> /api/v1/admin/applications/{id}/...
-```
+Không có migration hoặc cấp/gỡ quyền DB trong bước thu gọn API. `APP_ADMIN_SUPER_ROLE_ID` tiếp tục nhận diện vai trò đã được kiểm chứng; quyền phục hồi bắt buộc chỉ còn `internal_user_read` và `internal_user_status_update`. Cấu hình này không thay thế permission riêng của từng action và không tự cấp quyền mới.
 
 ## Query cache
 

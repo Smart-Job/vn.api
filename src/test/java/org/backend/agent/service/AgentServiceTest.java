@@ -1,0 +1,292 @@
+package org.backend.agent.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.backend.agent.config.AgentProperties;
+import org.backend.agent.dto.request.AgentChatRequest;
+import org.backend.agent.dto.response.AgentChatResponse;
+import org.backend.agent.llm.LlmClient;
+import org.backend.agent.llm.LlmException;
+import org.backend.agent.llm.dto.ChatMessage;
+import org.backend.agent.llm.dto.ChatTextRequest;
+import org.backend.agent.llm.dto.GenerateContentRequest;
+import org.backend.agent.llm.dto.GenerateContentRequest.FunctionDeclaration;
+import org.backend.agent.llm.dto.GenerateContentResponse;
+import org.backend.agent.llm.dto.LlmContent;
+import org.backend.agent.llm.dto.LlmContent.FunctionCall;
+import org.backend.agent.llm.dto.LlmContent.Part;
+import org.backend.agent.service.impl.AgentServiceImpl;
+import org.backend.agent.tool.AgentContext;
+import org.backend.agent.tool.AgentTool;
+import org.backend.agent.tool.AgentToolRegistry;
+import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.exception.ServiceUnavailableException;
+import org.backend.home.dto.response.HomeJobResponse;
+import org.backend.home.service.CandidateProfileResolver;
+import org.backend.home.service.JobMatchScorer;
+import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.resume.entity.Resume;
+import org.backend.resume.repository.ResumeRepository;
+import org.backend.user.entity.User;
+import org.backend.user.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiFunction;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class AgentServiceTest {
+
+    private final LlmClient llmClient = mock(LlmClient.class);
+    private final ResumeRepository resumeRepository = mock(ResumeRepository.class);
+    private final CandidateProfileResolver profileResolver = mock(CandidateProfileResolver.class);
+    private final UserService userService = mock(UserService.class);
+    private final AgentProperties properties = new AgentProperties();
+
+    @BeforeEach
+    void setUp() {
+        when(userService.getCurrentUserLogin()).thenReturn(User.builder().id(7L).build());
+        when(llmClient.chatText(any())).thenReturn("Có 1 việc phù hợp.");
+    }
+
+    @Test
+    void runsToolThenWritesAnswerFromFoundJobs() {
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            context.addJobs(List.of(card(101L, "Java Backend")));
+            return Map.of("total", 1);
+        }));
+        when(llmClient.generate(any())).thenReturn(call("c1", "search_jobs", Map.of("skills", List.of("Java")), "sig-1"));
+
+        AgentChatResponse response = service.chat(request("Tìm việc Java", null));
+
+        assertEquals("Có 1 việc phù hợp.", response.reply());
+        assertEquals(List.of(101L), response.jobs().stream().map(job -> job.job().getId()).toList());
+        // Đã có việc thì không cần thêm lượt model nào trước khi viết câu trả lời.
+        verify(llmClient, times(1)).generate(any());
+        ChatTextRequest answer = captureAnswer();
+        assertTrue(answer.userPrompt().contains("Tìm việc Java"));
+        assertTrue(answer.userPrompt().contains("\"title\":\"Java Backend\""));
+        assertEquals(properties.getAnswerSystemPrompt(), answer.systemPrompt());
+    }
+
+    @Test
+    void retriesWhenFirstSearchFindsNothingAndKeepsThoughtSignature() {
+        List<Integer> calls = new ArrayList<>();
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            calls.add(1);
+            if (calls.size() == 2) context.addJobs(List.of(card(5L, "Dev")));
+            return Map.of("total", calls.size() == 2 ? 1 : 0);
+        }));
+        when(llmClient.generate(any())).thenReturn(
+                call("c1", "search_jobs", Map.of("province", "Đà Lạt"), "sig-1"),
+                call("c2", "search_jobs", Map.of(), "sig-2"));
+
+        service.chat(request("Việc ở Đà Lạt", null));
+
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient, times(2)).generate(captor.capture());
+        List<LlmContent> second = captor.getAllValues().get(1).contents();
+        assertEquals("sig-1", second.get(1).parts().get(0).thoughtSignature());
+        assertEquals("c1", second.get(2).parts().get(0).functionResponse().id());
+    }
+
+    @Test
+    void answersWithoutJobsWhenModelCallsNoTool() {
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("Chào bạn"));
+
+        AgentChatResponse response = service.chat(request("Xin chào", null));
+
+        assertTrue(response.jobs().isEmpty());
+        assertTrue(captureAnswer().userPrompt().contains("[]"));
+    }
+
+    @Test
+    void attachedResumeMustBeOwnedAndUnlocksResumeTool() {
+        AgentTool resumeTool = new FakeTool("match_jobs_for_resume", (args, context) -> Map.of()) {
+            @Override
+            public boolean isAvailable(AgentContext context) {
+                return context.resume() != null;
+            }
+        };
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()), resumeTool);
+        Resume resume = Resume.builder().id(3L).title("CV Java").build();
+        when(resumeRepository.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(resume));
+        when(profileResolver.resolve(resume)).thenReturn(new CandidateProfileResolver.Profile(3L, "CV Java",
+                new JobMatchScorer.Candidate(List.of("Java"), "Backend", List.of(), "Hà Nội", 2.0, Set.of(), Set.of()),
+                Set.of("JAVA")));
+        when(llmClient.generate(any())).thenReturn(text("ok"));
+
+        AgentChatResponse response = service.chat(request("Tìm việc theo CV", 3L));
+
+        assertEquals(3L, response.resumeId());
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient).generate(captor.capture());
+        assertEquals(List.of("search_jobs", "match_jobs_for_resume"),
+                captor.getValue().tools().get(0).functionDeclarations().stream().map(FunctionDeclaration::name).toList());
+        assertTrue(captor.getValue().contents().get(0).text().contains("\"skills\":[\"Java\"]"));
+
+        when(resumeRepository.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class, () -> service.chat(request("?", 9L)));
+    }
+
+    @Test
+    void resumeToolIsHiddenAndRejectedWithoutResume() {
+        AgentTool resumeTool = new FakeTool("match_jobs_for_resume", (args, context) -> {
+            throw new AssertionError("must not run");
+        }) {
+            @Override
+            public boolean isAvailable(AgentContext context) {
+                return context.resume() != null;
+            }
+        };
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()), resumeTool);
+        when(llmClient.generate(any())).thenReturn(call("c1", "match_jobs_for_resume", Map.of(), null), text("ok"));
+
+        service.chat(request("?", null));
+
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient, times(2)).generate(captor.capture());
+        assertEquals(1, captor.getAllValues().get(0).tools().get(0).functionDeclarations().size());
+        assertEquals("Unknown function: match_jobs_for_resume", captor.getAllValues().get(1).contents().get(2)
+                .parts().get(0).functionResponse().response().get("error"));
+    }
+
+    @Test
+    void toolErrorsGoBackToModel() {
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            throw new IllegalArgumentException("bad args");
+        }));
+        when(llmClient.generate(any())).thenReturn(call("c1", "search_jobs", Map.of(), null), text("ok"));
+
+        service.chat(request("?", null));
+
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient, times(2)).generate(captor.capture());
+        assertEquals("bad args", captor.getAllValues().get(1).contents().get(2).parts().get(0).functionResponse()
+                .response().get("error"));
+    }
+
+    @Test
+    void stopsCallingToolsAfterMaxStepsAndStillAnswers() {
+        properties.setMaxSteps(2);
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of("total", 0)));
+        when(llmClient.generate(any())).thenReturn(call("c", "search_jobs", Map.of(), null));
+
+        AgentChatResponse response = service.chat(request("?", null));
+
+        verify(llmClient, times(2)).generate(any());
+        assertEquals("Có 1 việc phù hợp.", response.reply());
+    }
+
+    @Test
+    void historyIsTrimmedAndSentToBothSteps() {
+        properties.setMaxHistoryMessages(2);
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("ok"));
+        AgentChatRequest request = request("sau", null);
+        request.setHistory(List.of(new ChatMessage("user", "cũ"), new ChatMessage("user", "trước"),
+                new ChatMessage("assistant", "đáp")));
+
+        service.chat(request);
+
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient).generate(captor.capture());
+        List<LlmContent> contents = captor.getValue().contents();
+        assertEquals(List.of("trước", "đáp", "sau"), contents.stream().map(LlmContent::text).toList());
+        assertEquals(LlmContent.ROLE_MODEL, contents.get(1).role());
+        assertEquals(List.of("trước", "đáp"), captureAnswer().chatHistory().stream().map(ChatMessage::content).toList());
+    }
+
+    @Test
+    void llmFailureBecomesServiceUnavailable() {
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenThrow(new LlmException("timeout"));
+
+        assertThrows(ServiceUnavailableException.class, () -> service.chat(request("?", null)));
+        verify(llmClient, never()).chatText(any());
+    }
+
+    private ChatTextRequest captureAnswer() {
+        ArgumentCaptor<ChatTextRequest> captor = ArgumentCaptor.forClass(ChatTextRequest.class);
+        verify(llmClient).chatText(captor.capture());
+        return captor.getValue();
+    }
+
+    private AgentService service(AgentTool... tools) {
+        Map<String, Object> beans = new LinkedHashMap<>();
+        for (AgentTool tool : tools) {
+            beans.put(tool.name(), tool);
+        }
+        AgentToolRegistry registry = new AgentToolRegistry(
+                new StaticListableBeanFactory(beans).getBeanProvider(AgentTool.class));
+        return new AgentServiceImpl(llmClient, registry, properties, new ObjectMapper(), resumeRepository,
+                profileResolver, userService);
+    }
+
+    private static AgentChatRequest request(String message, Long resumeId) {
+        AgentChatRequest request = new AgentChatRequest();
+        request.setMessage(message);
+        request.setResumeId(resumeId);
+        return request;
+    }
+
+    private static HomeJobResponse card(Long id, String title) {
+        return new HomeJobResponse(EmployerPostResponse.builder().id(id).title(title).build(), false, false, null,
+                List.of());
+    }
+
+    private static AgentTool tool(String name, BiFunction<Map<String, Object>, AgentContext, Object> body) {
+        return new FakeTool(name, body);
+    }
+
+    private static class FakeTool implements AgentTool {
+        private final String name;
+        private final BiFunction<Map<String, Object>, AgentContext, Object> body;
+
+        FakeTool(String name, BiFunction<Map<String, Object>, AgentContext, Object> body) {
+            this.name = name;
+            this.body = body;
+        }
+
+        @Override
+        public FunctionDeclaration declaration() {
+            return new FunctionDeclaration(name, name, null);
+        }
+
+        @Override
+        public Object execute(Map<String, Object> args, AgentContext context) {
+            return body.apply(args, context);
+        }
+    }
+
+    private static GenerateContentResponse call(String id, String name, Map<String, Object> args, String signature) {
+        return response(new Part(null, null, new FunctionCall(id, name, args), null, signature));
+    }
+
+    private static GenerateContentResponse text(String text) {
+        return response(Part.text(text));
+    }
+
+    private static GenerateContentResponse response(Part part) {
+        LlmContent content = new LlmContent(LlmContent.ROLE_MODEL, List.of(part));
+        return new GenerateContentResponse(List.of(new GenerateContentResponse.Candidate(content, "STOP", null, 0)),
+                null, "test", null);
+    }
+}

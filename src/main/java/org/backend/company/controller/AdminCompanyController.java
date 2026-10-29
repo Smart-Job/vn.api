@@ -1,6 +1,5 @@
 package org.backend.company.controller;
 
-import org.backend.company.dto.request.admin.AdminUpdateCompanyRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,11 +10,12 @@ import org.backend.common.response.PageResponse;
 import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
 import org.backend.company.dto.response.CompanyVerificationHistoryResponse;
 import org.backend.company.dto.response.admin.AdminCompanyDetailResponse;
-import org.backend.company.dto.response.admin.AdminCompanyOverviewResponse;
 import org.backend.company.dto.response.admin.AdminCompanySummaryResponse;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.service.CompanyService;
+import org.backend.company.service.AdminCompanyReadService;
+import org.backend.company.dto.response.admin.AdminCompanyOverviewSummary;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -40,6 +40,7 @@ public class AdminCompanyController {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final CompanyService companyService;
+    private final AdminCompanyReadService adminRead;
 
     @Operation(summary = "Get companies", description = "Search, filter and paginate companies for admin")
     @ApiResponses(value = {
@@ -75,24 +76,13 @@ public class AdminCompanyController {
                 "COMPANY_DETAIL_SUCCESS"));
     }
 
-    @Operation(summary = "Get company overview", description = "Get admin overview counters for a company")
+    @Operation(summary = "Get company overview", description = "Return companyId and post statistics only when the caller also has post_admin_read. Does not duplicate the company profile or expose application counts.")
     @GetMapping("/{companyId}/overview")
     @PreAuthorize("hasAuthority('company_verification_read')")
-    public ResponseEntity<ApiResponse<AdminCompanyOverviewResponse>> getCompanyOverview(@PathVariable Long companyId) {
+    public ResponseEntity<ApiResponse<AdminCompanyOverviewSummary>> getCompanyOverview(@PathVariable Long companyId) {
         return ResponseEntity.ok(ApiResponse.success(
-                companyService.getAdminCompanyOverview(companyId),
+                adminRead.overview(companyId),
                 "COMPANY_OVERVIEW_SUCCESS"));
-    }
-
-    @Operation(summary = "Update company", description = "Update company profile for admin")
-    @PatchMapping("/{companyId}")
-    @PreAuthorize("hasAuthority('company_profile_update')")
-    public ResponseEntity<ApiResponse<AdminCompanyDetailResponse>> updateCompany(
-            @PathVariable Long companyId,
-            @Valid @RequestBody AdminUpdateCompanyRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                companyService.updateAdminCompany(companyId, request),
-                "COMPANY_UPDATE_SUCCESS"));
     }
 
     @Operation(summary = "Update company verification status", description = "Revoke VERIFIED to REJECTED only; requires expectedVersion and a nonblank note. Approve through a verification request.")

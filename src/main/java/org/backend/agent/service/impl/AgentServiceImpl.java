@@ -1,0 +1,184 @@
+package org.backend.agent.service.impl;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.backend.agent.config.AgentProperties;
+import org.backend.agent.dto.AgentJobSummary;
+import org.backend.agent.dto.AgentResumeSummary;
+import org.backend.agent.dto.request.AgentChatRequest;
+import org.backend.agent.dto.response.AgentChatResponse;
+import org.backend.agent.llm.LlmClient;
+import org.backend.agent.llm.LlmException;
+import org.backend.agent.llm.dto.ChatMessage;
+import org.backend.agent.llm.dto.ChatTextRequest;
+import org.backend.agent.llm.dto.GenerateContentRequest;
+import org.backend.agent.llm.dto.GenerateContentRequest.FunctionCallingMode;
+import org.backend.agent.llm.dto.GenerateContentRequest.FunctionDeclaration;
+import org.backend.agent.llm.dto.GenerateContentRequest.GenerationConfig;
+import org.backend.agent.llm.dto.GenerateContentRequest.ThinkingConfig;
+import org.backend.agent.llm.dto.GenerateContentRequest.Tool;
+import org.backend.agent.llm.dto.GenerateContentRequest.ToolConfig;
+import org.backend.agent.llm.dto.LlmContent;
+import org.backend.agent.llm.dto.LlmContent.FunctionCall;
+import org.backend.agent.llm.dto.LlmContent.FunctionResponse;
+import org.backend.agent.service.AgentService;
+import org.backend.agent.tool.AgentContext;
+import org.backend.agent.tool.AgentTool;
+import org.backend.agent.tool.AgentToolRegistry;
+import org.backend.common.exception.ErrorMessage;
+import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.exception.ServiceUnavailableException;
+import org.backend.home.service.CandidateProfileResolver;
+import org.backend.resume.entity.Resume;
+import org.backend.resume.repository.ResumeRepository;
+import org.backend.user.service.UserService;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Hai bước: (1) llm/generate với function calling để chọn và chạy tool tìm việc,
+ * (2) chat/text viết câu trả lời chỉ từ các việc tool tìm được.
+ * Không @Transactional: một lượt chat gồm nhiều lần gọi LLM, không giữ kết nối DB suốt thời gian đó.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AgentServiceImpl implements AgentService {
+
+    private final LlmClient llmClient;
+    private final AgentToolRegistry toolRegistry;
+    private final AgentProperties properties;
+    private final ObjectMapper objectMapper;
+    private final ResumeRepository resumeRepository;
+    private final CandidateProfileResolver candidateProfileResolver;
+    private final UserService userService;
+
+    @Override
+    public AgentChatResponse chat(AgentChatRequest request) {
+        AgentContext context = new AgentContext(attachedResume(request.getResumeId()));
+        List<ChatMessage> history = recentHistory(request.getHistory());
+        try {
+            runTools(request.getMessage(), history, context);
+            String reply = llmClient.chatText(new ChatTextRequest(answerPrompt(request.getMessage(), context),
+                    properties.getAnswerSystemPrompt(), properties.getAnswerMaxTokens(), history));
+            return new AgentChatResponse(reply, request.getResumeId(), context.jobs());
+        } catch (LlmException exception) {
+            log.warn("Agent chat failed: {}", exception.getMessage());
+            throw new ServiceUnavailableException(ErrorMessage.AGENT_UNAVAILABLE);
+        }
+    }
+
+    /** CV phải của người đang đăng nhập; kiểm tra trước để trả 404 thay vì để model tự xử lý lỗi. */
+    private AgentResumeSummary attachedResume(Long resumeId) {
+        if (resumeId == null) {
+            return null;
+        }
+        Resume resume = resumeRepository.findByIdAndUser_Id(resumeId, userService.getCurrentUserLogin().getId())
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_NOT_FOUND));
+        return AgentResumeSummary.from(candidateProfileResolver.resolve(resume));
+    }
+
+    /**
+     * Gọi model đến khi nó không gọi hàm nữa, hết maxSteps, hoặc đã có việc để trả lời: bước 2 viết câu trả lời,
+     * không cần thêm một lượt model chỉ để tóm tắt.
+     */
+    private void runTools(String message, List<ChatMessage> history, AgentContext context) {
+        List<FunctionDeclaration> declarations = toolRegistry.declarations(context);
+        if (declarations.isEmpty()) {
+            return;
+        }
+        List<LlmContent> contents = new ArrayList<>(history.stream().map(ChatMessage::toLlmContent).toList());
+        contents.add(LlmContent.userText(toolPrompt(message, context)));
+        for (int step = 0; step < properties.getMaxSteps(); step++) {
+            LlmContent reply = llmClient.generate(toolRequest(contents, declarations)).firstCandidate().content();
+            List<FunctionCall> calls = reply.functionCalls();
+            if (calls.isEmpty()) {
+                return;
+            }
+            // Gửi lại nguyên lượt model (kèm thoughtSignature), không dựng lại từ functionCall.
+            contents.add(reply);
+            contents.add(LlmContent.functionResponses(calls.stream().map(call -> execute(call, context)).toList()));
+            if (context.hasJobs()) {
+                return;
+            }
+        }
+    }
+
+    private GenerateContentRequest toolRequest(List<LlmContent> contents, List<FunctionDeclaration> declarations) {
+        GenerateContentRequest.GenerateContentRequestBuilder builder = GenerateContentRequest.builder()
+                .systemInstruction(LlmContent.systemText(properties.getToolSystemInstruction()))
+                .contents(List.copyOf(contents))
+                .tools(List.of(new Tool(declarations)))
+                .toolConfig(ToolConfig.of(FunctionCallingMode.AUTO));
+        if (StringUtils.hasText(properties.getThinkingLevel())) {
+            builder.generationConfig(GenerationConfig.builder()
+                    .thinkingConfig(new ThinkingConfig(properties.getThinkingLevel(), null)).build());
+        }
+        return builder.build();
+    }
+
+    /** Lỗi của hàm được trả cho model dưới dạng {"error": ...} để nó thử cách khác. */
+    private FunctionResponse execute(FunctionCall call, AgentContext context) {
+        AgentTool tool = toolRegistry.find(call.name(), context).orElse(null);
+        if (tool == null) {
+            return new FunctionResponse(call.id(), call.name(), Map.of("error", "Unknown function: " + call.name()));
+        }
+        try {
+            Object result = tool.execute(call.args() == null ? Map.of() : call.args(), context);
+            return new FunctionResponse(call.id(), call.name(), toResponse(result));
+        } catch (RuntimeException exception) {
+            log.warn("Agent tool {} failed: {}", call.name(), exception.getMessage());
+            String error = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
+            return new FunctionResponse(call.id(), call.name(), Map.of("error", error));
+        }
+    }
+
+    /** functionResponse.response phải là object JSON; list hay giá trị đơn được bọc vào "result". */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toResponse(Object result) {
+        Object json = objectMapper.convertValue(result, Object.class);
+        if (json instanceof Map<?, ?> map) {
+            return (Map<String, Object>) map;
+        }
+        return json == null ? Map.of() : Map.of("result", json);
+    }
+
+    private String toolPrompt(String message, AgentContext context) {
+        if (context.resume() == null) {
+            return message;
+        }
+        return message + "\n\n[CV người dùng đính kèm]\n" + json(context.resume());
+    }
+
+    private String answerPrompt(String message, AgentContext context) {
+        StringBuilder prompt = new StringBuilder("Câu hỏi của người dùng:\n").append(message);
+        if (context.resume() != null) {
+            prompt.append("\n\nCV người dùng đính kèm:\n").append(json(context.resume()));
+        }
+        prompt.append("\n\nKết quả tra cứu việc làm (JSON):\n")
+                .append(json(context.jobs().stream().map(AgentJobSummary::from).toList()));
+        return prompt.toString();
+    }
+
+    private List<ChatMessage> recentHistory(List<ChatMessage> history) {
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        int from = Math.max(0, history.size() - properties.getMaxHistoryMessages());
+        return List.copyOf(history.subList(from, history.size()));
+    }
+
+    private String json(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot serialize agent prompt data", exception);
+        }
+    }
+}
