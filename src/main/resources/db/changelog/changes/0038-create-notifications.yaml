@@ -1,0 +1,29 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0038-create-notifications
+      author: smart-job
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              tableName: notifications
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE notifications (
+              id BIGSERIAL PRIMARY KEY,
+              recipient_id BIGINT NOT NULL REFERENCES users(id),
+              type VARCHAR(50) NOT NULL,
+              target_type VARCHAR(30) NOT NULL,
+              target_id BIGINT,
+              title VARCHAR(255) NOT NULL,
+              content TEXT NOT NULL,
+              link VARCHAR(500),
+              read_at TIMESTAMPTZ,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_notifications_recipient ON notifications(recipient_id, id DESC);
+              CREATE INDEX idx_notifications_recipient_unread ON notifications(recipient_id) WHERE read_at IS NULL;

@@ -9,6 +9,8 @@ import org.backend.interview.entity.Interview;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.notification.email.enums.EmailTemplateCode;
 import org.backend.notification.email.service.EmailService;
+import org.backend.notification.inapp.enums.NotificationType;
+import org.backend.notification.inapp.service.NotificationService;
 import org.backend.payment.config.PaymentClockConfig;
 import org.backend.payment.config.PaymentProperties;
 import org.backend.payment.dto.response.PostStatsResponse;
@@ -46,7 +48,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Email của gói VIP: kích hoạt gói, gói sắp hết hạn / đã hết hạn, tin sắp hết thời hạn hiển thị, hết nổi bật, buổi gọi
+ * Email và thông báo trong ứng dụng của gói VIP: kích hoạt gói, gói sắp hết hạn / đã hết hạn, tin sắp hết thời hạn hiển thị, hết nổi bật, buổi gọi
  * vượt hạn mức phút. Gửi sau commit; mỗi email nhắc hạn giành quyền gửi bằng UPDATE có điều kiện nên không gửi trùng.
  */
 @Slf4j
@@ -65,6 +67,7 @@ public class PaymentNotificationService {
     private final ApplicationRepository applicationRepository;
     private final UserSettingRepository userSettingRepository;
     private final EmailService emailService;
+    private final NotificationService notificationService;
     private final PostStatsService postStatsService;
     private final PaymentProperties properties;
     private final Clock clock;
@@ -89,6 +92,9 @@ public class PaymentNotificationService {
             variables.put("subscriptionUrl", properties.getSubscriptionUrl());
             return variables;
         });
+        String endsAt = TIME.format(subscription.getEndsAt());
+        notify(owner, NotificationType.SUBSCRIPTION_ACTIVATED, subscription.getId(), properties.getSubscriptionUrl(),
+                subscription.getPlanName(), endsAt);
     }
 
     @Async
@@ -107,6 +113,8 @@ public class PaymentNotificationService {
             variables.put("subscriptionUrl", properties.getSubscriptionUrl());
             return variables;
         });
+        notify(employer, NotificationType.CALL_MINUTES_SHORTFALL, null, properties.getSubscriptionUrl(),
+                interview.getApplication().getFullName(), String.valueOf(event.shortfallMinutes()));
     }
 
     /** Job: email cho các đăng ký vừa chuyển EXPIRED. */
@@ -116,6 +124,8 @@ public class PaymentNotificationService {
             User owner = subscription == null ? null : owner(subscription.getCompanyId());
             if (owner == null) continue;
             send(owner, EmailTemplateCode.SUBSCRIPTION_EXPIRED, () -> subscriptionVariables(owner, subscription));
+            notify(owner, NotificationType.SUBSCRIPTION_EXPIRED, id, properties.getSubscriptionUrl(),
+                    subscription.getPlanName());
         }
     }
 
@@ -130,6 +140,8 @@ public class PaymentNotificationService {
             User owner = subscription == null ? null : owner(subscription.getCompanyId());
             if (owner != null) {
                 send(owner, EmailTemplateCode.SUBSCRIPTION_EXPIRING, () -> subscriptionVariables(owner, subscription));
+                notify(owner, NotificationType.SUBSCRIPTION_EXPIRING, id, properties.getSubscriptionUrl(),
+                        subscription.getPlanName(), TIME.format(subscription.getEndsAt()));
             }
         }
         List<Long> expiring = postRepository.findIdsDueExpiringNotice(now,
@@ -157,6 +169,8 @@ public class PaymentNotificationService {
             variables.put("postUrl", postUrl(postId));
             return variables;
         });
+        notify(employer, NotificationType.POST_EXPIRING, postId, postUrl(postId), post.getTitle(),
+                post.getPaidUntil() == null ? "" : TIME.format(post.getPaidUntil()));
     }
 
     private void sendFeaturedEnded(Long postId) {
@@ -174,6 +188,7 @@ public class PaymentNotificationService {
             variables.put("postUrl", postUrl(postId));
             return variables;
         });
+        notify(employer, NotificationType.FEATURED_ENDED, postId, postUrl(postId), post.getTitle());
     }
 
     private Map<String, String> subscriptionVariables(User owner, CompanySubscription subscription) {
@@ -210,6 +225,14 @@ public class PaymentNotificationService {
 
     private static String money(Long amount) {
         return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(amount == null ? 0 : amount);
+    }
+
+    private void notify(User recipient, NotificationType type, Long targetId, String link, Object... args) {
+        try {
+            notificationService.notify(recipient.getId(), type, targetId, link, () -> args);
+        } catch (RuntimeException exception) {
+            log.error("Cannot create payment notification {} for user {}", type, recipient.getId(), exception);
+        }
     }
 
     private void send(User recipient, EmailTemplateCode code, Supplier<Map<String, String>> variables) {

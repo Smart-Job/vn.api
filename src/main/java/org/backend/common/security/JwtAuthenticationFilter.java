@@ -33,6 +33,8 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String ACCEPT_LANGUAGE = "Accept-Language";
+    private static final String ACCESS_TOKEN_PARAM = "access_token";
+    private static final List<String> QUERY_TOKEN_PATHS = List.of("/api/v1/notifications/stream");
 
     private static final List<String> PUBLIC_PREFIXES = List.of(
             "/swagger-ui",
@@ -133,7 +135,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private String getToken(HttpServletRequest request) {
         String authorization = request.getHeader(AppConstant.AUTHORIZATION_HEADER);
         if (!StringUtils.hasText(authorization) || !authorization.startsWith(AppConstant.BEARER_AUTH_PREFIX)) {
-            return null;
+            // EventSource của trình duyệt không gửi được header, chỉ luồng SSE nhận token qua query
+            return QUERY_TOKEN_PATHS.contains(request.getServletPath())
+                    ? request.getParameter(ACCESS_TOKEN_PARAM) : null;
         }
         return authorization.substring(AppConstant.BEARER_AUTH_PREFIX.length()).trim();
     }

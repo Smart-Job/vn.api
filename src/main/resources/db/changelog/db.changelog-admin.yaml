@@ -8,3 +8,5 @@ databaseChangeLog:
       file: db/changelog/admin/0004-admin-post-reviews.yaml
   - include:
       file: db/changelog/admin/0005-admin-payment-permissions.yaml
+  - include:
+      file: db/changelog/changes/0038-create-notifications.yaml

@@ -42,7 +42,7 @@ import java.util.function.Supplier;
 public class ApplicationEmailListener {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
-    private static final Set<ApplicationStatus> NOTIFIED_STATUSES = Set.of(ApplicationStatus.REVIEWING,
+    static final Set<ApplicationStatus> NOTIFIED_STATUSES = Set.of(ApplicationStatus.REVIEWING,
             ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER, ApplicationStatus.HIRED, ApplicationStatus.REJECTED);
 
     private final ApplicationRepository applicationRepository;
