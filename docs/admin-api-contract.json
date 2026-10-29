@@ -1158,9 +1158,11 @@
       "properties" : {
         "byModerationStatus" : "java.util.Map<org.backend.post.enums.PostModerationStatus,java.lang.Long>",
         "byStatus" : "java.util.Map<org.backend.post.enums.PostStatus,java.lang.Long>",
+        "legacyRejectionHeld" : "long",
         "newInPeriod" : "long",
         "oldestPendingByCreatedAt" : "java.util.List<org.backend.dashboard.DashboardResponse$PendingPost>",
         "pendingReview" : "long",
+        "publicationHeld" : "long",
         "total" : "long",
         "visibleNow" : "long"
       }
@@ -1294,6 +1296,7 @@
         "keyword" : "java.lang.String",
         "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
         "page" : "java.lang.Integer",
+        "publicationHeld" : "java.lang.Boolean",
         "size" : "java.lang.Integer",
         "status" : "org.backend.post.enums.PostStatus"
       }
@@ -1380,8 +1383,10 @@
         "jobPositionCode" : "java.lang.String",
         "jobType" : "java.lang.String",
         "languageCodes" : "java.util.List<java.lang.String>",
+        "lastModeratedAt" : "java.time.Instant",
         "lastModifiedAt" : "java.time.Instant",
         "lastReviewedAt" : "java.time.Instant",
+        "legacyRejectionHeld" : "boolean",
         "location" : "org.backend.address.dto.response.AddressResponse",
         "maxExperience" : "java.lang.Integer",
         "minExperience" : "java.lang.Integer",
@@ -1415,7 +1420,9 @@
       "properties" : {
         "approvedRevision" : "java.lang.Long",
         "contentRevision" : "long",
+        "lastModeratedAt" : "java.time.Instant",
         "lastReviewedAt" : "java.time.Instant",
+        "legacyRejectionHeld" : "boolean",
         "moderationReason" : "java.lang.String",
         "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
         "publicationHeld" : "boolean",
@@ -1482,7 +1489,9 @@
         "companyId" : "java.lang.Long",
         "contentRevision" : "long",
         "id" : "java.lang.Long",
+        "lastModeratedAt" : "java.time.Instant",
         "lastReviewedAt" : "java.time.Instant",
+        "legacyRejectionHeld" : "boolean",
         "moderationReason" : "java.lang.String",
         "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
         "publicationHeld" : "boolean",

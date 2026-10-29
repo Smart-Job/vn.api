@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminPostModerationController {
     private final AdminPostModerationService moderation;
 
-    @Operation(summary = "Get moderation queue", description = "PENDING means current non-draft content has no matching Admin decision; no Employer submission is invented")
+    @Operation(summary = "Get moderation queue", description = "Optional post-publication review used by the deployed Admin web. PENDING includes only ACTIVE posts of verified, non-deleted companies within publication dates and without a matching decision or explicit hold. This is not an Employer submission or a prerequisite for publication.")
     @GetMapping("/moderation-queue")
     @PreAuthorize("hasAuthority('post_admin_read')")
     public ResponseEntity<ApiResponse<PageResponse<PostModerationResponse>>> queue(
@@ -59,7 +59,7 @@ public class AdminPostModerationController {
         return ResponseEntity.ok(ApiResponse.success(moderation.hide(id, request), "POST_MODERATION_DECISION_SUCCESS"));
     }
 
-    @Operation(summary = "Release an explicit hidden hold", description = "HIDDEN only; does not change business publication status or invent an approval. A rejection requires a review decision.")
+    @Operation(summary = "Release an explicit publication hold", description = "Requires expectedVersion and reason. Releases HIDDEN or REJECTED without activating, reopening or extending the post. Releasing REJECTED also requires post_admin_review. Old decisions remain in history.")
     @PostMapping("/{id}/restore")
     @PreAuthorize("hasAuthority('post_admin_moderate')")
     public ResponseEntity<ApiResponse<PostModerationResponse>> restore(@PathVariable Long id, @Valid @RequestBody PostModerateRequest request) {

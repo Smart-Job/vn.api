@@ -148,3 +148,39 @@ app:
     scheduler-interval: ${APP_INTERVIEW_SCHEDULER_INTERVAL:5m}
     candidate-url: ${APP_INTERVIEW_CANDIDATE_URL:https://web.phhjob.click/interviews}
     employer-url: ${APP_INTERVIEW_EMPLOYER_URL:https://web.phhjob.click/employer/interviews}
+  payment:
+    order-expire-minutes: ${PAYMENT_ORDER_EXPIRE_MINUTES:15}
+    max-pending-orders: ${PAYMENT_MAX_PENDING_ORDERS:3}
+    max-orders-per-hour: ${PAYMENT_MAX_ORDERS_PER_HOUR:10}
+    # FE page that the VNPay Return URL redirects to with ?code=
+    result-url: ${PAYMENT_RESULT_URL:https://web.phhjob.click/employer/payment/result}
+    # FE pages linked from payment emails
+    subscription-url: ${PAYMENT_SUBSCRIPTION_URL:https://web.phhjob.click/employer/subscription}
+    post-url: ${PAYMENT_POST_URL:https://web.phhjob.click/employer/posts/{id}}
+    reconcile-interval: ${PAYMENT_RECONCILE_INTERVAL:5m}
+    query-after-minutes: ${PAYMENT_QUERY_AFTER_MINUTES:10}
+    expiry-grace-minutes: ${PAYMENT_EXPIRY_GRACE_MINUTES:15}
+    not-found-confirmations: ${PAYMENT_NOT_FOUND_CONFIRMATIONS:2}
+    # VNPay minimum per order; an upgrade with a large credit still pays at least this
+    min-order-amount: ${PAYMENT_MIN_ORDER_AMOUNT:10000}
+    subscription-expiring-notice-days: ${PAYMENT_SUBSCRIPTION_EXPIRING_NOTICE_DAYS:3}
+    mock:
+      # Mock gateway for dev / demo on an isolated database only; never enable on a server with real users
+      enabled: ${PAYMENT_MOCK_ENABLED:false}
+      page-url: ${PAYMENT_MOCK_PAGE_URL:https://web.phhjob.click/employer/payment/mock}
+    featured:
+      search-slots: ${PAYMENT_FEATURED_SEARCH_SLOTS:3}
+      home-slots: ${PAYMENT_FEATURED_HOME_SLOTS:8}
+    call-minutes:
+      min-billable-seconds: ${PAYMENT_CALL_MINUTES_MIN_BILLABLE_SECONDS:60}
+      settlement-retry-hours: ${PAYMENT_CALL_MINUTES_SETTLEMENT_RETRY_HOURS:24}
+    vnpay:
+      tmn-code: ${VNPAY_TMN_CODE:}
+      hash-secret: ${VNPAY_HASH_SECRET:}
+      pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+      # Public URL of GET /api/v1/payments/vnpay/return
+      return-url: ${VNPAY_RETURN_URL:}
+      timeout: ${VNPAY_TIMEOUT:10s}
+      # Also confirm orders from the signed return URL (local only: VNPay cannot call IPN on localhost)
+      confirm-from-return: ${VNPAY_CONFIRM_FROM_RETURN:false}

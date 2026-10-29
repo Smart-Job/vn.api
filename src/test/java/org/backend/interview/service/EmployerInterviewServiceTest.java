@@ -77,7 +77,8 @@ class EmployerInterviewServiceTest {
     void setUp() {
         InterviewSupport support = new InterviewSupport(new InterviewProperties(), requests, publisher);
         service = new EmployerInterviewServiceImpl(interviews, feedbacks, requests, mock(InterviewCallEventRepository.class),
-                applications, statusService, conflicts, mock(InterviewCallService.class), support, addresses, videoSdk, users);
+                applications, statusService, conflicts, mock(InterviewCallService.class), support, addresses, videoSdk, users,
+                mock(org.backend.payment.service.CallMinuteBillingService.class));
         when(users.getCurrentUserLogin()).thenReturn(EMPLOYER);
         when(interviews.saveAndFlush(any())).thenAnswer(invocation -> {
             Interview interview = invocation.getArgument(0);

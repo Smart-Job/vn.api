@@ -69,7 +69,8 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
 
     @Override
     protected Sort sort() {
-        return Sort.by(Sort.Direction.DESC, "activeDate", ID);
+        // Tin của gói cao hơn lên trước (vip-subscription-design.md §3.6), rồi tin mới nhất.
+        return Sort.by(Sort.Direction.DESC, "listingPriority", "activeDate", ID);
     }
 
     private String upper(String code) {

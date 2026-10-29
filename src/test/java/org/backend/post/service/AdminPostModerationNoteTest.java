@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Map;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -123,7 +124,23 @@ class AdminPostModerationNoteTest {
         assertFalse(auditAfter("POST_RESTORE").containsKey("note"));
     }
 
-    private void prepare(PostModerationStatus before,PostModerationStatus after,String afterReason) {
+    @Test void pendingDecisionsCannotApproveClosedExpiredOrDraftContent() {
+        for(var status:List.of(PostStatus.CLOSED,PostStatus.EXPIRED,PostStatus.DRAFT)) {
+            var post=prepare(PostModerationStatus.PENDING,PostModerationStatus.APPROVED,null);
+            post.setStatus(status);
+            assertThrows(org.backend.common.exception.ConflictException.class,()->service.approve(7L,review(null)));
+            verifyNoInteractions(events,audit);
+        }
+    }
+
+    @Test void anActivePostPastItsDeadlineCannotBeApproved() {
+        var post=prepare(PostModerationStatus.PENDING,PostModerationStatus.APPROVED,null);
+        post.setExpireDate(java.time.Instant.EPOCH);
+        assertThrows(org.backend.common.exception.ConflictException.class,()->service.approve(7L,review(null)));
+        verifyNoInteractions(events,audit);
+    }
+
+    private EmployerPost prepare(PostModerationStatus before,PostModerationStatus after,String afterReason) {
         var salary=new EmployerPostSalary();salary.setSalaryMode(SalaryMode.NEGOTIABLE);
         var post=EmployerPost.builder().id(7L).title("Java developer").description("Develop services")
                 .positions(1).status(PostStatus.ACTIVE).salary(salary)
@@ -131,6 +148,7 @@ class AdminPostModerationNoteTest {
         when(publication.lockPost(7L)).thenReturn(post);
         when(access.beginMutation(any(PostPermission.class))).thenReturn(actor);
         when(content.read(7L)).thenReturn(state(before,null,12L),state(after,afterReason,13L));
+        return post;
     }
 
     private PostAdditionalContentReader.Content state(PostModerationStatus status,String reason,long version) {

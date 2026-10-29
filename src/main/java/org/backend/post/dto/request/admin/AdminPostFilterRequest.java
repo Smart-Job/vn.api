@@ -8,4 +8,5 @@ import org.backend.post.enums.PostModerationStatus;
 @Getter @Setter
 public class AdminPostFilterRequest extends EmployerPostFilterRequest {
     private PostModerationStatus moderationStatus;
+    private Boolean publicationHeld;
 }

@@ -62,6 +62,7 @@ public class AdminPostModerationService {
         if((previous!=PostModerationStatus.PENDING&&!reconsider)||!Objects.equals(request.getExpectedContentRevision(),current.state().contentRevision()))
             throw new ConflictException(ErrorMessage.POST_MODIFIED);
         if(reconsider&&!StringUtils.hasText(request.getNote()))throw new BadRequestException("A note is required to reconsider a rejection");
+        if(!post.isOpenForApplications(java.time.Instant.now()))throw new ConflictException(ErrorMessage.POST_MODIFIED);
         if(target==PostModerationStatus.APPROVED){
             if(post.getCompany().getVerificationStatus()!=CompanyVerificationStatus.VERIFIED)throw new ConflictException(ErrorMessage.EMPLOYER_POST_COMPANY_NOT_VERIFIED);
             PostPublicationPolicy.requireReviewable(post);
@@ -81,9 +82,11 @@ public class AdminPostModerationService {
     private PostModerationResponse moderate(Long id,PostModerateRequest request,boolean restore) {
         var actor=access.beginMutation(PostPermission.POST_ADMIN_MODERATE);var post=publication.lockPost(id);var current=content.read(id);
         PostPublicationPolicy.requireVersion(current.state(),request.getExpectedVersion());
-        if(restore?current.state().moderationStatus()!=PostModerationStatus.HIDDEN:
+        if(restore?!current.state().publicationHeld():
                 current.state().publicationHeld())
             throw new ConflictException(ErrorMessage.POST_MODIFIED);
+        if(restore && current.state().moderationStatus()!=PostModerationStatus.HIDDEN)
+            access.requireAdmin(PostPermission.POST_ADMIN_REVIEW);
         var target=restore?PostModerationStatus.NOT_SUBMITTED:PostModerationStatus.HIDDEN;
         history.record(post,actor,restore?"RESTORE":"HIDE",target,current,reason(request.getReason()));
         var after=content.read(id);audit.record(actor,restore?"POST_RESTORE":"POST_HIDE","POST",id,state(current),state(after));

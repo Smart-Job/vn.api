@@ -64,4 +64,10 @@ databaseChangeLog:
   - include:
       file: db/changelog/changes/0032-index-post-search.yaml
   - include:
+      file: db/changelog/changes/0034-create-payments.yaml
+  - include:
+      file: db/changelog/changes/0035-payment-custom-topup.yaml
+  - include:
+      file: db/changelog/changes/0036-vip-subscriptions.yaml
+  - include:
       file: db/changelog/changes/0037-create-conversations.yaml

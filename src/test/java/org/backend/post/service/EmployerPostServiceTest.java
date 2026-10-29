@@ -54,6 +54,7 @@ class EmployerPostServiceTest {
     private final ProvinceRepository provinces = mock(ProvinceRepository.class);
     private final WardRepository wards = mock(WardRepository.class);
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
+    private final org.backend.payment.service.PostPublishingService publishing = mock(org.backend.payment.service.PostPublishingService.class);
     private EmployerPostService service;
 
     private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
@@ -64,7 +65,8 @@ class EmployerPostServiceTest {
     void setUp() {
         service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
-                mock(ApplicationRepository.class), mock(org.backend.lookup.service.JobCategoryCatalog.class));
+                mock(ApplicationRepository.class), publishing, mock(org.backend.payment.service.PostStatsService.class),
+                new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class));
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)
