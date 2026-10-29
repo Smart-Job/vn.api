@@ -98,7 +98,9 @@ public class AdminDashboardRepository {
                         rs.getLong("id"), rs.getString("title"), rs.getLong("company_id"), rs.getString("name"),
                         instant(rs.getTimestamp("created_at")), "/api/v1/admin/posts/" + rs.getLong("id")));
         return new DashboardResponse.Posts(sum(totals), totals, newCount, visibleNow, moderation,
-                moderation.get(PostModerationStatus.PENDING), oldest);
+                moderation.get(PostModerationStatus.PENDING), oldest,
+                moderation.get(PostModerationStatus.HIDDEN)+moderation.get(PostModerationStatus.REJECTED),
+                moderation.get(PostModerationStatus.REJECTED));
     }
 
     public DashboardResponse.Applications applications(DashboardPeriod period) {

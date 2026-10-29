@@ -58,14 +58,19 @@ jsonb_build_object(
           'location',to_jsonb(a)-ARRAY['created_at','created_by','last_modified_at','last_modified_by'])
         """;
     private static final String RAW = "SELECT p.id,p.status AS post_status,p.created_at AS queue_time,"
+            + "COALESCE(p.status='ACTIVE' AND (p.active_date IS NULL OR p.active_date<=CURRENT_TIMESTAMP) "
+            + "AND (p.expire_date IS NULL OR p.expire_date>CURRENT_TIMESTAMP) "
+            + "AND c.verification_status='VERIFIED' AND NOT c.is_deleted,FALSE) AS review_eligible,"
             + FIELDS + " AS fields," + REVIEW + " AS reviewed," + CONTENT + " AS review_content,"
             + "(hashtextextended(jsonb_build_object('post',to_jsonb(p),'salary',to_jsonb(s),'location',to_jsonb(a),'decision',e.id)::text,0) & 4503599627370495) AS version,"
             + "e.id AS last_event_id,e.new_status AS last_status,e.reason,e.occurred_at AS last_reviewed_at,e.snapshot->'reviewContent' AS reviewed_content "
-            + "FROM employer_posts p LEFT JOIN employer_post_salaries s ON s.id=p.salary_id LEFT JOIN addresses a ON a.id=p.location_id "
+            + "FROM employer_posts p LEFT JOIN companies c ON c.id=p.company_id "
+            + "LEFT JOIN employer_post_salaries s ON s.id=p.salary_id LEFT JOIN addresses a ON a.id=p.location_id "
             + "LEFT JOIN LATERAL(SELECT id,new_status,reason,occurred_at,snapshot FROM post_moderation_reviews WHERE post_id=p.id ORDER BY id DESC LIMIT 1)e ON TRUE WHERE NOT p.is_deleted";
     public static final String PROJECTION = "SELECT d.*,(hashtextextended(d.review_content::text,0) & 4503599627370495) AS content_revision,"
             + "COALESCE(d.review_content=d.reviewed_content,FALSE) AS content_current,"
             + "COALESCE(d.last_status IN ('HIDDEN','REJECTED'),FALSE) AS publication_held,"
-            + "CASE WHEN d.last_status='HIDDEN' THEN 'HIDDEN' WHEN d.review_content=d.reviewed_content AND d.last_status IN ('APPROVED','REJECTED') THEN d.last_status "
-            + "WHEN d.post_status='DRAFT' THEN 'NOT_SUBMITTED' ELSE 'PENDING' END AS moderation_status FROM (" + RAW + ")d";
+            + "CASE WHEN d.last_status IN ('HIDDEN','REJECTED') THEN d.last_status "
+            + "WHEN d.review_content=d.reviewed_content AND d.last_status='APPROVED' THEN 'APPROVED' "
+            + "WHEN d.review_eligible THEN 'PENDING' ELSE 'NOT_SUBMITTED' END AS moderation_status FROM (" + RAW + ")d";
 }

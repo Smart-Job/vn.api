@@ -29,7 +29,8 @@ public class AdminPostReadService {
     public Page<AdminPostResponse> searchAdminPosts(AdminPostFilterRequest request) {
         access.requireAdmin(PostPermission.POST_ADMIN_READ);
         var filter=request==null?new AdminPostFilterRequest():request;
-        var page=posts.findAll(filter.toSpecification().and(status(filter.getModerationStatus())),filter.toPageable());
+        var page=posts.findAll(filter.toSpecification().and(status(filter.getModerationStatus()))
+                .and(held(filter.getPublicationHeld())),filter.toPageable());
         var details=content.readAll(page.getContent().stream().map(EmployerPost::getId).toList());
         return page.map(p->response(p,details.get(p.getId())));
     }
@@ -45,6 +46,15 @@ public class AdminPostReadService {
             if(selected==null)return cb.conjunction();
             var q=query.subquery(Long.class);var state=q.from(AdminPostReviewProjection.class);
             q.select(state.get("id")).where(cb.equal(state.get("id"),root.get("id")),cb.equal(state.get("moderationStatus"),selected));
+            return cb.exists(q);
+        };
+    }
+
+    public static Specification<EmployerPost> held(Boolean selected) {
+        return (root,query,cb)->{
+            if(selected==null)return cb.conjunction();
+            var q=query.subquery(Long.class);var state=q.from(AdminPostHoldProjection.class);
+            q.select(state.get("id")).where(cb.equal(state.get("id"),root.get("id")),cb.equal(state.get("publicationHeld"),selected));
             return cb.exists(q);
         };
     }

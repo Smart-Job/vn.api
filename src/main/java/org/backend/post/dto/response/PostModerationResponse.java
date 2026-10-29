@@ -23,6 +23,8 @@ public class PostModerationResponse {
     private Instant reviewSubmittedAt;
     private Instant lastReviewedAt;
     private boolean publicationHeld;
+    private boolean legacyRejectionHeld;
+    private Instant lastModeratedAt;
 
     public static PostModerationResponse from(EmployerPost post, AdminPostReviewFields state) {
         return PostModerationResponse.builder().id(post.getId())
@@ -30,6 +32,7 @@ public class PostModerationResponse {
                 .contentRevision(state.contentRevision()).submittedRevision(state.submittedRevision())
                 .approvedRevision(state.approvedRevision()).status(post.getStatus())
                 .moderationStatus(state.moderationStatus()).moderationReason(state.moderationReason())
-                .reviewSubmittedAt(null).lastReviewedAt(state.lastReviewedAt()).publicationHeld(state.publicationHeld()).build();
+                .reviewSubmittedAt(null).lastReviewedAt(state.lastReviewedAt()).publicationHeld(state.publicationHeld())
+                .legacyRejectionHeld(state.legacyRejectionHeld()).lastModeratedAt(state.lastReviewedAt()).build();
     }
 }

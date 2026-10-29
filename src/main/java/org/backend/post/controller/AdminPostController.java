@@ -26,7 +26,7 @@ public class AdminPostController {
 
     private final AdminPostReadService employerPostService;
 
-    @Operation(summary = "Search job posts", description = "Search all job posts by admin filters")
+    @Operation(summary = "Search job posts", description = "Search by recruitment status, company, employer, keyword, moderationStatus and publicationHeld. Moderation fields remain compatible with the deployed Admin web; an approval is not required before Employer publication.")
     @PostMapping("/search")
     public ResponseEntity<ApiResponse<Page<AdminPostResponse>>> searchPosts(
             @RequestBody(required = false) AdminPostFilterRequest request) {
