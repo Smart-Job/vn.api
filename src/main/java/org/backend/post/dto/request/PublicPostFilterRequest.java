@@ -1,6 +1,9 @@
 package org.backend.post.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,17 +14,27 @@ import org.backend.common.specification.SpecificationUtil;
 import org.backend.common.specification.Where;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.post.entity.EmployerPost;
+import org.backend.post.entity.EmployerPostSalary;
 import org.backend.post.enums.PostStatus;
+import org.backend.post.enums.SalaryMode;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 @Getter
 @Setter
 public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
+
+    private static final int MAX_POSTED_WITHIN_DAYS = 365;
 
     private String keyword;
     private String jobPositionCode;
@@ -33,9 +46,41 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
     private Long provinceCode;
     private String skillCode;
 
+    // Multi-select variants; merged with the single-value fields above (match any).
+    private List<String> jobPositionCodes;
+    private List<String> experienceLevelCodes;
+    private List<String> workTypes;
+    private List<String> jobTypes;
+    private List<Long> provinceCodes;
+    private List<String> skillCodes;
+    private List<String> benefitCodes;
+
+    private Long wardCode;
+    private Long companyId;
+
+    /** Overlap with the post's salary: FIXED amount or RANGE [min, max] must intersect [salaryMin, salaryMax]. */
+    private Integer salaryMin;
+    private Integer salaryMax;
+    private String currency;
+    private SalaryMode salaryMode;
+    /** When a salary range or currency is given, also keep NEGOTIABLE posts. */
+    private Boolean includeNegotiable;
+
+    /** Candidate's years of experience; the post's [minExperience, maxExperience] must contain it. */
+    private Integer experienceYears;
+    private Integer postedWithinDays;
+    private Boolean featuredOnly;
+    private PublicPostSort sort;
+
     @JsonIgnore
     @Setter(AccessLevel.NONE)
     private List<String> categoryJobPositionCodes;
+
+    public enum PublicPostSort {
+        DEFAULT,
+        NEWEST,
+        EXPIRING_SOON
+    }
 
     public void applyCategoryJobPositionCodes(List<String> codes) {
         this.categoryJobPositionCodes = codes == null ? null : List.copyOf(codes);
@@ -43,37 +88,137 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
 
     @Override
     public Specification<EmployerPost> toSpecification() {
+        Instant now = Instant.now();
         Condition condition = new Condition()
                 .append(new Where("status", PostStatus.ACTIVE))
                 .append(new Where("company.verificationStatus", CompanyVerificationStatus.VERIFIED))
-                .append(new Where("jobPositionCode", upper(jobPositionCode)))
-                .append(new Where("experienceLevelCode", upper(experienceLevelCode)))
-                .append(new Where("workType", workType == null ? null : workType.trim()))
-                .append(new Where("jobType", jobType == null ? null : jobType.trim()))
+                .append(new Where("jobPositionCode", Operator.IN, upperAll(jobPositionCode, jobPositionCodes)))
+                .append(new Where("experienceLevelCode", Operator.IN, upperAll(experienceLevelCode, experienceLevelCodes)))
+                .append(new Where("workType", Operator.IN, trimAll(workType, workTypes)))
+                .append(new Where("jobType", Operator.IN, trimAll(jobType, jobTypes)))
                 .append(new Where("jobPositionCode", Operator.IN, categoryJobPositionCodes))
-                .append(new Where("location.province.code", provinceCode));
+                .append(new Where("location.province.code", Operator.IN, merge(provinceCode, provinceCodes)))
+                .append(new Where("location.ward.code", wardCode))
+                .append(new Where("company.id", companyId));
         return SpecificationUtil.<EmployerPost>bySearchQuery(condition)
-                .and(org.backend.post.service.PostPublicationPolicy.openSpecification(Instant.now()))
+                .and(org.backend.post.service.PostPublicationPolicy.openSpecification(now))
                 .and(SpecificationUtil.likeIgnoreCase(keyword, "title", "company.name"))
-                .and(hasSkill(upper(skillCode)));
+                .and(containsAny("skillCodes", upperAll(skillCode, skillCodes)))
+                .and(containsAny("benefitCodes", upperAll(null, benefitCodes)))
+                .and(salaryMatches())
+                .and(experienceFits())
+                .and(postedSince(now))
+                .and(featured(now));
     }
 
-    // skill_codes is a JSON array in a TEXT column, so match the quoted code.
-    private static Specification<EmployerPost> hasSkill(String code) {
-        if (code == null || code.isEmpty()) {
+    // skill_codes / benefit_codes are JSON arrays in a TEXT column, so match the quoted code.
+    private static Specification<EmployerPost> containsAny(String property, List<String> codes) {
+        if (codes.isEmpty()) {
             return null;
         }
-        String pattern = "%\"" + code.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "\"%";
-        return (root, query, cb) -> cb.like(root.get("skillCodes").as(String.class), pattern, '\\');
+        return (root, query, cb) -> cb.or(codes.stream()
+                .map(code -> "%\"" + code.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "\"%")
+                .map(pattern -> cb.like(root.get(property).as(String.class), pattern, '\\'))
+                .toArray(Predicate[]::new));
+    }
+
+    private Specification<EmployerPost> salaryMatches() {
+        String wantedCurrency = upper(currency);
+        boolean byAmount = salaryMin != null || salaryMax != null || wantedCurrency != null;
+        if (!byAmount && salaryMode == null) {
+            return null;
+        }
+        return (root, query, cb) -> {
+            Join<EmployerPost, EmployerPostSalary> salary = root.join("salary", JoinType.LEFT);
+            List<Predicate> predicates = new ArrayList<>();
+            if (salaryMode != null) {
+                predicates.add(cb.equal(salary.get("salaryMode"), salaryMode));
+            }
+            if (byAmount) {
+                List<Predicate> amount = new ArrayList<>();
+                if (wantedCurrency != null) {
+                    amount.add(cb.equal(cb.upper(salary.get("currency")), wantedCurrency));
+                }
+                List<Predicate> fixed = new ArrayList<>(List.of(cb.equal(salary.get("salaryMode"), SalaryMode.FIXED)));
+                List<Predicate> range = new ArrayList<>(List.of(cb.equal(salary.get("salaryMode"), SalaryMode.RANGE)));
+                if (salaryMin != null) {
+                    fixed.add(cb.greaterThanOrEqualTo(salary.get("amount"), salaryMin));
+                    range.add(cb.greaterThanOrEqualTo(salary.get("max"), salaryMin));
+                }
+                if (salaryMax != null) {
+                    fixed.add(cb.lessThanOrEqualTo(salary.get("amount"), salaryMax));
+                    range.add(cb.lessThanOrEqualTo(salary.get("min"), salaryMax));
+                }
+                amount.add(cb.or(cb.and(fixed.toArray(Predicate[]::new)), cb.and(range.toArray(Predicate[]::new))));
+                Predicate matched = cb.and(amount.toArray(Predicate[]::new));
+                predicates.add(Boolean.TRUE.equals(includeNegotiable)
+                        ? cb.or(cb.equal(salary.get("salaryMode"), SalaryMode.NEGOTIABLE), matched)
+                        : matched);
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    private Specification<EmployerPost> experienceFits() {
+        if (experienceYears == null || experienceYears < 0) {
+            return null;
+        }
+        return (root, query, cb) -> cb.and(
+                cb.or(cb.isNull(root.get("minExperience")), cb.lessThanOrEqualTo(root.get("minExperience"), experienceYears)),
+                cb.or(cb.isNull(root.get("maxExperience")), cb.greaterThanOrEqualTo(root.get("maxExperience"), experienceYears)));
+    }
+
+    // Posts without an activeDate went live on creation.
+    private Specification<EmployerPost> postedSince(Instant now) {
+        if (postedWithinDays == null || postedWithinDays < 1) {
+            return null;
+        }
+        Instant since = now.minus(Duration.ofDays(Math.min(postedWithinDays, MAX_POSTED_WITHIN_DAYS)));
+        return (root, query, cb) -> cb.greaterThanOrEqualTo(
+                cb.coalesce(root.<Instant>get("activeDate"), root.<Instant>get(CREATED_AT)), since);
+    }
+
+    private Specification<EmployerPost> featured(Instant now) {
+        if (!Boolean.TRUE.equals(featuredOnly)) {
+            return null;
+        }
+        return (root, query, cb) -> cb.greaterThan(root.get("featuredUntil"), now);
     }
 
     @Override
     protected Sort sort() {
-        // Tin của gói cao hơn lên trước (vip-subscription-design.md §3.6), rồi tin mới nhất.
-        return Sort.by(Sort.Direction.DESC, "listingPriority", "activeDate", ID);
+        return switch (sort == null ? PublicPostSort.DEFAULT : sort) {
+            case NEWEST -> Sort.by(Sort.Direction.DESC, "activeDate", ID);
+            case EXPIRING_SOON -> Sort.by(Sort.Order.asc("expireDate"), Sort.Order.desc(ID));
+            // Tin của gói cao hơn lên trước (vip-subscription-design.md §3.6), rồi tin mới nhất.
+            case DEFAULT -> Sort.by(Sort.Direction.DESC, "listingPriority", "activeDate", ID);
+        };
     }
 
-    private String upper(String code) {
-        return code == null ? null : code.trim().toUpperCase(Locale.ROOT);
+    private static String upper(String code) {
+        return code == null || code.isBlank() ? null : code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String trim(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static List<String> upperAll(String single, Collection<String> values) {
+        return merge(upper(single), values == null ? null : values.stream().map(PublicPostFilterRequest::upper).toList());
+    }
+
+    private static List<String> trimAll(String single, Collection<String> values) {
+        return merge(trim(single), values == null ? null : values.stream().map(PublicPostFilterRequest::trim).toList());
+    }
+
+    private static <T> List<T> merge(T single, Collection<T> values) {
+        Set<T> merged = new LinkedHashSet<>();
+        if (single != null) {
+            merged.add(single);
+        }
+        if (values != null) {
+            values.stream().filter(Objects::nonNull).forEach(merged::add);
+        }
+        return List.copyOf(merged);
     }
 }

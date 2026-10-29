@@ -31,7 +31,13 @@ public final class CacheKeys {
         return key(page.getPageNumber(), page.getPageSize(), filter.getKeyword(),
                 upper(filter.getJobPositionCode()), upper(filter.getExperienceLevelCode()),
                 trim(filter.getWorkType()), trim(filter.getJobType()), upper(filter.getCategoryCode()),
-                filter.getProvinceCode(), upper(filter.getSkillCode()), language().getTag(), origin());
+                filter.getProvinceCode(), upper(filter.getSkillCode()),
+                filter.getJobPositionCodes(), filter.getExperienceLevelCodes(), filter.getWorkTypes(),
+                filter.getJobTypes(), filter.getProvinceCodes(), filter.getSkillCodes(), filter.getBenefitCodes(),
+                filter.getWardCode(), filter.getCompanyId(), filter.getSalaryMin(), filter.getSalaryMax(),
+                upper(filter.getCurrency()), filter.getSalaryMode(), filter.getIncludeNegotiable(),
+                filter.getExperienceYears(), filter.getPostedWithinDays(), filter.getFeaturedOnly(), filter.getSort(),
+                language().getTag(), origin());
     }
 
     public static String home() {
