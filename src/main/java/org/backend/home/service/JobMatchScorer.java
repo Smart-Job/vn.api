@@ -119,10 +119,18 @@ public final class JobMatchScorer {
         if ("REMOTE".equalsIgnoreCase(post.workType())) {
             return 1;
         }
-        String province = normalize(post.provinceName());
-        String own = normalize(candidate.location());
-        if (!StringUtils.hasText(province) || !StringUtils.hasText(own)) {
+        if (!StringUtils.hasText(normalize(post.provinceName())) || !StringUtils.hasText(normalize(candidate.location()))) {
             return NEUTRAL;
+        }
+        return matchesProvince(candidate.location(), post.provinceName()) ? 1 : 0;
+    }
+
+    /** Whether free text (a CV location, "HCM", "Sài Gòn") names the province, by name or common alias. */
+    public static boolean matchesProvince(String text, String provinceName) {
+        String province = normalize(provinceName);
+        String own = normalize(text);
+        if (!StringUtils.hasText(province) || !StringUtils.hasText(own)) {
+            return false;
         }
         for (String prefix : PROVINCE_PREFIXES) {
             if (province.startsWith(prefix)) {
@@ -131,7 +139,7 @@ public final class JobMatchScorer {
         }
         List<String> names = new ArrayList<>(List.of(province));
         names.addAll(PROVINCE_ALIASES.getOrDefault(province, List.of()));
-        return names.stream().anyMatch(name -> containsPhrase(own, name)) ? 1 : 0;
+        return names.stream().anyMatch(name -> containsPhrase(own, name));
     }
 
     private static double experienceScore(Candidate candidate, Post post) {
@@ -201,7 +209,8 @@ public final class JobMatchScorer {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    static String normalize(String text) {
+    /** Lower-case ASCII words: accents and "đ" removed, punctuation other than + and # turned into spaces. */
+    public static String normalize(String text) {
         if (text == null) {
             return "";
         }
