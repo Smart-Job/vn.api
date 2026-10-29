@@ -22,6 +22,7 @@ import org.backend.interview.enums.RescheduleRequestStatus;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.interview.repository.InterviewRescheduleRequestRepository;
 import org.backend.interview.service.InterviewCallService;
+import org.backend.payment.service.CallMinuteBillingService;
 import org.backend.interview.service.InterviewConflictService;
 import org.backend.interview.service.InterviewService;
 import org.backend.user.service.UserService;
@@ -46,6 +47,7 @@ public class InterviewServiceImpl implements InterviewService {
     private final InterviewSupport support;
     private final InterviewProperties properties;
     private final UserService userService;
+    private final CallMinuteBillingService callMinuteBillingService;
 
     @Override
     @Transactional(readOnly = true)
@@ -103,6 +105,7 @@ public class InterviewServiceImpl implements InterviewService {
         interview.setDeclinedAfterConfirm(confirmedBefore);
         List<String> rooms = InterviewSupport.openRoom(interview);
         interview = interviewRepository.saveAndFlush(interview);
+        callMinuteBillingService.markEnded(interview.getId());
         support.publish(interview, InterviewAction.DECLINED, rooms);
         return detail(interview);
     }

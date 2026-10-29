@@ -28,6 +28,9 @@ public interface EmployerPostService {
 
     Page<EmployerPostResponse> searchPublicPosts(PublicPostFilterRequest request);
 
+    /** Khối "Việc làm nổi bật": tin đang nổi bật khớp bộ lọc, xoay vòng theo giờ, tối đa {@code limit} tin. */
+    java.util.List<EmployerPostResponse> searchFeaturedPosts(PublicPostFilterRequest request, int limit);
+
     EmployerPostResponse getPublicPost(Long id);
 
     /** Maps posts the caller already checked as public, e.g. home-screen rankings. */

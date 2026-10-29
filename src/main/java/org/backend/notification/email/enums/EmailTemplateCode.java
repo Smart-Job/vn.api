@@ -436,7 +436,112 @@ public enum EmailTemplateCode {
                     <p><a class="button" href="{{interviewUrl}}" target="_blank">View interview</a></p>
                     """),
             List.of("platformName", "employerName", "candidateName", "postTitle", "time", "formatBlock", "status",
-                    "interviewUrl", "supportEmail"));
+                    "interviewUrl", "supportEmail")),
+    SUBSCRIPTION_ACTIVATED(
+            "Gói {{planName}} trên {{platformName}} đã được kích hoạt",
+            "Your {{planName}} plan on {{platformName}} is active",
+            layout("vi", "Kích hoạt gói thành công", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Đơn <b>{{orderCode}}</b> đã thanh toán <b>{{amount}}đ</b> lúc {{paidAt}}.</p>
+                    <p>Gói <b>{{planName}}</b> có hiệu lực đến <b>{{endsAt}}</b>: {{benefits}}.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Xem gói dịch vụ</a></p>
+                    """),
+            layout("en", "Plan activated", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Order <b>{{orderCode}}</b> was paid (<b>{{amount}} VND</b>) at {{paidAt}}.</p>
+                    <p>Your <b>{{planName}}</b> plan is active until <b>{{endsAt}}</b>: {{benefits}}.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">View plan</a></p>
+                    """),
+            List.of("platformName", "fullName", "orderCode", "planName", "paidAt", "amount", "endsAt", "benefits",
+                    "subscriptionUrl", "supportEmail")),
+    SUBSCRIPTION_EXPIRING(
+            "Gói {{planName}} sắp hết hạn",
+            "Your {{planName}} plan expires soon",
+            layout("vi", "Gói sắp hết hạn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Gói <b>{{planName}}</b> của công ty sẽ hết hạn lúc <b>{{endsAt}}</b>.</p>
+                    <p>Gia hạn sớm không mất ngày nào: thời gian mới nối tiếp ngay sau ngày hết hạn hiện tại. Sau khi hết hạn, công ty
+                    về gói Miễn phí; các tin đang hiển thị vẫn chạy đến hết thời hạn của từng tin.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Gia hạn gói</a></p>
+                    """),
+            layout("en", "Plan expiring soon", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your company's <b>{{planName}}</b> plan expires at <b>{{endsAt}}</b>.</p>
+                    <p>Renew early without losing any day: the new period starts right after the current one. After it expires
+                    the company moves to the Free plan; posts already shown keep running until their own end date.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Renew plan</a></p>
+                    """),
+            List.of("platformName", "fullName", "planName", "endsAt", "subscriptionUrl", "supportEmail")),
+    SUBSCRIPTION_EXPIRED(
+            "Gói {{planName}} đã hết hạn",
+            "Your {{planName}} plan has expired",
+            layout("vi", "Gói đã hết hạn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Gói <b>{{planName}}</b> của công ty đã hết hạn lúc {{endsAt}}; công ty đang dùng gói Miễn phí.</p>
+                    <p>Các tin đang hiển thị vẫn chạy đến hết thời hạn của từng tin. Tin đăng mới, lượt nổi bật và phút phỏng vấn online
+                    tính theo hạn mức gói Miễn phí.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Mua lại gói</a></p>
+                    """),
+            layout("en", "Plan expired", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your company's <b>{{planName}}</b> plan expired at {{endsAt}}; the company is now on the Free plan.</p>
+                    <p>Posts already shown keep running until their own end date. New posts, featured slots and online interview
+                    minutes now follow the Free plan quotas.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Buy a plan</a></p>
+                    """),
+            List.of("platformName", "fullName", "planName", "endsAt", "subscriptionUrl", "supportEmail")),
+    POST_EXPIRING(
+            "Tin {{postTitle}} sắp hết hạn đăng",
+            "Your job post {{postTitle}} expires soon",
+            layout("vi", "Tin sắp hết hạn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Tin <b>{{postTitle}}</b> sẽ hết thời gian đăng lúc <b>{{paidUntil}}</b>. Tin đã nhận <b>{{applications}}</b> hồ sơ.</p>
+                    <p>Hết thời hạn, bạn có thể đăng lại tin (dùng 1 lượt đăng tin của gói hiện tại).</p>
+                    <p><a class="button" href="{{postUrl}}" target="_blank">Xem tin</a></p>
+                    """),
+            layout("en", "Job post expiring soon", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your post <b>{{postTitle}}</b> stops being shown at <b>{{paidUntil}}</b>. It has received <b>{{applications}}</b> applications.</p>
+                    <p>After that you can republish it (uses one post slot of your current plan).</p>
+                    <p><a class="button" href="{{postUrl}}" target="_blank">View post</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "paidUntil", "applications", "postUrl", "supportEmail")),
+    FEATURED_ENDED(
+            "Tin {{postTitle}} đã hết nổi bật",
+            "Featured period ended for {{postTitle}}",
+            layout("vi", "Hết thời gian nổi bật", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Tin <b>{{postTitle}}</b> đã hết thời gian nổi bật và trở về hiển thị như tin thường.</p>
+                    <p>Trong thời gian nổi bật, mỗi ngày tin có trung bình <b>{{featuredViews}}</b> lượt xem và <b>{{featuredApplications}}</b> hồ sơ
+                    (ngoài thời gian nổi bật: {{normalViews}} lượt xem, {{normalApplications}} hồ sơ).</p>
+                    <p><a class="button" href="{{postUrl}}" target="_blank">Đẩy nổi bật lại</a></p>
+                    """),
+            layout("en", "Featured period ended", """
+                    <p>Hello {{fullName}},</p>
+                    <p>Your post <b>{{postTitle}}</b> is no longer featured and is now shown as a regular post.</p>
+                    <p>While featured it averaged <b>{{featuredViews}}</b> views and <b>{{featuredApplications}}</b> applications per day
+                    (otherwise: {{normalViews}} views, {{normalApplications}} applications).</p>
+                    <p><a class="button" href="{{postUrl}}" target="_blank">Feature again</a></p>
+                    """),
+            List.of("platformName", "fullName", "postTitle", "featuredViews", "featuredApplications", "normalViews",
+                    "normalApplications", "postUrl", "supportEmail")),
+    CALL_MINUTES_SHORTFALL(
+            "Buổi phỏng vấn online vượt hạn mức phút của gói",
+            "An online interview went over your plan's minutes",
+            layout("vi", "Vượt hạn mức phút phỏng vấn", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p>Buổi phỏng vấn <b>{{candidateName}}</b> ({{postTitle}}) gọi <b>{{billedMinutes}}</b> phút, vượt hạn mức phút còn lại của chu kỳ <b>{{shortfall}}</b> phút.</p>
+                    <p>Phần vượt không bị tính tiền. Để đặt thêm lịch phỏng vấn online trong chu kỳ này, hãy nâng cấp gói.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">Xem gói dịch vụ</a></p>
+                    """),
+            layout("en", "Interview minutes over quota", """
+                    <p>Hello {{fullName}},</p>
+                    <p>The interview with <b>{{candidateName}}</b> ({{postTitle}}) lasted <b>{{billedMinutes}}</b> minutes, <b>{{shortfall}}</b> more than your plan had left this cycle.</p>
+                    <p>The difference is not charged. To schedule more online interviews this cycle, upgrade your plan.</p>
+                    <p><a class="button" href="{{subscriptionUrl}}" target="_blank">View plan</a></p>
+                    """),
+            List.of("platformName", "fullName", "candidateName", "postTitle", "billedMinutes", "shortfall", "subscriptionUrl",
+                    "supportEmail"));
 
     private final String title;
     private final String titleEn;

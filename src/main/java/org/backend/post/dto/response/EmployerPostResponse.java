@@ -40,6 +40,14 @@ public class EmployerPostResponse implements java.io.Serializable {
     private Instant activeDate;
     private Instant expireDate;
     private PostStatus status;
+    /** Hết thời hạn hiển thị của lần đăng hiện tại. */
+    private Instant paidUntil;
+    /** Gói của công ty khi đăng tin (FREE / VIP / SUPER_VIP) — FE hiện nhãn VIP; tìm kiếm ưu tiên theo {@code listingPriority}. */
+    private String planCode;
+    private Integer listingPriority;
+    /** Nhãn "Nổi bật" khi {@code featuredUntil} còn ở tương lai. */
+    private boolean featured;
+    private Instant featuredUntil;
     private Instant createdAt;
     private Instant lastModifiedAt;
 
@@ -79,6 +87,11 @@ public class EmployerPostResponse implements java.io.Serializable {
                 .activeDate(post.getActiveDate())
                 .expireDate(post.getExpireDate())
                 .status(post.getStatus())
+                .paidUntil(post.getPaidUntil())
+                .planCode(post.getPlanCode())
+                .listingPriority(post.getListingPriority())
+                .featured(post.isFeatured(Instant.now()))
+                .featuredUntil(post.getFeaturedUntil())
                 .createdAt(post.getCreatedAt())
                 .lastModifiedAt(post.getLastModifiedAt())
                 .build();

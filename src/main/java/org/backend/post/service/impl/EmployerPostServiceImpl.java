@@ -2,6 +2,7 @@ package org.backend.post.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.backend.lookup.service.LookupReferences;
+import org.backend.payment.service.PostPublishingService;
 import org.backend.address.dto.request.AddressRequest;
 import org.backend.address.entity.Address;
 import org.backend.address.service.AddressService;
@@ -73,6 +74,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final LookupService lookupService;
     private final AddressService addressService;
     private final ApplicationRepository applicationRepository;
+    private final PostPublishingService postPublishingService;
+    private final org.backend.payment.service.PostStatsService postStatsService;
+    private final org.backend.payment.config.PaymentProperties paymentProperties;
     private final JobCategoryCatalog jobCategoryCatalog;
 
     @Override
@@ -100,7 +104,13 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 .build();
 
         applyRequest(post, request, company, true);
+        // IDENTITY: save() chèn ngay nên tin đã có id trước khi ghi kỳ đăng.
         EmployerPost savedPost = employerPostRepository.save(post);
+        // Đăng ngay khi tạo: hết lượt đăng tin thì rollback cả việc tạo tin.
+        if (request.getStatus() != null && request.getStatus() != PostStatus.DRAFT) {
+            applyStatus(savedPost, request.getStatus(), employer);
+            savedPost = employerPostRepository.save(savedPost);
+        }
         return CreateEmployerPostResponse.builder()
                 .id(savedPost.getId())
                 .build();
@@ -135,7 +145,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         User employer = getRequiredCurrentEmployer();
         getVerifiedCurrentEmployerCompany(employer);
         EmployerPost post = getOwnedPost(id, employer.getId());
-        applyStatus(post, request.getStatus());
+        applyStatus(post, request.getStatus(), employer);
         return toResponse(employerPostRepository.save(post));
     }
 
@@ -164,6 +174,25 @@ public class EmployerPostServiceImpl implements EmployerPostService {
             filter.applyCategoryJobPositionCodes(positionCodes);
         }
         return employerPostRepository.findAll(filter.toSpecification(), filter.toPageable()).map(this::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmployerPostResponse> searchFeaturedPosts(PublicPostFilterRequest request, int limit) {
+        PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
+        Instant now = Instant.now();
+        org.springframework.data.jpa.domain.Specification<EmployerPost> featured =
+                (root, query, cb) -> cb.greaterThan(root.get("featuredUntil"), now);
+        int candidates = Math.max(limit, paymentProperties.getFeatured().getCandidateLimit());
+        long hourKey = now.getEpochSecond() / 3600;
+        // Xoay vòng theo giờ: mỗi tin nổi bật đều có lượt lên đầu khi có nhiều tin hơn số chỗ.
+        List<EmployerPost> posts = employerPostRepository.findAll(filter.toSpecification().and(featured),
+                        org.springframework.data.domain.PageRequest.of(0, candidates)).getContent().stream()
+                .sorted(java.util.Comparator.comparingLong(post -> Long.rotateLeft(post.getId() * 0x9E3779B97F4A7C15L ^ hourKey, 17)))
+                .limit(Math.max(1, limit))
+                .toList();
+        postStatsService.recordImpressions(posts.stream().map(EmployerPost::getId).toList());
+        return posts.stream().map(this::toResponse).toList();
     }
 
     @Override
@@ -219,7 +248,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setShowContactInformation(request.isShowContactInformation());
         post.setExpireDate(request.getExpireDate());
         post.setLocation(resolveLocation(request.getLocation(), post.getLocation(), company.getAddress(), create));
-        applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus());
+        if (!create) {
+            applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus(), post.getEmployer());
+        }
     }
 
     private EmployerPostSalary applySalary(EmployerPostSalary current, EmployerSalaryRequest request) {
@@ -268,7 +299,12 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         return left != null && right != null && Objects.equals(left.getId(), right.getId());
     }
 
-    private void applyStatus(EmployerPost post, PostStatus status) {
+    /**
+     * Chỗ duy nhất đưa tin sang ACTIVE cho cả POST / PUT / PATCH: chuyển từ trạng thái khác sang ACTIVE đi qua
+     * {@link PostPublishingService#publishOrReopen} (dùng 1 lượt đăng tin của gói nếu đã hết thời hạn hiển thị); giữ
+     * nguyên ACTIVE thì không tốn lượt. Tin phải đã có id.
+     */
+    private void applyStatus(EmployerPost post, PostStatus status, User actor) {
         if (status == null) {
             return;
         }
@@ -278,7 +314,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         }
 
         if (status == PostStatus.ACTIVE) {
-            activate(post);
+            activate(post, actor);
             return;
         }
 
@@ -291,16 +327,18 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setActiveDate(null);
     }
 
-    private void activate(EmployerPost post) {
+    private void activate(EmployerPost post, User actor) {
         ensureCompanyVerified(post.getCompany());
         ensureRequiredInformationForActivation(post);
+        if (post.getStatus() == PostStatus.ACTIVE) {
+            postPublishingService.ensureWithinPaidPeriod(post);
+            if (post.getExpireDate() == null) {
+                post.setExpireDate(Instant.now().plus(DEFAULT_EXPIRE_DAYS, ChronoUnit.DAYS));
+            }
+            return;
+        }
         post.setStatus(PostStatus.ACTIVE);
-        if (post.getActiveDate() == null) {
-            post.setActiveDate(Instant.now());
-        }
-        if (post.getExpireDate() == null) {
-            post.setExpireDate(Instant.now().plus(DEFAULT_EXPIRE_DAYS, ChronoUnit.DAYS));
-        }
+        postPublishingService.publishOrReopen(post, actor);
     }
 
     private void ensureRequiredInformationForActivation(EmployerPost post) {
