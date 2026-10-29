@@ -44,6 +44,14 @@ public class AgentLookupResolver {
                 .filter(position -> JobMatchScorer.matchesPosition(List.of(text), variants(position))).findFirst());
     }
 
+    public Optional<LookupValue> benefit(String text) {
+        return byName(LookupTypes.POST_BENEFIT, text);
+    }
+
+    public Optional<LookupValue> experienceLevel(String text) {
+        return byName(LookupTypes.POST_EXPERIENCE_LEVEL, text);
+    }
+
     public Optional<Province> province(String text) {
         if (!StringUtils.hasText(text)) {
             return Optional.empty();
@@ -52,6 +60,16 @@ public class AgentLookupResolver {
                 .filter(province -> JobMatchScorer.matchesProvince(text, province.getName())
                         || JobMatchScorer.matchesProvince(text, province.getNameEn()))
                 .findFirst();
+    }
+
+    // Phúc lợi/cấp bậc không có luật riêng ở trang chủ: trùng khít trước, rồi so theo từ như kỹ năng.
+    private Optional<LookupValue> byName(String type, String text) {
+        if (!StringUtils.hasText(text)) {
+            return Optional.empty();
+        }
+        List<LookupValue> values = active(type);
+        return exact(values, text)
+                .or(() -> values.stream().filter(value -> JobMatchScorer.matchesSkill(text, variants(value))).findFirst());
     }
 
     private List<LookupValue> active(String type) {

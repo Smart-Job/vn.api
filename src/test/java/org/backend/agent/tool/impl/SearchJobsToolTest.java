@@ -6,9 +6,8 @@ import org.backend.agent.tool.AgentLookupResolver;
 import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.post.dto.request.PublicPostFilterRequest;
+import org.backend.post.dto.request.PublicPostFilterRequest.PublicPostSort;
 import org.backend.post.dto.response.EmployerPostResponse;
-import org.backend.post.dto.response.EmployerSalaryResponse;
-import org.backend.post.enums.SalaryMode;
 import org.backend.post.service.EmployerPostService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -25,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,99 +36,119 @@ class SearchJobsToolTest {
     @Test
     void resolvesTextToCodesAndUsesPublicSearchFilters() {
         when(resolver.skill("Java")).thenReturn(Optional.of(lookup("JAVA", "Java")));
+        when(resolver.skill("Spring")).thenReturn(Optional.of(lookup("SPRING_BOOT", "Spring Boot")));
         when(resolver.jobPosition("Backend Developer")).thenReturn(Optional.of(lookup("BACKEND_DEVELOPER", "Backend")));
         when(resolver.province("Hà Nội")).thenReturn(Optional.of(Province.builder().code(1L).name("Thành phố Hà Nội").build()));
-        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(job(1L, null, "JAVA"))));
+        when(resolver.province("HCM")).thenReturn(Optional.of(Province.builder().code(79L).name("Thành phố Hồ Chí Minh").build()));
+        when(resolver.benefit("Bảo hiểm")).thenReturn(Optional.of(lookup("HEALTH_INSURANCE", "Bảo hiểm sức khỏe")));
+        when(resolver.experienceLevel("Junior")).thenReturn(Optional.of(lookup("JUNIOR", "Junior")));
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(job(1L, "JAVA"))));
         AgentContext context = new AgentContext(null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of("skills", List.of("Java"),
-                "position", "Backend Developer", "province", "Hà Nội", "work_type", "remote",
-                "job_type", "NOT_A_TYPE"), context);
+        Map<String, Object> result = (Map<String, Object>) tool.execute(Map.ofEntries(
+                Map.entry("skills", List.of("Java", "Spring")),
+                Map.entry("positions", List.of("Backend Developer")),
+                Map.entry("provinces", List.of("Hà Nội", "HCM")),
+                Map.entry("benefits", List.of("Bảo hiểm")),
+                Map.entry("experience_level", "Junior"),
+                Map.entry("work_types", List.of("remote", "hybrid", "NOT_A_TYPE")),
+                Map.entry("job_types", "NOT_A_TYPE"),
+                Map.entry("experience_years", 2),
+                Map.entry("posted_within_days", "7"),
+                Map.entry("featured_only", true),
+                Map.entry("sort", "newest")), context);
 
-        ArgumentCaptor<PublicPostFilterRequest> captor = ArgumentCaptor.forClass(PublicPostFilterRequest.class);
-        verify(postService).searchPublicPosts(captor.capture());
-        PublicPostFilterRequest filter = captor.getValue();
-        assertEquals("JAVA", filter.getSkillCode());
-        assertEquals("BACKEND_DEVELOPER", filter.getJobPositionCode());
-        assertEquals(1L, filter.getProvinceCode());
-        assertEquals("REMOTE", filter.getWorkType());
-        assertNull(filter.getJobType());
+        PublicPostFilterRequest filter = captureFilter();
+        assertEquals(List.of("JAVA", "SPRING_BOOT"), filter.getSkillCodes());
+        assertEquals(List.of("BACKEND_DEVELOPER"), filter.getJobPositionCodes());
+        assertEquals(List.of(1L, 79L), filter.getProvinceCodes());
+        assertEquals(List.of("HEALTH_INSURANCE"), filter.getBenefitCodes());
+        assertEquals("JUNIOR", filter.getExperienceLevelCode());
+        assertEquals(List.of("REMOTE", "HYBRID"), filter.getWorkTypes());
+        assertNull(filter.getJobTypes());
+        assertEquals(2, filter.getExperienceYears());
+        assertEquals(7, filter.getPostedWithinDays());
+        assertEquals(Boolean.TRUE, filter.getFeaturedOnly());
+        assertEquals(PublicPostSort.NEWEST, filter.getSort());
+        assertNull(filter.getSalaryMin());
+        assertNull(filter.getCurrency());
         assertEquals(1, result.get("total"));
         assertEquals(List.of(1L), context.jobs().stream().map(card -> card.job().getId()).toList());
         assertEquals(List.of("Java"), context.jobs().get(0).matchedSkills());
     }
 
     @Test
-    void oneQueryPerSkillMergedAndRankedBySharedSkills() {
+    void salaryRangeIsFilteredInDatabaseKeepingNegotiable() {
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of()));
+
+        tool.execute(Map.of("min_salary", 20_000_000, "max_salary", "30000000"), new AgentContext(null));
+
+        PublicPostFilterRequest filter = captureFilter();
+        assertEquals(20_000_000, filter.getSalaryMin());
+        assertEquals(30_000_000, filter.getSalaryMax());
+        assertEquals("VND", filter.getCurrency());
+        assertEquals(Boolean.TRUE, filter.getIncludeNegotiable());
+        assertNull(filter.getFeaturedOnly());
+    }
+
+    @Test
+    void singleQueryRankedBySharedSkills() {
         when(resolver.skill("Java")).thenReturn(Optional.of(lookup("JAVA", "Java")));
         when(resolver.skill("Spring")).thenReturn(Optional.of(lookup("SPRING_BOOT", "Spring Boot")));
         when(postService.searchPublicPosts(any())).thenReturn(
-                new PageImpl<>(List.of(job(1L, null, "JAVA"), job(2L, null, "JAVA", "SPRING_BOOT"))),
-                new PageImpl<>(List.of(job(2L, null, "JAVA", "SPRING_BOOT"))));
+                new PageImpl<>(List.of(job(1L, "JAVA"), job(2L, "JAVA", "SPRING_BOOT"))));
         AgentContext context = new AgentContext(null);
 
         tool.execute(Map.of("skills", List.of("Java", "Spring")), context);
 
-        verify(postService, times(2)).searchPublicPosts(any());
         assertEquals(List.of(2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
+    }
+
+    @Test
+    void explicitSortKeepsSearchOrder() {
+        when(resolver.skill("Java")).thenReturn(Optional.of(lookup("JAVA", "Java")));
+        when(resolver.skill("Spring")).thenReturn(Optional.of(lookup("SPRING_BOOT", "Spring Boot")));
+        when(postService.searchPublicPosts(any())).thenReturn(
+                new PageImpl<>(List.of(job(1L, "JAVA"), job(2L, "JAVA", "SPRING_BOOT"))));
+        AgentContext context = new AgentContext(null);
+
+        tool.execute(Map.of("skills", List.of("Java", "Spring"), "sort", "EXPIRING_SOON"), context);
+
+        assertEquals(List.of(1L, 2L), context.jobs().stream().map(card -> card.job().getId()).toList());
     }
 
     @Test
     void unknownSkillFallsBackToKeyword() {
         when(resolver.skill(anyString())).thenReturn(Optional.empty());
+        when(resolver.benefit(anyString())).thenReturn(Optional.empty());
         when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of()));
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of("skills", List.of("Cobol")),
-                new AgentContext(null));
+        Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of("skills", List.of("Cobol"),
+                "benefits", List.of("Xe đưa đón")), new AgentContext(null));
 
+        PublicPostFilterRequest filter = captureFilter();
+        assertEquals("Cobol", filter.getKeyword());
+        assertNull(filter.getSkillCodes());
+        assertNull(filter.getBenefitCodes());
+        assertTrue(((List<?>) result.get("unrecognized")).containsAll(List.of("Cobol", "Xe đưa đón")));
+    }
+
+    private PublicPostFilterRequest captureFilter() {
         ArgumentCaptor<PublicPostFilterRequest> captor = ArgumentCaptor.forClass(PublicPostFilterRequest.class);
         verify(postService).searchPublicPosts(captor.capture());
-        assertEquals("Cobol", captor.getValue().getKeyword());
-        assertNull(captor.getValue().getSkillCode());
-        assertEquals(List.of("Cobol"), result.get("unrecognized"));
-    }
-
-    @Test
-    void filtersBySalaryAndExperienceButKeepsNegotiable() {
-        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(
-                job(1L, salary(SalaryMode.RANGE, 10_000_000, 15_000_000, null)),
-                job(2L, salary(SalaryMode.RANGE, 18_000_000, 25_000_000, null)),
-                job(3L, salary(SalaryMode.FIXED, null, null, 12_000_000)),
-                job(4L, salary(SalaryMode.NEGOTIABLE, null, null, null)),
-                withExperience(job(5L, salary(SalaryMode.FIXED, null, null, 30_000_000)), 5))));
-        AgentContext context = new AgentContext(null);
-
-        tool.execute(Map.of("min_salary", 20_000_000, "experience_years", "2"), context);
-
-        assertEquals(List.of(2L, 4L), context.jobs().stream().map(card -> card.job().getId()).toList());
-    }
-
-    @Test
-    void salaryRuleTreatsMissingAsUnknown() {
-        assertTrue(SearchJobsTool.salaryReaches(null, 20_000_000L));
-        assertTrue(SearchJobsTool.salaryReaches(salary(SalaryMode.RANGE, 1, null, null), 20_000_000L));
+        return captor.getValue();
     }
 
     private static LookupValue lookup(String code, String name) {
         return LookupValue.builder().code(code).name(name).nameEn(name).build();
     }
 
-    private static EmployerPostResponse job(Long id, EmployerSalaryResponse salary, String... skillCodes) {
-        return EmployerPostResponse.builder().id(id).title("Job " + id).salary(salary)
+    private static EmployerPostResponse job(Long id, String... skillCodes) {
+        return EmployerPostResponse.builder().id(id).title("Job " + id)
                 .skills(Arrays.stream(skillCodes).map(code -> LookupValueResponse.builder().code(code)
                         .name(code.equals("JAVA") ? "Java" : "Spring Boot").build()).toList())
                 .build();
-    }
-
-    private static EmployerPostResponse withExperience(EmployerPostResponse job, int minYears) {
-        return EmployerPostResponse.builder().id(job.getId()).title(job.getTitle()).salary(job.getSalary())
-                .skills(job.getSkills()).minExperience(minYears).build();
-    }
-
-    private static EmployerSalaryResponse salary(SalaryMode mode, Integer min, Integer max, Integer amount) {
-        return EmployerSalaryResponse.builder().salaryMode(mode).min(min).max(max).amount(amount)
-                .currency("VND").period("MONTH").build();
     }
 }

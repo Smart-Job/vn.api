@@ -102,7 +102,7 @@ class AgentServiceTest {
             return Map.of("total", calls.size() == 2 ? 1 : 0);
         }));
         when(llmClient.generate(any())).thenReturn(
-                call("c1", "search_jobs", Map.of("province", "Đà Lạt"), "sig-1"),
+                call("c1", "search_jobs", Map.of("provinces", List.of("Đà Lạt")), "sig-1"),
                 call("c2", "search_jobs", Map.of(), "sig-2"));
 
         service.chat(request("Việc ở Đà Lạt", null));

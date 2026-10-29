@@ -47,6 +47,17 @@ final class ToolArgs {
         return allowed.contains(upper) ? upper : null;
     }
 
+    static List<String> allOf(Map<String, Object> args, String key, Collection<String> allowed) {
+        return texts(args, key).stream().map(value -> value.toUpperCase(Locale.ROOT))
+                .filter(allowed::contains).distinct().toList();
+    }
+
+    /** Chỉ true/"true" mới là bật; giá trị khác coi như không có. */
+    static boolean flag(Map<String, Object> args, String key) {
+        Object value = args.get(key);
+        return Boolean.TRUE.equals(value) || (value instanceof String text && "true".equalsIgnoreCase(text.trim()));
+    }
+
     /** Số âm bị bỏ qua; chuỗi số ("20000000") vẫn đọc được. */
     static Number number(Map<String, Object> args, String key) {
         Object value = args.get(key);

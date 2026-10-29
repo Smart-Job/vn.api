@@ -193,20 +193,36 @@ Một số quyết định:
 
 ### 6.1. `search_jobs`
 
-Tham số model có thể điền (đều tùy chọn): `skills[]`, `position`, `keyword`, `province`, `work_type` (`ONSITE|HYBRID|REMOTE`), `job_type` (`FULL_TIME|PART_TIME|INTERNSHIP`), `min_salary` (VND/tháng, số đầy đủ), `experience_years`.
+Định nghĩa function call nằm ở `SearchJobsTool.DECLARATION` (`src/main/java/org/backend/agent/tool/impl/SearchJobsTool.java`). Tham số model có thể điền (đều tùy chọn), ánh xạ sang `PublicPostFilterRequest` của `POST /posts/search`:
+
+| Tham số | Lọc | Ghi chú |
+|---|---|---|
+| `skills[]` | `skillCodes` | tin có ít nhất một kỹ năng |
+| `positions[]` | `jobPositionCodes` | |
+| `keyword` | `keyword` | tiêu đề/tên công ty |
+| `provinces[]` | `provinceCodes` | |
+| `experience_level` | `experienceLevelCode` | |
+| `work_types[]` | `workTypes` | `ONSITE\|HYBRID\|REMOTE` |
+| `job_types[]` | `jobTypes` | `FULL_TIME\|PART_TIME\|INTERNSHIP` |
+| `benefits[]` | `benefitCodes` | |
+| `min_salary`, `max_salary` | `salaryMin`, `salaryMax` | VND/tháng; tự gắn `currency=VND`, `includeNegotiable=true` (tin thỏa thuận **được giữ**) |
+| `experience_years` | `experienceYears` | khoảng kinh nghiệm của tin phải chứa số năm này |
+| `posted_within_days` | `postedWithinDays` | |
+| `featured_only` | `featuredOnly` | |
+| `sort` | `sort` | `NEWEST\|EXPIRING_SOON`; bỏ trống = mặc định |
+
+Không đưa `companyId`, `wardCode`, `salaryMode` cho model: cần id/mã nội bộ, tên công ty đã đi qua `keyword`.
 
 Xử lý:
 
 1. `AgentLookupResolver` đổi chữ sang mã, cùng luật so khớp với trang chủ (`JobMatchScorer`), ưu tiên trùng khít:
    - kỹ năng → lookup `POST_SKILL` (`matchesSkill`, "java" không khớp "javascript");
    - vị trí → `POST_JOB_POSITION` (`matchesPosition`);
+   - phúc lợi → `POST_BENEFIT`, cấp bậc → `POST_EXPERIENCE_LEVEL` (trùng khít, rồi so theo từ như kỹ năng);
    - tỉnh → `provinces` (`matchesProvince`, hiểu "HCM", "Sài Gòn", "HN"…).
-   Chữ không nhận ra được trả lại trong `unrecognized`; nếu không có kỹ năng/vị trí nào nhận ra thì dùng làm `keyword`.
-2. Gọi `EmployerPostService.searchPublicPosts` — đúng bộ lọc của `POST /posts/search`, nên chỉ ra tin đang mở của công ty đã xác minh, chưa bị Admin ẩn. Bộ lọc này chỉ nhận một kỹ năng nên mỗi kỹ năng một truy vấn (tối đa 3, mỗi truy vấn 30 tin), gộp theo id.
-3. Lọc thêm ở BE (API tìm kiếm chưa hỗ trợ):
-   - lương: loại tin có mức trần (`max`, hoặc `amount` nếu FIXED) thấp hơn `min_salary`; tin thỏa thuận/chưa nhập lương **được giữ**;
-   - kinh nghiệm: loại tin có `minExperience` lớn hơn `experience_years`.
-4. Xếp theo số kỹ năng trùng (giữ thứ tự mới nhất khi bằng nhau), lấy 10.
+   Chữ không nhận ra được trả lại trong `unrecognized`; nếu không có kỹ năng/vị trí nào nhận ra thì chữ kỹ năng/vị trí đầu tiên không nhận ra dùng làm `keyword`.
+2. Gọi `EmployerPostService.searchPublicPosts` **một lần** (30 tin) — đúng bộ lọc của `POST /posts/search`, nên chỉ ra tin đang mở của công ty đã xác minh, chưa bị Admin ẩn. Mọi tiêu chí lọc ở DB.
+3. Không có `sort`: xếp lại theo số kỹ năng trùng (giữ thứ tự của API khi bằng nhau). Có `sort`: giữ nguyên thứ tự API. Lấy 10.
 
 Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (`AgentJobSummary`, không có mô tả dài).
 
