@@ -74,7 +74,10 @@ public class AgentServiceImpl implements AgentService {
         }
     }
 
-    /** CV phải của người đang đăng nhập; kiểm tra trước để trả 404 thay vì để model tự xử lý lỗi. */
+    /**
+     * API công khai nhưng đính kèm CV thì phải đăng nhập: không có token thì getCurrentUserLogin trả 401.
+     * CV phải của người đang đăng nhập; kiểm tra trước để trả 404 thay vì để model tự xử lý lỗi.
+     */
     private AgentResumeSummary attachedResume(Long resumeId) {
         if (resumeId == null) {
             return null;

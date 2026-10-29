@@ -18,7 +18,9 @@ import org.backend.agent.service.impl.AgentServiceImpl;
 import org.backend.agent.tool.AgentContext;
 import org.backend.agent.tool.AgentTool;
 import org.backend.agent.tool.AgentToolRegistry;
+import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.exception.ServiceUnavailableException;
 import org.backend.home.dto.response.HomeJobResponse;
 import org.backend.home.service.CandidateProfileResolver;
@@ -144,6 +146,17 @@ class AgentServiceTest {
 
         when(resumeRepository.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> service.chat(request("?", 9L)));
+    }
+
+    @Test
+    void anonymousCallerCanChatButCannotAttachResume() {
+        when(userService.getCurrentUserLogin()).thenThrow(new UnauthorizedException(ErrorMessage.COMMON_UNAUTHORIZED));
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("ok"));
+
+        assertEquals("Có 1 việc phù hợp.", service.chat(request("Tìm việc Java", null)).reply());
+        assertThrows(UnauthorizedException.class, () -> service.chat(request("Theo CV", 3L)));
+        verify(resumeRepository, never()).findByIdAndUser_Id(any(), any());
     }
 
     @Test

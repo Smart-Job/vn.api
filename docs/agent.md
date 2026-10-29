@@ -20,7 +20,7 @@ Một lượt mất khoảng **9–15 giây** (gọi LLM 2 lần), FE nên hiể
 
 ## 2. `POST /agent/chat`
 
-Yêu cầu đăng nhập, role **JOB_SEEKER** (`Authorization: Bearer <accessToken>`).
+**API công khai, không cần token.** Riêng khi gửi `resumeId` (đính kèm CV) thì phải đăng nhập ứng viên và gửi `Authorization: Bearer <accessToken>`; thiếu token trả 401.
 
 ### Request
 
@@ -38,7 +38,7 @@ Yêu cầu đăng nhập, role **JOB_SEEKER** (`Authorization: Bearer <accessTok
 | Trường | Bắt buộc | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | `message` | Có | 1–2000 ký tự | Câu hỏi hiện tại |
-| `resumeId` | Không | CV của chính người gọi | `null`/bỏ trống = không đính kèm CV |
+| `resumeId` | Không | CV của chính người gọi, cần token | `null`/bỏ trống = không đính kèm CV |
 | `history` | Không | Tối đa 50 tin; `role` là `user` hoặc `assistant`; `content` 1–4000 ký tự | Cũ → mới. BE chỉ dùng 10 tin gần nhất |
 
 ### Response
@@ -78,7 +78,7 @@ Yêu cầu đăng nhập, role **JOB_SEEKER** (`Authorization: Bearer <accessTok
 | HTTP | `message` (key) | Khi nào |
 | --- | --- | --- |
 | 400 | `AGENT_VALID_*` | Request sai ràng buộc ở bảng trên |
-| 401 / 403 | — | Chưa đăng nhập / không phải JOB_SEEKER |
+| 401 | `COMMON_UNAUTHORIZED` | Gửi `resumeId` mà không có token; hoặc gửi token hết hạn/sai (kể cả khi không đính kèm CV) |
 | 404 | `RESUME_NOT_FOUND` | `resumeId` không tồn tại hoặc không phải CV của người gọi |
 | 503 | `AGENT_UNAVAILABLE` | Wrapper LLM lỗi, quá thời gian hoặc chưa cấu hình. FE cho phép thử lại |
 
@@ -100,6 +100,8 @@ Câu trả lời chỉ dựa trên `jobs`; trợ lý được dặn không bịa
 
 ## 4. Lưu ý cho FE
 
+- Khách chưa đăng nhập: ẩn nút đính kèm CV (hoặc yêu cầu đăng nhập), chỉ hỏi theo tiêu chí. Đã đăng nhập thì gửi token như các API khác.
+- Token hết hạn thì refresh rồi gửi lại, hoặc gọi không kèm token nếu không đính kèm CV — gửi token hỏng luôn bị 401.
 - Lịch sử chat do FE giữ (BE không lưu hội thoại). Đổi CV đính kèm giữa chừng vẫn dùng chung lịch sử được.
 - `history` chỉ gồm văn bản; không cần gửi lại `jobs`.
 - Không tự gắn `resumeId` của người khác: BE luôn kiểm tra CV thuộc người gọi.
@@ -136,6 +138,7 @@ Một số quyết định:
 - **Hai bước, hai API**: `llm/generate` chỉ để chọn/gọi tool (văn bản model trả ở bước này bị bỏ), `chat/text` viết câu trả lời. Lịch sử giữa các lượt là văn bản thuần, nên không phải lưu `thoughtSignature` của Gemini qua các request.
 - **Trong một request**, lượt `model` có `functionCall` được gửi lại nguyên vẹn kèm `thoughtSignature` (Gemini 3 trả 400 nếu thiếu).
 - **Tool chạy trong thread của request**, gọi service có sẵn nên quyền của người đang đăng nhập vẫn giữ nguyên.
+- **Công khai nhưng CV cần đăng nhập**: `/agent/chat` nằm trong `permitAll` của `SecurityConfig`; `JwtAuthenticationFilter` vẫn chạy nên có token thì người gọi được nhận diện. Có `resumeId` thì `UserService.getCurrentUserLogin()` bắt buộc đăng nhập (401) rồi mới kiểm tra quyền sở hữu CV.
 - **Model không chọn được CV**: `match_jobs_for_resume` không có tham số; CV lấy từ `resumeId` của FE và chỉ khai báo tool khi có CV. Tool không khai báo cho lượt này coi như không tồn tại.
 - **Tool lỗi không làm hỏng request**: lỗi được trả cho model dạng `{"error": "..."}` để nó thử cách khác.
 - **Không `@Transactional`** ở service: một lượt chat có nhiều lần gọi LLM, không giữ kết nối DB suốt thời gian đó.
@@ -219,5 +222,5 @@ Giới hạn hiện tại:
 
 - Chỉ đọc, chưa có tool ứng tuyển hay xem chi tiết đơn.
 - Lọc lương/kinh nghiệm làm sau khi lấy tối đa 30 tin mỗi truy vấn, nên với dữ liệu lớn có thể sót tin; khi cần, thêm bộ lọc lương vào `PublicPostFilterRequest`.
-- Chưa có giới hạn tần suất gọi (rate limit) cho `/agent/chat`.
-- Chưa có Postman cho API này.
+- **Chưa có giới hạn tần suất gọi (rate limit)** cho `/agent/chat`. Vì API công khai và mỗi lượt gọi Gemini 2 lần, nên thêm rate limit theo IP trước khi mở ra internet.
+- Bruno: `Smart Job API Copy - 1/AI/agent` (folder `auth: none`, riêng `Chat - Match By Resume` gửi Bearer `{{accessToken}}`).
