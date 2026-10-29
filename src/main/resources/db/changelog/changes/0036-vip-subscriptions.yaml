@@ -1,0 +1,189 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0036-vip-subscriptions
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              -- Đổi mô hình: gói VIP theo tháng cho công ty thay cho ví nạp tiền + mua dịch vụ từng lần (docs/vip-subscription-design.md).
+
+              -- 1. Bỏ các bảng của mô hình ví
+              DROP TABLE IF EXISTS post_package_usages;
+              DROP TABLE IF EXISTS post_featured_periods;
+              DROP TABLE IF EXISTS call_minute_purchases;
+              DROP TABLE IF EXISTS wallet_ledger_entries;
+              DROP TABLE IF EXISTS call_minute_ledger_entries;
+              ALTER TABLE payment_orders DROP CONSTRAINT IF EXISTS ck_payment_orders_amount;
+              ALTER TABLE payment_orders DROP COLUMN IF EXISTS wallet_id;
+              ALTER TABLE payment_orders DROP COLUMN IF EXISTS bonus_amount;
+              ALTER TABLE payment_orders DROP COLUMN IF EXISTS topup_package_id;
+              ALTER TABLE payment_orders DROP COLUMN IF EXISTS topup_package_code;
+              ALTER TABLE payment_orders DROP COLUMN IF EXISTS topup_package_name;
+              ALTER TABLE interview_call_billings DROP COLUMN IF EXISTS wallet_id;
+              DROP TABLE IF EXISTS wallets;
+              DROP TABLE IF EXISTS topup_packages;
+              DROP TABLE IF EXISTS post_packages;
+              DROP TABLE IF EXISTS call_minute_packages;
+              DELETE FROM email_templates WHERE code = 'PAYMENT_TOPUP_SUCCESS';
+
+              -- 2. Gói và kỳ hạn mua
+              CREATE TABLE subscription_plans (
+              id BIGSERIAL PRIMARY KEY,
+              code VARCHAR(30) NOT NULL,
+              name VARCHAR(100) NOT NULL,
+              description TEXT,
+              monthly_price BIGINT NOT NULL,
+              post_quota INT,
+              featured_quota INT,
+              featured_days INT NOT NULL DEFAULT 7,
+              interview_minutes INT,
+              post_visible_days INT NOT NULL,
+              listing_priority INT NOT NULL DEFAULT 0,
+              badge_label VARCHAR(100),
+              is_free BOOLEAN NOT NULL DEFAULT FALSE,
+              sort_order INT NOT NULL DEFAULT 0,
+              active BOOLEAN NOT NULL DEFAULT TRUE,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT ck_subscription_plans_price CHECK (monthly_price >= 0 AND (is_free = (monthly_price = 0))),
+              CONSTRAINT ck_subscription_plans_quota CHECK ((post_quota IS NULL OR post_quota >= 0)
+                AND (featured_quota IS NULL OR featured_quota >= 0) AND (interview_minutes IS NULL OR interview_minutes >= 0)),
+              CONSTRAINT ck_subscription_plans_days CHECK (featured_days BETWEEN 1 AND 60 AND post_visible_days BETWEEN 1 AND 365)
+              );
+              CREATE UNIQUE INDEX uk_subscription_plans_code ON subscription_plans(code) WHERE NOT is_deleted;
+              CREATE UNIQUE INDEX uk_subscription_plans_free ON subscription_plans(is_free) WHERE is_free AND NOT is_deleted;
+
+              CREATE TABLE billing_periods (
+              id BIGSERIAL PRIMARY KEY,
+              months INT NOT NULL,
+              discount_percent INT NOT NULL DEFAULT 0,
+              active BOOLEAN NOT NULL DEFAULT TRUE,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_billing_periods_months UNIQUE (months),
+              CONSTRAINT ck_billing_periods_values CHECK (months BETWEEN 1 AND 36 AND discount_percent BETWEEN 0 AND 90)
+              );
+
+              -- 3. Đăng ký gói của công ty (1 ACTIVE / công ty) và lượt dùng quyền lợi
+              CREATE TABLE company_subscriptions (
+              id BIGSERIAL PRIMARY KEY,
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              plan_id BIGINT NOT NULL REFERENCES subscription_plans(id),
+              plan_code VARCHAR(30) NOT NULL,
+              plan_name VARCHAR(100) NOT NULL,
+              post_quota INT,
+              featured_quota INT,
+              featured_days INT NOT NULL,
+              interview_minutes INT,
+              post_visible_days INT NOT NULL,
+              listing_priority INT NOT NULL,
+              badge_label VARCHAR(100),
+              months INT NOT NULL,
+              starts_at TIMESTAMPTZ NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              status VARCHAR(20) NOT NULL,
+              amount_paid BIGINT NOT NULL DEFAULT 0,
+              credit_applied BIGINT NOT NULL DEFAULT 0,
+              last_payment_order_id BIGINT REFERENCES payment_orders(id),
+              granted_by_user_id BIGINT REFERENCES users(id),
+              replaced_by_id BIGINT REFERENCES company_subscriptions(id),
+              note VARCHAR(500),
+              expiring_notified_at TIMESTAMPTZ,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_company_subscriptions_status CHECK (status IN ('ACTIVE','EXPIRED','REPLACED')),
+              CONSTRAINT ck_company_subscriptions_period CHECK (ends_at > starts_at AND months > 0 AND amount_paid >= 0)
+              );
+              CREATE UNIQUE INDEX uk_company_subscriptions_active ON company_subscriptions(company_id) WHERE status = 'ACTIVE';
+              CREATE INDEX idx_company_subscriptions_company ON company_subscriptions(company_id, starts_at DESC);
+              CREATE INDEX idx_company_subscriptions_ends ON company_subscriptions(ends_at) WHERE status = 'ACTIVE';
+
+              CREATE TABLE subscription_usages (
+              id BIGSERIAL PRIMARY KEY,
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              subscription_id BIGINT REFERENCES company_subscriptions(id),
+              feature VARCHAR(30) NOT NULL,
+              quantity INT NOT NULL,
+              ref_type VARCHAR(30),
+              ref_id BIGINT,
+              used_at TIMESTAMPTZ NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              CONSTRAINT ck_subscription_usages_feature CHECK (feature IN ('POST_PUBLISH','FEATURED','INTERVIEW_MINUTES')),
+              CONSTRAINT ck_subscription_usages_quantity CHECK (quantity > 0)
+              );
+              CREATE INDEX idx_subscription_usages_cycle ON subscription_usages(company_id, feature, used_at);
+              CREATE UNIQUE INDEX uk_subscription_usages_once ON subscription_usages(feature, ref_type, ref_id)
+                WHERE feature IN ('POST_PUBLISH','FEATURED') AND ref_id IS NOT NULL;
+              CREATE TRIGGER trg_subscription_usages_append_only BEFORE UPDATE OR DELETE ON subscription_usages
+                FOR EACH ROW EXECUTE FUNCTION reject_payment_ledger_mutation();
+
+              -- 4. Kỳ hiển thị tin và lượt nổi bật
+              CREATE TABLE post_publications (
+              id BIGSERIAL PRIMARY KEY,
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              subscription_id BIGINT REFERENCES company_subscriptions(id),
+              plan_code VARCHAR(30) NOT NULL,
+              visible_days INT NOT NULL,
+              starts_at TIMESTAMPTZ NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_post_publications_period CHECK (ends_at > starts_at)
+              );
+              CREATE INDEX idx_post_publications_post ON post_publications(post_id, starts_at DESC);
+
+              CREATE TABLE post_featured_periods (
+              id BIGSERIAL PRIMARY KEY,
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              subscription_id BIGINT REFERENCES company_subscriptions(id),
+              plan_code VARCHAR(30) NOT NULL,
+              duration_days INT NOT NULL,
+              starts_at TIMESTAMPTZ NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_post_featured_periods_period CHECK (ends_at > starts_at)
+              );
+              CREATE INDEX idx_post_featured_periods_post ON post_featured_periods(post_id, starts_at);
+
+              -- 5. Đơn thanh toán mua gói
+              ALTER TABLE payment_orders ADD COLUMN plan_id BIGINT REFERENCES subscription_plans(id);
+              ALTER TABLE payment_orders ADD COLUMN plan_code VARCHAR(30);
+              ALTER TABLE payment_orders ADD COLUMN plan_name VARCHAR(100);
+              ALTER TABLE payment_orders ADD COLUMN months INT;
+              ALTER TABLE payment_orders ADD COLUMN purchase_type VARCHAR(20);
+              ALTER TABLE payment_orders ADD COLUMN list_amount BIGINT;
+              ALTER TABLE payment_orders ADD COLUMN discount_amount BIGINT NOT NULL DEFAULT 0;
+              ALTER TABLE payment_orders ADD COLUMN credit_amount BIGINT NOT NULL DEFAULT 0;
+              ALTER TABLE payment_orders ADD COLUMN replaces_subscription_id BIGINT REFERENCES company_subscriptions(id);
+              ALTER TABLE payment_orders ADD COLUMN subscription_id BIGINT REFERENCES company_subscriptions(id);
+              ALTER TABLE payment_orders ADD CONSTRAINT ck_payment_orders_amount CHECK (amount_vnd > 0 AND discount_amount >= 0 AND credit_amount >= 0);
+              ALTER TABLE payment_orders ADD CONSTRAINT ck_payment_orders_purchase_type
+                CHECK (purchase_type IS NULL OR purchase_type IN ('NEW','RENEW','UPGRADE'));
+
+              -- 6. Tin: ưu tiên hiển thị theo gói lúc đăng
+              ALTER TABLE employer_posts ADD COLUMN listing_priority INT NOT NULL DEFAULT 0;
+              ALTER TABLE employer_posts ADD COLUMN plan_code VARCHAR(30);
+
+  - changeSet:
+      id: 0036-seed-vip-plans
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO subscription_plans(code, name, monthly_price, post_quota, featured_quota, featured_days,
+                                             interview_minutes, post_visible_days, listing_priority, badge_label, is_free, sort_order) VALUES
+                ('FREE', 'Miễn phí', 0, 3, 0, 7, 30, 15, 0, NULL, TRUE, 0),
+                ('VIP', 'VIP', 299000, 20, 3, 7, 300, 30, 1, 'Nhà tuyển dụng VIP', FALSE, 1),
+                ('SUPER_VIP', 'Siêu VIP', 699000, NULL, NULL, 7, NULL, 60, 2, 'Nhà tuyển dụng Siêu VIP', FALSE, 2);
+              INSERT INTO billing_periods(months, discount_percent) VALUES (1, 0), (3, 5), (6, 10), (12, 20);
+              UPDATE permissions SET description = 'Manage subscription plans and billing periods' WHERE name = 'payment_admin_catalog_manage';
+              UPDATE permissions SET description = 'Grant subscriptions and re-query payments' WHERE name = 'payment_admin_wallet_adjust';

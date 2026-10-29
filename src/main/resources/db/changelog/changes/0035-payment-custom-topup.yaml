@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0035-payment-custom-topup
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              -- NTD tự nhập số tiền nạp; gói nạp chỉ còn là mốc gợi ý / mốc tặng tiền, nên đơn có thể không gắn gói.
+              ALTER TABLE payment_orders ALTER COLUMN topup_package_id DROP NOT NULL;
+              ALTER TABLE payment_orders ALTER COLUMN topup_package_code DROP NOT NULL;
+              ALTER TABLE payment_orders ALTER COLUMN topup_package_name DROP NOT NULL;
+              UPDATE topup_packages SET name = 'Nạp từ 500.000đ tặng 50.000đ' WHERE code = 'TOPUP_500K' AND name = 'Nạp 500.000đ tặng 50.000đ';

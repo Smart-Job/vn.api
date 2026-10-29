@@ -49,12 +49,15 @@ public class SecurityConfig {
                                 "/api/v1/auth/google",
                                 "/api/v1/auth/refresh-token",
                                 "/api/v1/posts/search",
+                                "/api/v1/posts/featured/search",
                                 "/api/v1/webhooks/videosdk/*").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/auth/verify-email",
                                 "/api/v1/lookups/**",
                                 "/api/v1/posts/*",
                                 "/api/v1/files/*/download",
+                                "/api/v1/webhooks/vnpay/ipn",
+                                "/api/v1/payments/vnpay/return",
                                 "/resume-test/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",

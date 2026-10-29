@@ -6,3 +6,5 @@ databaseChangeLog:
       file: db/changelog/admin/0001-admin-permissions.yaml
   - include:
       file: db/changelog/admin/0004-admin-post-reviews.yaml
+  - include:
+      file: db/changelog/admin/0005-admin-payment-permissions.yaml

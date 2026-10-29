@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: admin-payment-permission-catalog-2026-10-28
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO permissions(name, description, created_at, last_modified_at)
+              VALUES ('payment_admin_read', 'Read payment orders, wallets, ledgers and statistics', NOW(), NOW()),
+                     ('payment_admin_catalog_manage', 'Manage top-up, post and call-minute packages', NOW(), NOW()),
+                     ('payment_admin_wallet_adjust', 'Adjust wallet money or call minutes and re-query payments', NOW(), NOW())
+              ON CONFLICT (name) DO NOTHING;
+              -- Grants remain in roles_permissions and require an explicit reviewed assignment.

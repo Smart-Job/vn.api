@@ -1,5 +1,7 @@
 # Thanh toán — Kế hoạch triển khai chi tiết (v1.0, 2026-10-27)
 
+> ⚠️ **Đã được thay bằng [`payment-implementation-plan-v2.md`](payment-implementation-plan-v2.md).** Giữ file này chỉ để tham khảo code mẫu/SQL chi tiết. Khi khác nhau, **v2 thắng** — đặc biệt: trạng thái `CANCELLED` (v2 dùng `cancel_requested_at`, thêm `REVIEW_REQUIRED`), bảng `post_publication_terms`, unique ledger theo term, diễn giải mã QueryDR, profile MOCK, đường dẫn seed, migration `paid_until`. Từ v2.2 **không còn đơn vị credit**: ví tính bằng tiền đồng, `service_prices` → `post_packages` (gói đăng tin ưu đãi), lượt miễn phí → gói Dùng thử 0đ.
+
 > Đi kèm [`payment-design.md`](payment-design.md) (đề xuất, lý do chọn). File này là **việc cần làm**: từng bước, từng file, từng test.
 >
 > Hướng đã chốt: **VNPay sandbox + cổng MOCK**, **ví credit theo Company**, GĐ1 = **phí đăng tin**, GĐ2 = tin nổi bật.

@@ -115,6 +115,33 @@ public class EmployerPost extends SoftDeleteEntity {
     @Column(name = "expire_date")
     private Instant expireDate;
 
+    /**
+     * Hết thời gian đăng đã trả. Chỉ module thanh toán ghi (UPDATE trực tiếp) để lưu entity ở các luồng khác không
+     * ghi đè giá trị mới hơn.
+     */
+    @Column(name = "paid_until", insertable = false, updatable = false)
+    private Instant paidUntil;
+
+    /** Hết nổi bật; như {@link #paidUntil}, chỉ module thanh toán ghi. */
+    @Column(name = "featured_until", insertable = false, updatable = false)
+    private Instant featuredUntil;
+
+    /** Ưu tiên trong tìm kiếm theo gói lúc đăng (Miễn phí 0, VIP 1, Siêu VIP 2); chỉ module thanh toán ghi. */
+    @Column(name = "listing_priority", insertable = false, updatable = false)
+    private Integer listingPriority;
+
+    /** Gói của công ty lúc đăng tin — FE hiện nhãn VIP theo mã này. */
+    @Column(name = "plan_code", insertable = false, updatable = false, length = 30)
+    private String planCode;
+
+    /** Đã gửi email "tin sắp hết hạn" cho lần đăng hiện tại; chỉ module thanh toán ghi. */
+    @Column(name = "expiring_notified_at", insertable = false, updatable = false)
+    private Instant expiringNotifiedAt;
+
+    /** Đã gửi email "hết nổi bật"; chỉ module thanh toán ghi. */
+    @Column(name = "featured_ended_notified_at", insertable = false, updatable = false)
+    private Instant featuredEndedNotifiedAt;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -124,6 +151,10 @@ public class EmployerPost extends SoftDeleteEntity {
         return status != PostStatus.DRAFT
                 && (activeDate == null || !activeDate.isAfter(now))
                 && company != null && company.getVerificationStatus() == CompanyVerificationStatus.VERIFIED;
+    }
+
+    public boolean isFeatured(Instant now) {
+        return featuredUntil != null && featuredUntil.isAfter(now);
     }
 
     public boolean isOpenForApplications(Instant now) {

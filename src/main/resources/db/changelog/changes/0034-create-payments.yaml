@@ -1,0 +1,385 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0034-create-payments-append-only-guard
+      author: smart-job
+      changes:
+        - sql:
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION reject_payment_ledger_mutation() RETURNS trigger AS $$
+              BEGIN
+                RAISE EXCEPTION 'Payment ledger tables are append-only';
+              END;
+              $$ LANGUAGE plpgsql;
+
+  - changeSet:
+      id: 0034-create-payments
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE topup_packages (
+              id BIGSERIAL PRIMARY KEY,
+              code VARCHAR(50) NOT NULL,
+              name VARCHAR(100) NOT NULL,
+              description TEXT,
+              amount BIGINT NOT NULL,
+              bonus_amount BIGINT NOT NULL DEFAULT 0,
+              sort_order INT NOT NULL DEFAULT 0,
+              recommended BOOLEAN NOT NULL DEFAULT FALSE,
+              active BOOLEAN NOT NULL DEFAULT TRUE,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT ck_topup_packages_amount CHECK (amount >= 10000 AND amount < 1000000000 AND bonus_amount >= 0)
+              );
+              CREATE UNIQUE INDEX uk_topup_packages_code ON topup_packages(code) WHERE NOT is_deleted;
+
+              CREATE TABLE post_packages (
+              id BIGSERIAL PRIMARY KEY,
+              code VARCHAR(50) NOT NULL,
+              name VARCHAR(100) NOT NULL,
+              description TEXT,
+              service_type VARCHAR(30) NOT NULL,
+              duration_days INT NOT NULL,
+              original_price BIGINT,
+              price BIGINT NOT NULL,
+              promo_label VARCHAR(100),
+              promo_from TIMESTAMPTZ,
+              promo_to TIMESTAMPTZ,
+              call_minutes_grant INT NOT NULL DEFAULT 0,
+              max_uses_per_company INT,
+              is_default BOOLEAN NOT NULL DEFAULT FALSE,
+              sort_order INT NOT NULL DEFAULT 0,
+              active BOOLEAN NOT NULL DEFAULT TRUE,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT ck_post_packages_type CHECK (service_type IN ('POST_PUBLISH','POST_FEATURED')),
+              CONSTRAINT ck_post_packages_duration CHECK (duration_days BETWEEN 1 AND 365),
+              CONSTRAINT ck_post_packages_price CHECK (price >= 0 AND (original_price IS NULL OR original_price >= price)),
+              CONSTRAINT ck_post_packages_promo CHECK ((promo_from IS NULL) = (promo_to IS NULL)
+                AND (promo_from IS NULL OR promo_from < promo_to)),
+              CONSTRAINT ck_post_packages_minutes CHECK (call_minutes_grant >= 0
+                AND (service_type = 'POST_PUBLISH' OR call_minutes_grant = 0)),
+              CONSTRAINT ck_post_packages_max_uses CHECK (max_uses_per_company IS NULL OR max_uses_per_company > 0)
+              );
+              CREATE UNIQUE INDEX uk_post_packages_code ON post_packages(code) WHERE NOT is_deleted;
+              CREATE UNIQUE INDEX uk_post_packages_default ON post_packages(service_type)
+                WHERE is_default AND active AND NOT is_deleted;
+
+              CREATE TABLE call_minute_packages (
+              id BIGSERIAL PRIMARY KEY,
+              code VARCHAR(50) NOT NULL,
+              name VARCHAR(100) NOT NULL,
+              description TEXT,
+              minutes INT NOT NULL,
+              bonus_minutes INT NOT NULL DEFAULT 0,
+              original_price BIGINT,
+              price BIGINT NOT NULL,
+              promo_label VARCHAR(100),
+              promo_from TIMESTAMPTZ,
+              promo_to TIMESTAMPTZ,
+              recommended BOOLEAN NOT NULL DEFAULT FALSE,
+              sort_order INT NOT NULL DEFAULT 0,
+              active BOOLEAN NOT NULL DEFAULT TRUE,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+              CONSTRAINT ck_call_minute_packages_minutes CHECK (minutes > 0 AND bonus_minutes >= 0),
+              CONSTRAINT ck_call_minute_packages_price CHECK (price > 0 AND (original_price IS NULL OR original_price >= price)),
+              CONSTRAINT ck_call_minute_packages_promo CHECK ((promo_from IS NULL) = (promo_to IS NULL)
+                AND (promo_from IS NULL OR promo_from < promo_to))
+              );
+              CREATE UNIQUE INDEX uk_call_minute_packages_code ON call_minute_packages(code) WHERE NOT is_deleted;
+
+              CREATE TABLE wallets (
+              id BIGSERIAL PRIMARY KEY,
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              balance BIGINT NOT NULL DEFAULT 0,
+              call_minutes_balance INT NOT NULL DEFAULT 0,
+              call_minutes_reserved INT NOT NULL DEFAULT 0,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_wallets_company UNIQUE (company_id),
+              CONSTRAINT ck_wallets_balance CHECK (balance >= 0),
+              CONSTRAINT ck_wallets_minutes CHECK (call_minutes_reserved >= 0 AND call_minutes_reserved <= call_minutes_balance)
+              );
+
+              CREATE TABLE payment_orders (
+              id BIGSERIAL PRIMARY KEY,
+              code VARCHAR(32) NOT NULL,
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              created_by_user_id BIGINT NOT NULL REFERENCES users(id),
+              topup_package_id BIGINT NOT NULL REFERENCES topup_packages(id),
+              topup_package_code VARCHAR(50) NOT NULL,
+              topup_package_name VARCHAR(100) NOT NULL,
+              amount_vnd BIGINT NOT NULL,
+              bonus_amount BIGINT NOT NULL DEFAULT 0,
+              gateway VARCHAR(20) NOT NULL,
+              status VARCHAR(20) NOT NULL,
+              payment_url TEXT,
+              gateway_create_date VARCHAR(14),
+              client_ip VARCHAR(64),
+              expires_at TIMESTAMPTZ NOT NULL,
+              return_context JSONB,
+              cancel_requested_at TIMESTAMPTZ,
+              gateway_txn_no VARCHAR(50),
+              bank_code VARCHAR(30),
+              card_type VARCHAR(30),
+              response_code VARCHAR(10),
+              transaction_status VARCHAR(10),
+              gateway_pay_date VARCHAR(14),
+              completed_by VARCHAR(20),
+              paid_at TIMESTAMPTZ,
+              finished_at TIMESTAMPTZ,
+              review_required_at TIMESTAMPTZ,
+              review_reason VARCHAR(255),
+              last_queried_at TIMESTAMPTZ,
+              query_attempts INT NOT NULL DEFAULT 0,
+              not_found_count INT NOT NULL DEFAULT 0,
+              note VARCHAR(500),
+              version BIGINT NOT NULL DEFAULT 0,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_payment_orders_code UNIQUE (code),
+              CONSTRAINT ck_payment_orders_gateway CHECK (gateway IN ('VNPAY','MOCK')),
+              CONSTRAINT ck_payment_orders_status CHECK (status IN ('PENDING','SUCCESS','FAILED','EXPIRED','REVIEW_REQUIRED')),
+              CONSTRAINT ck_payment_orders_amount CHECK (amount_vnd > 0 AND bonus_amount >= 0)
+              );
+              CREATE INDEX idx_payment_orders_company_created ON payment_orders(company_id, created_at DESC);
+              CREATE INDEX idx_payment_orders_pending ON payment_orders(created_at) WHERE status = 'PENDING';
+              CREATE UNIQUE INDEX uk_payment_orders_gateway_txn ON payment_orders(gateway, gateway_txn_no)
+                WHERE status = 'SUCCESS' AND gateway_txn_no IS NOT NULL;
+
+              CREATE TABLE post_package_usages (
+              id BIGSERIAL PRIMARY KEY,
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              package_id BIGINT NOT NULL REFERENCES post_packages(id),
+              package_code VARCHAR(50) NOT NULL,
+              package_name VARCHAR(100) NOT NULL,
+              duration_days INT NOT NULL,
+              original_price BIGINT,
+              charged_price BIGINT NOT NULL,
+              promo_label VARCHAR(100),
+              call_minutes_granted INT NOT NULL DEFAULT 0,
+              starts_at TIMESTAMPTZ NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_post_package_usages_period CHECK (ends_at > starts_at),
+              CONSTRAINT ck_post_package_usages_values CHECK (charged_price >= 0 AND call_minutes_granted >= 0)
+              );
+              CREATE INDEX idx_post_package_usages_company_package ON post_package_usages(company_id, package_id);
+              CREATE INDEX idx_post_package_usages_post ON post_package_usages(post_id, starts_at DESC);
+
+              CREATE TABLE post_featured_periods (
+              id BIGSERIAL PRIMARY KEY,
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              package_id BIGINT NOT NULL REFERENCES post_packages(id),
+              package_code VARCHAR(50) NOT NULL,
+              package_name VARCHAR(100) NOT NULL,
+              duration_days INT NOT NULL,
+              original_price BIGINT,
+              charged_price BIGINT NOT NULL,
+              starts_at TIMESTAMPTZ NOT NULL,
+              ends_at TIMESTAMPTZ NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_post_featured_periods_period CHECK (ends_at > starts_at),
+              CONSTRAINT ck_post_featured_periods_price CHECK (charged_price >= 0)
+              );
+              CREATE INDEX idx_post_featured_periods_post ON post_featured_periods(post_id, starts_at DESC);
+
+              CREATE TABLE call_minute_purchases (
+              id BIGSERIAL PRIMARY KEY,
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              package_id BIGINT NOT NULL REFERENCES call_minute_packages(id),
+              package_code VARCHAR(50) NOT NULL,
+              package_name VARCHAR(100) NOT NULL,
+              minutes INT NOT NULL,
+              bonus_minutes INT NOT NULL DEFAULT 0,
+              original_price BIGINT,
+              charged_price BIGINT NOT NULL,
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_call_minute_purchases_values CHECK (minutes > 0 AND bonus_minutes >= 0 AND charged_price > 0)
+              );
+              CREATE INDEX idx_call_minute_purchases_company ON call_minute_purchases(company_id, created_at DESC);
+
+              CREATE TABLE interview_call_billings (
+              id BIGSERIAL PRIMARY KEY,
+              interview_id BIGINT NOT NULL REFERENCES interviews(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              status VARCHAR(30) NOT NULL,
+              reserved_minutes INT NOT NULL DEFAULT 0,
+              billed_seconds BIGINT NOT NULL DEFAULT 0,
+              billed_minutes INT NOT NULL DEFAULT 0,
+              charged_minutes INT NOT NULL DEFAULT 0,
+              shortfall_minutes INT NOT NULL DEFAULT 0,
+              settled_at TIMESTAMPTZ,
+              settle_attempts INT NOT NULL DEFAULT 0,
+              last_error VARCHAR(255),
+              version BIGINT NOT NULL DEFAULT 0,
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_interview_call_billings_interview UNIQUE (interview_id),
+              CONSTRAINT ck_interview_call_billings_status CHECK (status IN ('RESERVED','PENDING_SETTLEMENT','SETTLED','RELEASED')),
+              CONSTRAINT ck_interview_call_billings_values CHECK (reserved_minutes >= 0 AND billed_seconds >= 0
+                AND billed_minutes >= 0 AND charged_minutes >= 0 AND shortfall_minutes >= 0)
+              );
+              CREATE INDEX idx_interview_call_billings_status ON interview_call_billings(status, created_at);
+
+              CREATE TABLE wallet_ledger_entries (
+              id BIGSERIAL PRIMARY KEY,
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              entry_type VARCHAR(20) NOT NULL,
+              amount BIGINT NOT NULL,
+              balance_after BIGINT NOT NULL,
+              ref_type VARCHAR(30),
+              ref_id BIGINT,
+              description VARCHAR(255),
+              reason VARCHAR(500),
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_wallet_ledger_type CHECK (entry_type IN ('TOPUP','TOPUP_BONUS','SPEND','REFUND','ADJUST_PLUS','ADJUST_MINUS')),
+              CONSTRAINT ck_wallet_ledger_sign CHECK (
+                   (entry_type IN ('TOPUP','TOPUP_BONUS','REFUND','ADJUST_PLUS') AND amount > 0)
+                OR (entry_type IN ('SPEND','ADJUST_MINUS') AND amount < 0)),
+              CONSTRAINT ck_wallet_ledger_balance CHECK (balance_after >= 0)
+              );
+              CREATE INDEX idx_wallet_ledger_wallet_created ON wallet_ledger_entries(wallet_id, created_at DESC);
+              CREATE UNIQUE INDEX uk_wallet_ledger_order ON wallet_ledger_entries(entry_type, ref_id)
+                WHERE ref_type = 'PAYMENT_ORDER' AND entry_type IN ('TOPUP','TOPUP_BONUS');
+              CREATE UNIQUE INDEX uk_wallet_ledger_spend ON wallet_ledger_entries(ref_type, ref_id)
+                WHERE entry_type = 'SPEND';
+              CREATE TRIGGER trg_wallet_ledger_append_only BEFORE UPDATE OR DELETE ON wallet_ledger_entries
+                FOR EACH ROW EXECUTE FUNCTION reject_payment_ledger_mutation();
+
+              CREATE TABLE call_minute_ledger_entries (
+              id BIGSERIAL PRIMARY KEY,
+              wallet_id BIGINT NOT NULL REFERENCES wallets(id),
+              company_id BIGINT NOT NULL REFERENCES companies(id),
+              entry_type VARCHAR(20) NOT NULL,
+              minutes INT NOT NULL,
+              balance_after INT NOT NULL,
+              reserved_after INT NOT NULL,
+              ref_type VARCHAR(30),
+              ref_id BIGINT,
+              description VARCHAR(255),
+              reason VARCHAR(500),
+              created_by_user_id BIGINT REFERENCES users(id),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT ck_minute_ledger_type CHECK (entry_type IN
+                ('PACKAGE_GRANT','GRANT','PURCHASE','RESERVE','RELEASE','USAGE','ADJUST_PLUS','ADJUST_MINUS')),
+              CONSTRAINT ck_minute_ledger_values CHECK (balance_after >= 0 AND reserved_after >= 0
+                AND reserved_after <= balance_after)
+              );
+              CREATE INDEX idx_minute_ledger_wallet_created ON call_minute_ledger_entries(wallet_id, created_at DESC);
+              CREATE UNIQUE INDEX uk_minute_ledger_once ON call_minute_ledger_entries(entry_type, ref_type, ref_id)
+                WHERE entry_type IN ('PACKAGE_GRANT','PURCHASE') AND ref_id IS NOT NULL;
+              CREATE TRIGGER trg_minute_ledger_append_only BEFORE UPDATE OR DELETE ON call_minute_ledger_entries
+                FOR EACH ROW EXECUTE FUNCTION reject_payment_ledger_mutation();
+
+              CREATE TABLE payment_gateway_logs (
+              id BIGSERIAL PRIMARY KEY,
+              gateway VARCHAR(20) NOT NULL,
+              kind VARCHAR(20) NOT NULL,
+              order_code VARCHAR(100),
+              payload TEXT NOT NULL,
+              signature_valid BOOLEAN,
+              result_code VARCHAR(10),
+              result_message VARCHAR(255),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX idx_payment_gateway_logs_order ON payment_gateway_logs(order_code, created_at);
+
+              CREATE TABLE post_daily_stats (
+              post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+              stat_date DATE NOT NULL,
+              featured_impressions BIGINT NOT NULL DEFAULT 0,
+              detail_views BIGINT NOT NULL DEFAULT 0,
+              PRIMARY KEY (post_id, stat_date)
+              );
+
+              ALTER TABLE employer_posts ADD COLUMN paid_until TIMESTAMPTZ;
+              ALTER TABLE employer_posts ADD COLUMN featured_until TIMESTAMPTZ;
+              ALTER TABLE employer_posts ADD COLUMN expiring_notified_at TIMESTAMPTZ;
+              ALTER TABLE employer_posts ADD COLUMN featured_ended_notified_at TIMESTAMPTZ;
+              CREATE INDEX idx_employer_posts_featured_until ON employer_posts(featured_until) WHERE featured_until IS NOT NULL;
+
+  - changeSet:
+      id: 0034-seed-payment-catalog
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO topup_packages(code, name, amount, bonus_amount, sort_order, recommended) VALUES
+                ('TOPUP_100K', 'Nạp 100.000đ', 100000, 0, 1, FALSE),
+                ('TOPUP_200K', 'Nạp 200.000đ', 200000, 0, 2, FALSE),
+                ('TOPUP_500K', 'Nạp 500.000đ tặng 50.000đ', 500000, 50000, 3, TRUE);
+
+              INSERT INTO post_packages(code, name, service_type, duration_days, original_price, price, promo_label,
+                                        call_minutes_grant, max_uses_per_company, is_default, sort_order) VALUES
+                ('TRIAL_30D', 'Dùng thử 30 ngày', 'POST_PUBLISH', 30, NULL, 0, NULL, 30, 2, FALSE, 0),
+                ('POST_15D', 'Tin 15 ngày', 'POST_PUBLISH', 15, 35000, 30000, NULL, 60, NULL, FALSE, 1),
+                ('POST_30D', 'Tin 30 ngày', 'POST_PUBLISH', 30, 60000, 50000, 'Tiết kiệm 17%', 120, NULL, TRUE, 2),
+                ('POST_60D', 'Tin 60 ngày', 'POST_PUBLISH', 60, 120000, 90000, 'Ưu đãi tin dài ngày', 240, NULL, FALSE, 3),
+                ('FEATURED_7D', 'Nổi bật 7 ngày', 'POST_FEATURED', 7, 70000, 50000, NULL, 0, NULL, TRUE, 1),
+                ('FEATURED_14D', 'Nổi bật 14 ngày', 'POST_FEATURED', 14, 130000, 90000, NULL, 0, NULL, FALSE, 2);
+
+              INSERT INTO call_minute_packages(code, name, minutes, bonus_minutes, original_price, price, sort_order, recommended) VALUES
+                ('CALL_60M', '60 phút gọi', 60, 0, 40000, 30000, 1, FALSE),
+                ('CALL_300M', '300 phút gọi', 300, 0, 200000, 120000, 2, TRUE);
+
+  - changeSet:
+      id: 0034-migrate-legacy-payment-data
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              -- Tin cũ: grandfather đến LEAST(expire_date, mốc migration + 30 ngày); tin không có hạn được 30 ngày.
+              UPDATE employer_posts
+                 SET paid_until = CASE
+                       WHEN expire_date IS NULL THEN CURRENT_TIMESTAMP + INTERVAL '30 days'
+                       WHEN expire_date <= CURRENT_TIMESTAMP THEN expire_date
+                       ELSE LEAST(expire_date, CURRENT_TIMESTAMP + INTERVAL '30 days') END
+               WHERE status <> 'DRAFT' AND NOT is_deleted;
+              UPDATE employer_posts SET expire_date = paid_until
+               WHERE paid_until IS NOT NULL AND (expire_date IS NULL OR expire_date > paid_until);
+
+              -- Ví cho mọi công ty có sẵn + 60 phút chuyển đổi.
+              INSERT INTO wallets(company_id, call_minutes_balance)
+                SELECT id, 60 FROM companies WHERE NOT is_deleted;
+              INSERT INTO call_minute_ledger_entries(wallet_id, company_id, entry_type, minutes, balance_after,
+                                                     reserved_after, ref_type, description, reason)
+                SELECT w.id, w.company_id, 'GRANT', 60, 60, 0, 'MIGRATION', 'Tặng chuyển đổi', 'Tặng chuyển đổi khi bật phút gọi'
+                  FROM wallets w;
+
+              -- Buổi ONLINE đang mở: không giữ phút ngược, vẫn quyết toán sau buổi.
+              INSERT INTO interview_call_billings(interview_id, company_id, wallet_id, status, reserved_minutes)
+                SELECT i.id, p.company_id, w.id, 'RESERVED', 0
+                  FROM interviews i
+                  JOIN applications a ON a.id = i.application_id
+                  JOIN employer_posts p ON p.id = a.post_id
+                  JOIN wallets w ON w.company_id = p.company_id
+                 WHERE i.type = 'ONLINE' AND NOT i.is_deleted
+                   AND i.status IN ('SCHEDULED','CONFIRMED','RESCHEDULE_REQUESTED');

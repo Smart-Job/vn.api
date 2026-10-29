@@ -10,6 +10,7 @@ import org.backend.interview.enums.InterviewAction;
 import org.backend.interview.enums.InterviewStatus;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.interview.service.impl.InterviewSupport;
+import org.backend.payment.service.CallMinuteBillingService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,7 @@ public class ApplicationClosedListener {
     private final ApplicationRepository applicationRepository;
     private final InterviewRepository interviewRepository;
     private final InterviewSupport support;
+    private final CallMinuteBillingService callMinuteBillingService;
 
     @EventListener
     public void handle(ApplicationEvent event) {
@@ -40,6 +42,7 @@ public class ApplicationClosedListener {
             interview.setCancelReason(APPLICATION_CLOSED);
             List<String> rooms = InterviewSupport.openRoom(interview);
             interviewRepository.saveAndFlush(interview);
+            callMinuteBillingService.markEnded(interview.getId());
             support.publish(interview, InterviewAction.ENDED, rooms);
         }
     }

@@ -57,7 +57,8 @@ public class PermissionSeedingJob {
                         Arrays.stream(ResumePermission.values()),
                         Arrays.stream(ApplicationPermission.values()),
                         Arrays.stream(org.backend.lookup.permissions.LookupPermission.values()),
-                        Arrays.stream(PostPermission.values()))
+                        Arrays.stream(PostPermission.values()),
+                        Arrays.stream(org.backend.payment.permissions.PaymentPermission.values()))
                 .flatMap(stream -> stream)
                 .toArray(AppPermission[]::new);
     }

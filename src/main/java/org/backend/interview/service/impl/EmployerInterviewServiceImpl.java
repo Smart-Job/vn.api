@@ -41,6 +41,7 @@ import org.backend.interview.repository.InterviewRepository;
 import org.backend.interview.repository.InterviewRescheduleRequestRepository;
 import org.backend.interview.service.EmployerInterviewService;
 import org.backend.interview.service.InterviewCallService;
+import org.backend.payment.service.CallMinuteBillingService;
 import org.backend.interview.service.InterviewConflictService;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
@@ -74,6 +75,7 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
     private final AddressService addressService;
     private final VideoSdkProperties videoSdkProperties;
     private final UserService userService;
+    private final CallMinuteBillingService callMinuteBillingService;
 
     @Override
     @Transactional
@@ -103,6 +105,8 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         applyFields(interview, request, scheduledAt);
         support.resetReminder(interview, now);
         interview = interviewRepository.saveAndFlush(interview);
+        // Buổi ONLINE giữ phút gọi ngay khi đặt lịch; thiếu phút thì rollback, không tạo buổi.
+        callMinuteBillingService.syncReservation(interview);
         // IR-11: đường duy nhất vào INTERVIEW; không phát ApplicationEvent để ứng viên chỉ nhận email mời.
         if (application.getStatus() != ApplicationStatus.INTERVIEW) {
             applicationStatusService.change(application, ApplicationStatus.INTERVIEW, ApplicationActorType.EMPLOYER,
@@ -163,6 +167,7 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         applyFields(interview, request, scheduledAt);
         if (rescheduled) support.resetReminder(interview, now);
         interview = interviewRepository.saveAndFlush(interview);
+        callMinuteBillingService.syncReservation(interview);
         if (rescheduled || detailsChanged) {
             support.publish(interview, rescheduled ? InterviewAction.RESCHEDULED : InterviewAction.UPDATED, roomsToClose);
         }
@@ -180,6 +185,7 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         interview.setCancelReason(request.getReason().trim());
         List<String> rooms = InterviewSupport.openRoom(interview);
         interview = interviewRepository.saveAndFlush(interview);
+        callMinuteBillingService.markEnded(interview.getId());
         support.publish(interview, InterviewAction.CANCELLED, rooms);
         return detail(interview);
     }
@@ -210,6 +216,7 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         pending.setRespondedAt(now);
         requestRepository.save(pending);
         interview = interviewRepository.saveAndFlush(interview);
+        callMinuteBillingService.syncReservation(interview);
         support.publish(interview, InterviewAction.RESCHEDULE_ACCEPTED, rooms);
         return detail(interview);
     }
@@ -312,6 +319,7 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         interview.setEndedAt(now);
         List<String> rooms = InterviewSupport.openRoom(interview);
         interview = interviewRepository.saveAndFlush(interview);
+        callMinuteBillingService.markEnded(interview.getId());
         support.publish(interview, InterviewAction.ENDED, rooms);
         return detail(interview);
     }

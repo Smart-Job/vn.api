@@ -50,7 +50,8 @@ class InterviewServiceTest {
     void setUp() {
         InterviewProperties properties = new InterviewProperties();
         service = new InterviewServiceImpl(interviews, requests, conflicts, mock(InterviewCallService.class),
-                new InterviewSupport(properties, requests, mock(ApplicationEventPublisher.class)), properties, users);
+                new InterviewSupport(properties, requests, mock(ApplicationEventPublisher.class)), properties, users,
+                mock(org.backend.payment.service.CallMinuteBillingService.class));
         interview = InterviewFixtures.interview(InterviewStatus.CONFIRMED, InterviewType.ONLINE, start);
         when(users.getCurrentUserLogin()).thenReturn(CANDIDATE);
         when(interviews.findByIdAndCandidate_Id(31L, 7L)).thenReturn(Optional.of(interview));

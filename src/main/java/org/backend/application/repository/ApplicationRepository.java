@@ -16,6 +16,22 @@ import java.util.Optional;
 
 public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 
+    interface DailyApplications {
+        String getDay(); Long getApplications();
+    }
+
+    long countByPost_Id(Long postId);
+
+    @Query("select a.post.company.id from Application a where a.id = :id")
+    Optional<Long> findCompanyId(@Param("id") Long id);
+
+    /** Hồ sơ theo ngày giờ Việt Nam (ngày dạng {@code yyyy-MM-dd}) — thống kê hiệu quả tin. */
+    @Query(value = """
+            SELECT TO_CHAR(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day, COUNT(*) AS applications
+            FROM applications WHERE post_id = :postId AND NOT is_deleted GROUP BY 1 ORDER BY 1
+            """, nativeQuery = true)
+    List<DailyApplications> countDailyByPost(@Param("postId") Long postId);
+
     @Override
     @EntityGraph(attributePaths = {"post", "post.company", "post.employer", "candidate"})
     Page<Application> findAll(Specification<Application> specification, Pageable pageable);

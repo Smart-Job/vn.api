@@ -1,6 +1,10 @@
 # Thanh toán — Đề xuất thiết kế (v0.2, 2026-10-27)
 
-> Trạng thái: **đã chốt hướng** — xem [Phụ lục](#phụ-lục--quyết-định-đã-chốt). Kế hoạch triển khai chi tiết: [`payment-implementation-plan.md`](payment-implementation-plan.md).
+> ⚠️ **Hướng kinh doanh đã đổi (2026-10-28): gói VIP theo tháng cho công ty — xem [`vip-subscription-design.md`](vip-subscription-design.md).** Ví nạp tiền, gói đăng tin từng lần, mua nổi bật và mua phút lẻ trong file này **không còn áp dụng**; chỉ phần hạ tầng VNPay (tạo đơn, ký, IPN, QueryDR, MOCK, trang kết quả) còn giá trị.
+
+> Trạng thái: **đã chốt hướng** — xem [Phụ lục](#phụ-lục--quyết-định-đã-chốt). Kế hoạch để code theo: [`payment-implementation-plan-v2.md`](payment-implementation-plan-v2.md).
+>
+> ⚠️ File này là **đề xuất ban đầu** (lý do chọn cổng/mô hình). Phần kỹ thuật ở §6.2 (trạng thái `CANCELLED`), §6.3 (unique `(ref_type, ref_id, entry_type)`), §7 và §8 đã được thay bằng plan v2 — khi khác nhau, **v2 thắng**.
 >
 > Cơ sở:
 > - `SmartHire_YTuong_SoBo.docx` — in-scope: *"Thanh toán phí đăng tin trực tuyến (chỉ mô phỏng)"*.
@@ -289,3 +293,5 @@ CRUD `payment-packages`, `service-prices`; `GET payment-orders` (lọc), `POST p
 | 6 | Duyệt tin | Không thêm bước duyệt trước. Thu phí khi tin chuyển `ACTIVE` mà hết thời gian đã trả (`paid_until`); hoàn credit khi admin `REJECTED` → GĐ2 |
 
 *Mục 4–6 là giá trị mặc định do Claude đề xuất trong plan, đổi được qua config/admin.*
+
+**Cập nhật 2026-10-27 (plan v2.2) — thay mục 2, 4, 5:** bỏ đơn vị credit; **ví tính bằng tiền đồng** + **gói đăng tin ưu đãi** chọn lúc đăng (Dùng thử 0đ ×2/công ty, 15 ngày 30.000đ, 30 ngày 50.000đ mặc định, 60 ngày 90.000đ; có giá gốc gạch ngang và ưu đãi có thời hạn). Gói nạp có thể tặng tiền (ghi `TOPUP_BONUS`, không tính doanh thu). Chi tiết: plan v2 §2.5.
