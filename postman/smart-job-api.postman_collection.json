@@ -1798,6 +1798,223 @@
       ]
     },
     {
+      "name": "Public - Home",
+      "item": [
+        {
+          "name": "Get Home Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home"
+              ]
+            },
+            "description": "Stats, popular keywords (skills / job positions) and top 6 categories. Cached ~60s.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Get Job Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "categories"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Get Featured Jobs (Guest)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home/featured-jobs?limit=6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "featured-jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "6"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Get Featured Jobs (Job Seeker - By CV)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/home/featured-jobs?limit=6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "home",
+                "featured-jobs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "6"
+                },
+                {
+                  "key": "resumeId",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "With a job seeker token: jobs that fit the CV (matchScore >= 30), best first. resumeId picks the CV; empty = primary CV, else latest.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search Posts By Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": 0,\n  \"size\": 20,\n  \"categoryCode\": \"INFORMATION_TECHNOLOGY\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/posts/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Search Posts From Hero (Keyword + Province)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": 0,\n  \"size\": 20,\n  \"keyword\": \"java\",\n  \"provinceCode\": 79\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/posts/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Search Posts By Skill Chip",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"page\": 0,\n  \"size\": 20,\n  \"skillCode\": \"JAVA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/posts/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Job Seeker - Applications",
       "item": [
         {
