@@ -114,7 +114,7 @@ app:
   application:
     reapply-cooldown-days: ${APP_APPLICATION_REAPPLY_COOLDOWN_DAYS:14}
     candidate-url: ${APP_APPLICATION_CANDIDATE_URL:https://web.phhjob.click/applications}
-    employer-url: ${APP_APPLICATION_EMPLOYER_URL:https://web.phhjob.click/employer/applications}
+    employer-url: ${APP_APPLICATION_EMPLOYER_URL:https://employer.phhjob.click/applications}
   videosdk:
     api-key: ${VIDEOSDK_API_KEY:}
     secret: ${VIDEOSDK_SECRET:}
@@ -147,16 +147,16 @@ app:
     reminder-minutes-before: ${APP_INTERVIEW_REMINDER_MINUTES_BEFORE:60}
     scheduler-interval: ${APP_INTERVIEW_SCHEDULER_INTERVAL:5m}
     candidate-url: ${APP_INTERVIEW_CANDIDATE_URL:https://web.phhjob.click/interviews}
-    employer-url: ${APP_INTERVIEW_EMPLOYER_URL:https://web.phhjob.click/employer/interviews}
+    employer-url: ${APP_INTERVIEW_EMPLOYER_URL:https://employer.phhjob.click/interviews}
   payment:
     order-expire-minutes: ${PAYMENT_ORDER_EXPIRE_MINUTES:15}
     max-pending-orders: ${PAYMENT_MAX_PENDING_ORDERS:3}
     max-orders-per-hour: ${PAYMENT_MAX_ORDERS_PER_HOUR:10}
     # FE page that the VNPay Return URL redirects to with ?code=
-    result-url: ${PAYMENT_RESULT_URL:https://web.phhjob.click/employer/payment/result}
+    result-url: ${PAYMENT_RESULT_URL:https://employer.phhjob.click/payment/result}
     # FE pages linked from payment emails
-    subscription-url: ${PAYMENT_SUBSCRIPTION_URL:https://web.phhjob.click/employer/subscription}
-    post-url: ${PAYMENT_POST_URL:https://web.phhjob.click/employer/posts/{id}}
+    subscription-url: ${PAYMENT_SUBSCRIPTION_URL:https://employer.phhjob.click/subscription}
+    post-url: ${PAYMENT_POST_URL:https://employer.phhjob.click/posts/{id}}
     reconcile-interval: ${PAYMENT_RECONCILE_INTERVAL:5m}
     query-after-minutes: ${PAYMENT_QUERY_AFTER_MINUTES:10}
     expiry-grace-minutes: ${PAYMENT_EXPIRY_GRACE_MINUTES:15}
@@ -167,7 +167,7 @@ app:
     mock:
       # Mock gateway for dev / demo on an isolated database only; never enable on a server with real users
       enabled: ${PAYMENT_MOCK_ENABLED:false}
-      page-url: ${PAYMENT_MOCK_PAGE_URL:https://web.phhjob.click/employer/payment/mock}
+      page-url: ${PAYMENT_MOCK_PAGE_URL:https://employer.phhjob.click/payment/mock}
     featured:
       search-slots: ${PAYMENT_FEATURED_SEARCH_SLOTS:3}
       home-slots: ${PAYMENT_FEATURED_HOME_SLOTS:8}

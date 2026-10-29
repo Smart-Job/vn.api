@@ -5,7 +5,7 @@ COPY pom.xml .
 COPY src ./src
 RUN mvn -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21.0.12_8-jre
 WORKDIR /app
 
 ENV APP_FILE_STORAGE_ROOT_DIR=/var/smart-job/uploads \

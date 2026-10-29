@@ -12,7 +12,7 @@ Tiền là số nguyên VND. Thời gian là ISO-8601 UTC — hiển thị theo 
 |---|---|
 | Thẻ "Gói của bạn" (header / dashboard NTD) | `GET /employer/subscription` |
 | Trang "Gói dịch vụ" | `GET /employer/subscription/plans` → chọn số tháng → `GET /employer/subscription/quote` → `POST /employer/subscription/orders` |
-| Trang kết quả thanh toán (`PAYMENT_RESULT_URL?code=…`) | poll `GET /employer/payments/orders/{code}` |
+| Trang kết quả thanh toán (`PAYMENT_RESULT_URL?code=…`, server: `https://employer.phhjob.click/payment/result`) | poll `GET /employer/payments/orders/{code}` |
 | Lịch sử mua gói / đơn | `GET /employer/subscription/history`, `POST /employer/payments/orders/search` |
 | Đăng / mở lại tin | **không đổi**: `POST /employer/posts`, `PUT /employer/posts/{id}`, `PATCH /employer/posts/{id}/status` |
 | Nút "Đẩy nổi bật" | `POST /employer/posts/{id}/feature` (không body) |
@@ -267,13 +267,15 @@ Bắt lỗi theo `data.feature` thay vì so `message` (message đổi theo ngôn
 
 ## 6. Email (BE tự gửi, FE chỉ cần có trang đích)
 
+Trang tuyển dụng (`employer.phhjob.click`) cần thêm 2 route: `/payment/result` (trang kết quả §3) và `/subscription` (trang gói dịch vụ). `/posts/:id` đã có.
+
 | Email | Khi | Link |
 |---|---|---|
-| Kích hoạt gói | Đơn SUCCESS | `PAYMENT_SUBSCRIPTION_URL` (mặc định `/employer/subscription`) |
+| Kích hoạt gói | Đơn SUCCESS | `PAYMENT_SUBSCRIPTION_URL` (server: `https://employer.phhjob.click/subscription`) |
 | Gói sắp hết hạn | Trước 3 ngày | như trên |
 | Gói đã hết hạn | Khi hết hạn | như trên |
-| Tin sắp hết thời hạn hiển thị | Trước 3 ngày | `/employer/posts/{id}` |
-| Hết nổi bật | Khi hết | `/employer/posts/{id}` |
+| Tin sắp hết thời hạn hiển thị | Trước 3 ngày | `PAYMENT_POST_URL` (server: `https://employer.phhjob.click/posts/{id}`) |
+| Hết nổi bật | Khi hết | `PAYMENT_POST_URL` |
 | Phỏng vấn vượt hạn mức phút | Sau quyết toán | trang gói |
 
 ---

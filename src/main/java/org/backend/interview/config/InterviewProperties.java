@@ -31,7 +31,7 @@ public class InterviewProperties {
 
     private String candidateUrl = "https://web.phhjob.click/interviews";
 
-    private String employerUrl = "https://web.phhjob.click/employer/interviews";
+    private String employerUrl = "https://employer.phhjob.click/interviews";
 
     /** Mở nút "Vào phòng" trước giờ phỏng vấn {@code joinEarlyMinutes} phút. */
     public Instant joinOpensAt(Instant scheduledAt) {

@@ -22,15 +22,15 @@ public class PaymentProperties {
     private int maxOrdersPerHour = 10;
 
     /** Trang kết quả của FE; Return URL chuyển hướng về đây kèm {@code ?code=}. */
-    private String resultUrl = "https://web.phhjob.click/employer/payment/result";
+    private String resultUrl = "https://employer.phhjob.click/payment/result";
 
     /** Số tiền tối thiểu một đơn (giới hạn của VNPay); nâng cấp được bù trừ nhiều vẫn trả ít nhất mức này. */
     private long minOrderAmount = 10_000;
 
     /** Link trong email: trang "Gói dịch vụ" và chi tiết tin của NTD ({@code {id}} được thay bằng id tin). */
-    private String subscriptionUrl = "https://web.phhjob.click/employer/subscription";
+    private String subscriptionUrl = "https://employer.phhjob.click/subscription";
 
-    private String postUrl = "https://web.phhjob.click/employer/posts/{id}";
+    private String postUrl = "https://employer.phhjob.click/posts/{id}";
 
     /** Email nhắc tin sắp hết hạn trước bao nhiêu ngày. */
     private int postExpiringNoticeDays = 3;
@@ -60,7 +60,7 @@ public class PaymentProperties {
     public static class Mock {
         private boolean enabled = false;
         /** Trang thanh toán giả lập của FE, nhận {@code ?code=}. */
-        private String pageUrl = "https://web.phhjob.click/employer/payment/mock";
+        private String pageUrl = "https://employer.phhjob.click/payment/mock";
     }
 
     @Getter

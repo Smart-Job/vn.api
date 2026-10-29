@@ -15,5 +15,5 @@ public class ApplicationProperties {
 
     private String candidateUrl = "https://web.phhjob.click/applications";
 
-    private String employerUrl = "https://web.phhjob.click/employer/applications";
+    private String employerUrl = "https://employer.phhjob.click/applications";
 }
