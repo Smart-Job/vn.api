@@ -1,10 +1,13 @@
 package org.backend.home.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.cache.CacheConfig;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.security.CurrentUserPrincipal;
+import org.backend.home.config.HomeAiProperties;
 import org.backend.home.dto.response.HomeCategoryResponse;
 import org.backend.home.dto.response.HomeFeaturedJobsResponse;
 import org.backend.home.dto.response.HomeJobResponse;
@@ -16,6 +19,9 @@ import org.backend.home.repository.HomeQueryRepository.RankedPost;
 import org.backend.home.service.CandidateProfileResolver;
 import org.backend.home.service.HomeService;
 import org.backend.home.service.JobMatchScorer;
+import org.backend.home.service.ai.AiJobMatch;
+import org.backend.home.service.ai.AiJobMatcher;
+import org.backend.home.service.ai.JobMatchDocuments;
 import org.backend.lookup.constant.LookupTypes;
 import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
@@ -27,16 +33,23 @@ import org.backend.post.entity.EmployerPost;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.service.EmployerPostService;
 import org.backend.resume.entity.Resume;
+import org.backend.resume.repository.ResumeChildStore;
 import org.backend.resume.repository.ResumeRepository;
+import org.backend.user.enums.Language;
 import org.backend.user.enums.UserRole;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +58,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -69,6 +84,11 @@ public class HomeServiceImpl implements HomeService {
     private final EmployerPostService employerPostService;
     private final ResumeRepository resumeRepository;
     private final CandidateProfileResolver candidateProfileResolver;
+    private final ResumeChildStore resumeChildStore;
+    private final ApplicationRepository applicationRepository;
+    private final AiJobMatcher aiJobMatcher;
+    private final HomeAiProperties aiProperties;
+    private final PlatformTransactionManager transactionManager;
 
     @Override
     @Transactional(readOnly = true)
@@ -88,22 +108,65 @@ public class HomeServiceImpl implements HomeService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId) {
+        return getFeaturedJobs(limit, resumeId, false);
+    }
+
+    /**
+     * Database work runs in read-only transactions and the model call between them, so no connection is held
+     * while Gemini answers. Jobs come out highest {@code matchScore} first.
+     */
+    @Override
+    public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, boolean aiRanked) {
         int size = limit == null || limit < 1 ? DEFAULT_FEATURED_LIMIT : Math.min(limit, MAX_FEATURED_LIMIT);
-        Optional<CandidateProfileResolver.Profile> profile = currentResume(resumeId).map(candidateProfileResolver::resolve);
-        if (profile.isEmpty()) {
-            return generalFeaturedJobs(size);
+        boolean useAi = aiRanked && aiJobMatcher.isAvailable();
+        // With the model, more and weaker rule matches go in: it may lift posts that fit only by description.
+        int poolLimit = useAi ? Math.max(size, aiProperties.getPoolSize()) : size;
+        int minRuleScore = useAi ? Math.min(aiProperties.getMinRuleScore(), MIN_MATCH_SCORE) : MIN_MATCH_SCORE;
+        Personalized ranked = readOnly(() -> personalized(resumeId, poolLimit, minRuleScore, useAi));
+        if (ranked == null) {
+            return readOnly(() -> generalFeaturedJobs(size));
         }
+        if (useAi) {
+            Optional<HomeFeaturedJobsResponse> reranked = aiRanked(ranked, size);
+            if (reranked.isPresent()) {
+                return reranked.get();
+            }
+        }
+        List<HomeJobResponse> jobs = ranked.jobs().stream()
+                .filter(scored -> scored.match().score() >= MIN_MATCH_SCORE)
+                .limit(size)
+                .map(scored -> new HomeJobResponse(scored.job(), scored.rank().featured(),
+                        scored.rank().urgentHiring(), scored.match().score(), scored.match().matchedSkills()))
+                .toList();
+        if (jobs.isEmpty()) {
+            // Nothing fits this CV well enough; show the general list rather than an empty block.
+            return readOnly(() -> generalFeaturedJobs(size));
+        }
+        return new HomeFeaturedJobsResponse(true, ranked.profile().resumeId(), ranked.profile().resumeTitle(), jobs);
+    }
+
+    /**
+     * Open posts scored against the caller's CV, best first, scoring at least {@code minScore}, at most
+     * {@code limit}; null when there is no CV. Posts the caller has applied to (and not withdrawn) are left
+     * out. {@code withDocument} also builds the full CV document for the model.
+     */
+    private Personalized personalized(Long resumeId, int limit, int minScore, boolean withDocument) {
+        Optional<Resume> resume = currentResume(resumeId);
+        if (resume.isEmpty()) {
+            return null;
+        }
+        CandidateProfileResolver.Profile profile = candidateProfileResolver.resolve(resume.get());
 
         // Posts the CV points at by code come first; the general list is added so posts that only
         // match on title (no skills/position set) are still scored.
-        JobMatchScorer.Candidate candidate = profile.get().candidate();
-        List<RankedPost> pool = new ArrayList<>(homeQueryRepository.rankOpenPostsForCandidate(
-                profile.get().skillCodes(), candidate.jobPositionCodes(), candidate.categoryJobPositionCodes(),
-                MATCH_POOL_SIZE));
-        Set<Long> pooled = pool.stream().map(RankedPost::id).collect(Collectors.toSet());
-        homeQueryRepository.rankOpenPosts(GENERAL_POOL_SIZE).stream()
+        JobMatchScorer.Candidate candidate = profile.candidate();
+        Set<Long> pooled = new HashSet<>(applicationRepository.findAppliedPostIds(
+                resume.get().getUser().getId(), ApplicationStatus.WITHDRAWN));
+        List<RankedPost> pool = new ArrayList<>();
+        Stream.concat(homeQueryRepository.rankOpenPostsForCandidate(profile.skillCodes(),
+                                candidate.jobPositionCodes(), candidate.categoryJobPositionCodes(), MATCH_POOL_SIZE).stream(),
+                        homeQueryRepository.rankOpenPosts(GENERAL_POOL_SIZE).stream())
                 .filter(rank -> pooled.add(rank.id()))
                 .forEach(pool::add);
 
@@ -118,26 +181,75 @@ public class HomeServiceImpl implements HomeService {
         }
         List<Scored> best = posts.stream()
                 .map(post -> new Scored(post, JobMatchScorer.score(candidate, matchFacts(post, skills, positions))))
-                .filter(scored -> scored.result().score() >= MIN_MATCH_SCORE)
+                .filter(scored -> scored.result().score() >= minScore)
                 .sorted(Comparator.comparingInt((Scored scored) -> scored.result().score()).reversed())
-                .limit(size)
+                .limit(limit)
                 .toList();
-        if (best.isEmpty()) {
-            // Nothing fits this CV well enough; show the general list rather than an empty block.
-            return generalFeaturedJobs(size);
-        }
 
         Map<Long, RankedPost> rankById = byId(pool);
         List<EmployerPostResponse> responses = employerPostService.toPublicResponses(
                 best.stream().map(Scored::post).toList());
-        List<HomeJobResponse> jobs = new ArrayList<>();
+        List<ScoredJob> jobs = new ArrayList<>();
         for (int index = 0; index < best.size(); index++) {
-            RankedPost rank = rankById.get(best.get(index).post().getId());
-            JobMatchScorer.Result match = best.get(index).result();
-            jobs.add(new HomeJobResponse(responses.get(index), rank.featured(), rank.urgentHiring(),
-                    match.score(), match.matchedSkills()));
+            jobs.add(new ScoredJob(responses.get(index), rankById.get(best.get(index).post().getId()),
+                    best.get(index).result()));
         }
-        return new HomeFeaturedJobsResponse(true, profile.get().resumeId(), profile.get().resumeTitle(), jobs);
+        JobMatchDocuments.CandidateDoc document = !withDocument || jobs.isEmpty() ? null
+                : JobMatchDocuments.candidate(resume.get(), resumeChildStore.loadAll(resume.get().getId()),
+                candidate.experienceYears(), Language.fromTag(LocaleContextHolder.getLocale().toLanguageTag()),
+                aiProperties.getResumeTextMaxChars());
+        return new Personalized(profile, document, jobs);
+    }
+
+    /**
+     * Blends the model's score into each rule match and re-sorts, highest first; a post the model skipped keeps
+     * its rule score. Empty when the model could not be used or nothing scores high enough.
+     */
+    private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size) {
+        if (ranked.jobs().isEmpty()) {
+            return Optional.empty();
+        }
+        List<JobMatchDocuments.PostDoc> documents = ranked.jobs().stream()
+                .map(scored -> JobMatchDocuments.post(scored.job(), aiProperties.getDescriptionMaxChars()))
+                .toList();
+        Optional<Map<Long, AiJobMatch>> verdicts = aiJobMatcher.rank(ranked.candidateDocument(), documents);
+        if (verdicts.isEmpty()) {
+            return Optional.empty();
+        }
+        double weight = Math.max(0, Math.min(1, aiProperties.getAiWeight()));
+        // Stable sort: equal scores keep the rule order.
+        List<HomeJobResponse> jobs = ranked.jobs().stream()
+                .map(scored -> blend(scored, verdicts.get().get(scored.job().getId()), weight))
+                .filter(job -> job.matchScore() >= MIN_MATCH_SCORE)
+                .sorted(Comparator.comparingInt(HomeJobResponse::matchScore).reversed())
+                .limit(size)
+                .toList();
+        if (jobs.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new HomeFeaturedJobsResponse(true, ranked.profile().resumeId(),
+                ranked.profile().resumeTitle(), jobs, true));
+    }
+
+    static HomeJobResponse blend(ScoredJob scored, AiJobMatch verdict, double weight) {
+        int ruleScore = scored.match().score();
+        if (verdict == null) {
+            return new HomeJobResponse(scored.job(), scored.rank().featured(), scored.rank().urgentHiring(),
+                    ruleScore, scored.match().matchedSkills());
+        }
+        int score = (int) Math.round((1 - weight) * ruleScore + weight * verdict.score());
+        // Lookup matches first, then skills the model found only in the text; compared case-insensitively.
+        Map<String, String> matched = new LinkedHashMap<>();
+        Stream.concat(scored.match().matchedSkills().stream(), verdict.matchedSkills().stream())
+                .forEach(skill -> matched.putIfAbsent(skill.toLowerCase(Locale.ROOT), skill));
+        return new HomeJobResponse(scored.job(), scored.rank().featured(), scored.rank().urgentHiring(), score,
+                List.copyOf(matched.values()), ruleScore, verdict.score(), verdict.reason(), verdict.missingSkills());
+    }
+
+    private <T> T readOnly(Supplier<T> work) {
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setReadOnly(true);
+        return template.execute(status -> work.get());
     }
 
     private HomeFeaturedJobsResponse generalFeaturedJobs(int size) {
@@ -247,5 +359,13 @@ public class HomeServiceImpl implements HomeService {
 
     private static Map<Long, RankedPost> byId(List<RankedPost> ranked) {
         return ranked.stream().collect(Collectors.toMap(RankedPost::id, Function.identity()));
+    }
+
+    record ScoredJob(EmployerPostResponse job, RankedPost rank, JobMatchScorer.Result match) {
+    }
+
+    /** {@code jobs} are best first; {@code candidateDocument} is null unless the model is asked. */
+    private record Personalized(CandidateProfileResolver.Profile profile,
+                                JobMatchDocuments.CandidateDoc candidateDocument, List<ScoredJob> jobs) {
     }
 }

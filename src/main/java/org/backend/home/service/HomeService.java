@@ -12,5 +12,9 @@ public interface HomeService {
 
     List<HomeCategoryResponse> getCategories();
 
+    /** Rule ranking only; same as {@code getFeaturedJobs(limit, resumeId, false)}. */
     HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId);
+
+    /** {@code aiRanked}: also let Gemini score the best rule matches; falls back to the rule ranking on failure. */
+    HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, boolean aiRanked);
 }

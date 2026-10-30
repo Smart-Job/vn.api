@@ -74,6 +74,14 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
             """)
     List<Object[]> countByStatusForCandidate(@Param("candidateId") Long candidateId);
 
+    /** Tin ứng viên đang/đã ứng tuyển, trừ đơn đã rút — không gợi ý lại các tin này. */
+    @Query("""
+            SELECT DISTINCT a.post.id FROM Application a
+            WHERE a.candidate.id = :candidateId AND a.status <> :excluded
+            """)
+    List<Long> findAppliedPostIds(@Param("candidateId") Long candidateId,
+                                  @Param("excluded") ApplicationStatus excluded);
+
     @Query("""
             SELECT a.status, COUNT(a) FROM Application a
             WHERE a.post.employer.id = :employerId
