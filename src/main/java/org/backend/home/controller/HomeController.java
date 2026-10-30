@@ -39,13 +39,14 @@ public class HomeController {
     @Operation(summary = "Get featured jobs",
             description = "Featured/urgent/newest open jobs. A signed-in job seeker with a CV gets the jobs that fit "
                     + "that CV (minus ones already applied to), highest match score first. resumeId picks the CV "
-                    + "(default: primary, else latest). ai=true also lets Gemini read the full CV and posts and score "
-                    + "them (slower on first call, cached afterwards); aiRanked in the response says whether it did.")
+                    + "(default: primary, else latest). By default Gemini also reads the full CV and posts and scores "
+                    + "them (slower on first call, cached afterwards); ai=false skips it for the rule ranking only. "
+                    + "aiRanked in the response says whether the model was used.")
     @GetMapping("/featured-jobs")
     public ResponseEntity<ApiResponse<HomeFeaturedJobsResponse>> getFeaturedJobs(
             @RequestParam(required = false) Integer limit,
             @RequestParam(required = false) Long resumeId,
-            @RequestParam(defaultValue = "false") boolean ai) {
+            @RequestParam(defaultValue = "true") boolean ai) {
         return ResponseEntity.ok(ApiResponse.success(homeService.getFeaturedJobs(limit, resumeId, ai),
                 "HOME_FEATURED_JOB_LIST_SUCCESS"));
     }
