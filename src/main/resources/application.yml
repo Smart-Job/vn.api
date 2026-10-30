@@ -148,6 +148,13 @@ app:
     scheduler-interval: ${APP_INTERVIEW_SCHEDULER_INTERVAL:5m}
     candidate-url: ${APP_INTERVIEW_CANDIDATE_URL:https://web.phhjob.click/interviews}
     employer-url: ${APP_INTERVIEW_EMPLOYER_URL:https://employer.phhjob.click/interviews}
+  notification:
+    stream-timeout: ${APP_NOTIFICATION_STREAM_TIMEOUT:30m}
+    heartbeat-interval: ${APP_NOTIFICATION_HEARTBEAT_INTERVAL:25s}
+    max-streams-per-user: ${APP_NOTIFICATION_MAX_STREAMS_PER_USER:5}
+    # true when running more than one API instance: SSE events fan out through Redis pub/sub (uses app.cache.redis)
+    redis-fanout: ${APP_NOTIFICATION_REDIS_FANOUT:false}
+    redis-channel: ${APP_NOTIFICATION_REDIS_CHANNEL:smartjob:notifications}
   payment:
     order-expire-minutes: ${PAYMENT_ORDER_EXPIRE_MINUTES:15}
     max-pending-orders: ${PAYMENT_MAX_PENDING_ORDERS:3}

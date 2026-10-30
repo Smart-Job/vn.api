@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.backend.interview.config.InterviewProperties;
 import org.backend.interview.enums.InterviewStatus;
 import org.backend.interview.event.InterviewEmailListener;
+import org.backend.interview.event.InterviewNotificationListener;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.interview.service.InterviewCallService;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,6 +27,7 @@ import java.util.List;
 public class InterviewScheduler {
     private final InterviewRepository interviewRepository;
     private final InterviewEmailListener emailListener;
+    private final InterviewNotificationListener notificationListener;
     private final InterviewCallService callService;
     private final InterviewProperties properties;
     private final PlatformTransactionManager transactionManager;
@@ -54,7 +56,10 @@ public class InterviewScheduler {
                 now, now.plus(properties.getReminderMinutesBefore(), ChronoUnit.MINUTES));
         for (Long id : due) {
             Integer claimed = transaction.execute(status -> interviewRepository.claimReminder(id, Instant.now()));
-            if (claimed != null && claimed == 1) emailListener.sendReminder(id);
+            if (claimed != null && claimed == 1) {
+                emailListener.sendReminder(id);
+                notificationListener.sendReminder(id);
+            }
         }
     }
 }
