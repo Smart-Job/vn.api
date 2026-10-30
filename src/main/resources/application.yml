@@ -80,6 +80,7 @@ app:
         '[publicTemplateSearch]': ${APP_CACHE_PUBLIC_TEMPLATE_SEARCH_TTL_SECONDS:300}
         '[publicTemplateDetail]': ${APP_CACHE_PUBLIC_TEMPLATE_DETAIL_TTL_SECONDS:300}
         '[homeSummary]': ${APP_CACHE_HOME_SUMMARY_TTL_SECONDS:60}
+        '[homeAiMatch]': ${APP_CACHE_HOME_AI_MATCH_TTL_SECONDS:1800}
   jwt:
     secret: ${JWT_SECRET}
     access-token-expiration-ms: ${JWT_ACCESS_TOKEN_EXPIRATION_MS:900000}
@@ -138,6 +139,14 @@ app:
     thinking-level: ${AGENT_THINKING_LEVEL:low}
     max-history-messages: ${AGENT_MAX_HISTORY_MESSAGES:10}
     answer-max-tokens: ${AGENT_ANSWER_MAX_TOKENS:1500}
+  home:
+    ai:
+      # Gemini chấm lại top việc phù hợp theo CV (featured-jobs?ai=true); lỗi/quá giờ thì trả xếp hạng theo luật
+      enabled: ${HOME_AI_ENABLED:true}
+      pool-size: ${HOME_AI_POOL_SIZE:20}
+      ai-weight: ${HOME_AI_WEIGHT:0.6}
+      timeout: ${HOME_AI_TIMEOUT:25s}
+      thinking-level: ${HOME_AI_THINKING_LEVEL:low}
   interview:
     min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:15}
     max-schedule-days: ${APP_INTERVIEW_MAX_SCHEDULE_DAYS:60}
