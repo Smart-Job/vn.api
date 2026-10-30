@@ -64,6 +64,7 @@ Toàn bộ nhóm này yêu cầu role `JOB_SEEKER`; `id` trên URL là ID CV c�
 | `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác; tính vào giới hạn 20 CV. |
 | `DELETE` | `/resumes/{id}` | Không có | Không có `data` | Xóa mềm CV. Nếu xóa CV chính, chọn CV còn lại làm CV chính. |
 | `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Ghi đè toàn bộ nội dung và HTML CV. |
+| `POST` | `/resumes/parse` | `multipart/form-data`, part `file` | `ResumeDraftResponse` | Đọc file CV có sẵn (PDF/DOCX) bằng AI thành bản nháp nội dung để đổ vào editor. Không lưu gì. Xem mục “Tạo CV từ file có sẵn”. |
 
 ### Body của nhóm CV
 
@@ -166,6 +167,47 @@ Ngày trong các dòng nội dung nhận `YYYY`, `YYYY-MM` hoặc `YYYY-MM-DD`; 
 
 Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `trim` khi ghi database. Nhóm `sectionItems` có `items: []` không tạo dòng trong bảng con, nên nhóm rỗng đó sẽ không xuất hiện khi đọc lại CV.
 
+### Tạo CV từ file có sẵn
+
+Luồng phía backend: file → lấy text (PDF đọc ngay trong backend bằng PDFBox; DOCX qua core-ai `file/read`) → Gemini trích xuất JSON → backend chuẩn hóa → trả bản nháp. PDF không đi qua core-ai vì core-ai làm rơi một số dòng của CV xuất từ TopCV. Một lần gọi mất khoảng 10–30 giây; FE nên hiện trạng thái “Đang đọc CV…”.
+
+Luồng FE:
+
+1. Người dùng chọn file. FE gọi `POST /resumes/parse` (part `file`, chỉ nhận `.pdf`/`.docx`, tối đa 5MB).
+2. Tạo CV mới bằng `POST /resumes` (hoặc mở CV đang có).
+3. Đổ `data` của bước 1 vào state editor, thay cho `profile` và các mảng nội dung. Người dùng xem và sửa lại.
+4. FE dựng `html` từ state như bình thường rồi lưu bằng `PUT /resumes/{id}`.
+
+```http
+POST /api/v1/resumes/parse
+Content-Type: multipart/form-data; boundary=...
+
+file=<cv.pdf>
+```
+
+```json
+{
+  "data": {
+    "profile": {"fullName":"BÙI DUY TÙNG","headline":"Java Back-End Developer","avatarFileId":null,"email":"tungbd2004@gmail.com","phone":"0362605011","dateOfBirth":"2004-02-11","genderText":null,"locationText":"Hà Nội","addressDetail":"Chùa Láng, Láng Thượng, Đống Đa, Hà Nội","summary":"- Mục tiêu ngắn hạn: ...\n- Mục tiêu dài hạn: ..."},
+    "links": [{"id":null,"label":"GitHub","url":"https://github.com/tungbd2004"}],
+    "experiences": [{"id":null,"companyName":"Techmely Team","position":"Backend Developer","startDate":"2024-12-11","endDate":null,"current":true,"description":"- Tham gia phát triển backend dự án Ant-Okrs\n- Làm việc nhóm với Git"}],
+    "educations": [{"id":null,"schoolName":"Học viện Công nghệ Bưu Chính Viễn Thông","major":"Công nghệ phần mềm","degreeName":null,"gpa":3.2,"gpaScale":4,"startDate":"2022","endDate":null,"current":true,"description":null}],
+    "skills": [{"id":null,"name":"Java"},{"id":null,"name":"Spring boot"}],
+    "projects": [{"id":null,"name":"Book Shop API","role":null,"url":"https://github.com/tungbd2004/Book-shop-backend","startDate":null,"endDate":null,"current":false,"description":"- Xây dựng Authentication & Authorization (Spring Security, JWT)"}],
+    "certificates": [],
+    "languages": [{"id":null,"languageName":"Tiếng anh","proficiencyText":null,"certificateName":"TOEIC","score":"840"}],
+    "sectionItems": []
+  },
+  "message": "Đọc CV thành công",
+  "statusCode": 200,
+  "success": true
+}
+```
+
+Bản nháp có cùng dạng với `UpdateResumeRequest` nhưng không có `html` và `templateRevisionId`. Mọi `id` là `null`, `avatarFileId` luôn là `null`. Backend đã chuẩn hóa dữ liệu theo đúng luật lưu: cắt độ dài, ngày về `YYYY`/`YYYY-MM`/`YYYY-MM-DD`, bỏ email/điện thoại/URL sai, GPA chỉ giữ thang 4 hoặc 10, giới hạn số dòng mỗi mục, `sectionItems` chỉ có các mã `GENERIC`. Dòng thiếu tên chính (tên công ty, tên trường, tên dự án…) bị bỏ. Trường bắt buộc khác mà CV không có (ví dụ `profile.fullName`, `experiences[].position`) để `null`; FE cần bắt người dùng điền trước khi lưu. `description` là văn bản thường, mỗi ý một dòng bắt đầu bằng `- `, giữ đủ các ý của CV. `position`/`role` lấy đúng chữ trong CV (ví dụ “Thành viên”), AI không tự đặt chức danh. Ghi chú học vấn không có trường riêng (ví dụ ngày chốt GPA) nằm trong `educations[].description`. `skills` chỉ gồm tên kỹ năng ngắn (tối đa khoảng 4 từ): kỹ năng chuyên môn giữ đúng chữ CV, danh sách như “Docker, Redis” tách thành từng kỹ năng; kỹ năng mềm viết thành câu được rút về tên, ví dụ “Khả năng thuyết trình tốt, có thể giao tiếp trước đám đông” thành “Thuyết trình” và “Giao tiếp trước đám đông”.
+
+AI có thể đọc sai, nên luôn cho người dùng xem lại trước khi lưu. File ảnh hoặc PDF scan không có chữ thì trả `400 RESUME_PARSE_UNREADABLE`.
+
 ## 4. API file dùng cùng CV
 
 Các API này thuộc module `file`, nhưng frontend CV dùng để lấy `avatarFileId` và `thumbnailFileId`:
@@ -184,5 +226,7 @@ Các API này thuộc module `file`, nhưng frontend CV dùng để lấy `avata
 | `401` / `403` | Chưa đăng nhập hoặc thiếu role/quyền của nhóm API. |
 | `404` | CV không thuộc người gọi hoặc template không tồn tại ở các thao tác quản trị. |
 | `409` | Tạo template có `code` trùng. |
+| `400` (`/resumes/parse`) | `FILE_REQUIRED`, `FILE_TYPE_INVALID` (không phải PDF/DOCX thật), `FILE_SIZE_EXCEEDED` (quá 5MB), `RESUME_PARSE_UNREADABLE` (file hỏng, ảnh scan, không có chữ). |
+| `503` (`/resumes/parse`) | `RESUME_PARSE_UNAVAILABLE`: core-ai/Gemini lỗi, quá giờ hoặc chưa cấu hình `LLM_BASE_URL`/`LLM_API_KEY`. |
 
 Các trường `message` và `errors` trong body lỗi do `GlobalExceptionHandler` và hệ thống i18n chung tạo ra.

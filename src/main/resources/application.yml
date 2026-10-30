@@ -139,6 +139,14 @@ app:
     thinking-level: ${AGENT_THINKING_LEVEL:low}
     max-history-messages: ${AGENT_MAX_HISTORY_MESSAGES:10}
     answer-max-tokens: ${AGENT_ANSWER_MAX_TOKENS:1500}
+  resume:
+    parse:
+      # Upload CV -> text (PDF: PDFBox trong backend; DOCX: core-ai file/read cùng host app.llm.base-url) -> Gemini -> bản nháp CV, không lưu gì
+      enabled: ${RESUME_PARSE_ENABLED:true}
+      file-read-path: ${RESUME_PARSE_FILE_READ_PATH:/api/core-ai/file/read}
+      file-read-timeout: ${RESUME_PARSE_FILE_READ_TIMEOUT:30s}
+      max-file-size: ${RESUME_PARSE_MAX_FILE_SIZE:5242880}
+      thinking-level: ${RESUME_PARSE_THINKING_LEVEL:low}
   home:
     ai:
       # Gemini chấm lại top việc phù hợp theo CV (featured-jobs?ai=true); lỗi/quá giờ thì trả xếp hạng theo luật
