@@ -14,7 +14,6 @@ import org.backend.support.model.SupportTypes.*;
 import org.backend.support.repository.SupportRepository;
 import org.backend.support.security.SupportAccessPolicy;
 import org.backend.support.service.SupportService;
-import org.backend.support.realtime.SupportChangePublisher;
 import org.backend.user.enums.UserRole;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -45,8 +44,6 @@ class SupportPostgresIntegrationTest {
     static DriverManagerDataSource source;
     static JpaTransactionManager manager;
     static ObjectMapper json;
-    static final List<SupportChangePublisher.CommittedChange> committedChanges=new CopyOnWriteArrayList<>();
-    static SupportChangePublisher changes;
     static String fixtureJdbcUrl;
     @BeforeAll static void setUpDatabase() throws Exception {
         String url=System.getProperty("support.test.jdbc-url","");
@@ -80,8 +77,7 @@ class SupportPostgresIntegrationTest {
         manager=new JpaTransactionManager(Objects.requireNonNull(factory.getObject()));
         json=new ObjectMapper().registerModule(new JavaTimeModule()).disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         repository=new SupportRepository(new NamedParameterJdbcTemplate(source),json);
-        changes=new SupportChangePublisher(event->committedChanges.add((SupportChangePublisher.CommittedChange)event));
-        service=new SupportService(repository,new SupportAccessPolicy(repository),json,manager,changes);
+        service=new SupportService(repository,new SupportAccessPolicy(repository),json,manager);
     }
     @AfterAll static void close() { if(factory!=null) factory.destroy();SecurityContextHolder.clearContext(); }
     @BeforeEach void fixtures() {
@@ -102,7 +98,6 @@ class SupportPostgresIntegrationTest {
         db.update("UPDATE users SET active=false WHERE id=15");db.update("UPDATE users SET is_deleted=true WHERE id=17");db.update("UPDATE users SET email_verified=false WHERE id=18");
         db.update("INSERT INTO users_roles(user_id,role_id) VALUES(10,1),(11,5),(12,2),(13,4),(14,1),(15,1),(16,3),(17,1),(18,1)");
         SecurityContextHolder.clearContext();
-        committedChanges.clear();
     }
     @AfterEach void clearPrincipal() { SecurityContextHolder.clearContext(); }
     static void as(long actor) {
@@ -278,7 +273,7 @@ class SupportPostgresIntegrationTest {
                 if(lock) reachedLock.countDown();return super.conversation(key,owner,lock);
             }
         };
-        var waitingService=new SupportService(hook,new SupportAccessPolicy(hook),json,manager,changes);
+        var waitingService=new SupportService(hook,new SupportAccessPolicy(hook),json,manager);
         ExecutorService pool=Executors.newSingleThreadExecutor();
         try(Connection blocker=source.getConnection()) {
             blocker.setAutoCommit(false);
@@ -314,43 +309,11 @@ class SupportPostgresIntegrationTest {
         fixtures.add(Map.of("schema","SupportRequesterCommandResult","data",sent));
         Files.writeString(Path.of("target/support-step3-contract-fixtures.json"),json.writeValueAsString(fixtures));
     }
-    @Test void notificationsWaitForTheOuterCommitAndRollbackNeverPublishesAChange() {
-        as(1);
-        var transaction=new org.springframework.transaction.support.TransactionTemplate(manager);
-        transaction.execute(status->{
-            service.requesterCommand(Action.CREATE,null,create(UUID.randomUUID(),"commit ordering"));
-            assertTrue(committedChanges.isEmpty(),"Notification must wait for the database transaction commit");
-            return null;
-        });
-        assertEquals(1,committedChanges.size());assertEquals(SupportChangePublisher.Type.CONVERSATION_CHANGED,committedChanges.getFirst().type());
-        committedChanges.clear();as(2);
-        transaction.execute(status->{
-            service.requesterCommand(Action.CREATE,null,create(UUID.randomUUID(),"outer rollback"));
-            status.setRollbackOnly();return null;
-        });
-        assertTrue(committedChanges.isEmpty());assertEquals(1,rows("support_conversations"));assertEquals(1,rows("support_messages"));
-    }
-    @Test void failingNotificationListenerDoesNotTurnACommittedMessageIntoAnError() {
-        var failing=new SupportChangePublisher(event->{throw new IllegalStateException("fixture unavailable transport");});
-        var sender=new SupportService(repository,new SupportAccessPolicy(repository),json,manager,failing);
-        as(1);var request=create(UUID.randomUUID(),"notification outage");
-        var first=sender.requesterCommand(Action.CREATE,null,request);assertFalse(first.replayed());assertEquals(1,rows("support_messages"));
-        assertTrue(sender.requesterCommand(Action.CREATE,null,request).replayed());assertEquals(1,rows("support_messages"));
-    }
-    @Test void replayDoesNotPublishAnotherChangeAndReadHintsAreScopedToTheReader() {
-        as(1);var request=create(UUID.randomUUID(),"one hint");
-        String id=service.requesterCommand(Action.CREATE,null,request).conversation().id();
-        service.requesterCommand(Action.CREATE,null,request);assertEquals(1,committedChanges.size());
-        as(12);service.markRead(Mode.ADMIN,id,new SupportRequests.ReadState("1"));assertEquals(2,committedChanges.size());
-        var hint=committedChanges.getLast();assertEquals(SupportChangePublisher.Type.READ_STATE_CHANGED,hint.type());assertEquals(12L,hint.readerId());assertEquals(Mode.ADMIN,hint.readerMode());
-        service.markRead(Mode.ADMIN,id,new SupportRequests.ReadState("0"));assertEquals(2,committedChanges.size());
-    }
-    @Test void missedRealtimeHintsAreRecoveredFromThePersistedRestCursorWithoutDuplicates() {
+    @Test void messageHistoryCanBeFetchedByCursorWithoutRealtime() {
         String id=open(1);claim(id,10,0);
-        var disconnected=new SupportService(repository,new SupportAccessPolicy(repository),json,manager,new SupportChangePublisher(event->{}));
         as(1);
-        disconnected.requesterCommand(Action.SEND,id,new SupportRequests.Send(UUID.randomUUID(),1L,"missed notification a"));
-        disconnected.requesterCommand(Action.SEND,id,new SupportRequests.Send(UUID.randomUUID(),1L,"missed notification b"));
+        service.requesterCommand(Action.SEND,id,new SupportRequests.Send(UUID.randomUUID(),1L,"message a"));
+        service.requesterCommand(Action.SEND,id,new SupportRequests.Send(UUID.randomUUID(),1L,"message b"));
         as(10);var recovered=service.messages(Mode.ADMIN,id,null,"1",50);
         assertEquals(List.of("2","3"),recovered.items().stream().map(message->message.seq()).toList());assertFalse(recovered.hasNewer());
         assertTrue(service.messages(Mode.ADMIN,id,null,"3",50).items().isEmpty());assertEquals(3,rows("support_messages"));

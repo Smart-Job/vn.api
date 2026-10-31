@@ -211,8 +211,3 @@ app:
 
 support:
   enabled: ${SUPPORT_ENABLED:false}
-  realtime:
-    enabled: ${SUPPORT_REALTIME_ENABLED:false}
-    allowed-origins: ${SUPPORT_REALTIME_ALLOWED_ORIGINS:}
-    redis-fanout-enabled: ${SUPPORT_REALTIME_REDIS_FANOUT_ENABLED:false}
-    redis-channel: ${SUPPORT_REALTIME_REDIS_CHANNEL:smartjob:support:realtime}

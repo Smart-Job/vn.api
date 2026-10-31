@@ -14,7 +14,6 @@ import org.backend.support.model.SupportModels.*;
 import org.backend.support.model.SupportTypes.*;
 import org.backend.support.repository.SupportRepository;
 import org.backend.support.security.SupportAccessPolicy;
-import org.backend.support.realtime.SupportChangePublisher;
 import org.backend.user.enums.UserRole;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,12 +37,11 @@ public class SupportService {
     private final SupportRepository repository;
     private final SupportAccessPolicy policy;
     private final ObjectMapper json;
-    private final SupportChangePublisher changes;
     private final TransactionTemplate write;
     private final TransactionTemplate read;
 
-    public SupportService(SupportRepository repository,SupportAccessPolicy policy,ObjectMapper json,PlatformTransactionManager transactions,SupportChangePublisher changes) {
-        this.repository=repository;this.policy=policy;this.json=json;this.changes=changes;
+    public SupportService(SupportRepository repository,SupportAccessPolicy policy,ObjectMapper json,PlatformTransactionManager transactions) {
+        this.repository=repository;this.policy=policy;this.json=json;
         write=new TransactionTemplate(transactions);write.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);write.setTimeout(10);
         read=new TransactionTemplate(transactions);read.setReadOnly(true);read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);read.setTimeout(10);
     }
@@ -209,7 +207,6 @@ public class SupportService {
                 repository.updateConversation(c);
                 receipt=new Receipt(actor.id(),command.commandId(),mode.name()+"_"+action.name(),target,hash,c.getId(),savedMessage==null?null:savedMessage.id(),savedEvent==null?null:savedEvent.id(),snapshot(c));
                 repository.insertReceipt(receipt,now);
-                changes.conversationChanged(c, Boolean.TRUE.equals(receipt.snapshot().assignedAdminAvailable()), savedMessage != null);
                 return new CommandOutcome(receipt,savedMessage,savedEvent,actor.id(),false);
             });
         } catch(CannotAcquireLockException|QueryTimeoutException ex) {
@@ -302,9 +299,7 @@ public class SupportService {
         long id=id(conversationId),seq=SupportInput.number(request.lastReadMessageSeq(),true,"lastReadMessageSeq");
         return write.execute(tx->{Account a=policy.actor(mode,null);Conversation c=scoped(id,a,mode,false);
             if(seq>c.getLastMessageSeq()||(seq>0&&!repository.messageSeqExists(id,seq))) throw SupportException.badInput("Mốc đã đọc không thuộc lịch sử của cuộc hỗ trợ");
-            ReadState previous=repository.readStates(List.of(id),a.id(),mode).get(id);
             repository.advanceRead(id,a.id(),seq,Instant.now());ReadState state=repository.readStates(List.of(id),a.id(),mode).get(id);
-            if(state.lastReadMessageSeq()>previous.lastReadMessageSeq()) changes.readStateChanged(c,a.id(),mode);
             return new SupportResponses.ReadState(str(state.lastReadMessageSeq()),state.unreadCount());});
     }
     public PageResponse<SupportResponses.AssigneeOption> assignees(String keyword,int page,int size) {

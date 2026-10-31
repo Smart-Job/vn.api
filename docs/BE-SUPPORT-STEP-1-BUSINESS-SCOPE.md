@@ -8,7 +8,7 @@ Employer hoặc Jobseeker liên hệ bộ phận Admin để được hỗ trợ
 
 Ví dụ: doanh nghiệp hỏi về hồ sơ xác minh, tin bị ẩn hoặc cách sử dụng; ứng viên báo không gửi được đơn hoặc gặp vấn đề với mẫu CV. Nội dung chat chỉ là trao đổi hỗ trợ. Admin vẫn phải dùng API nghiệp vụ và quyền tương ứng khi muốn xử lý công ty/tin/tài khoản; module chat không cấp thêm quyền đó.
 
-V1 gồm tin nhắn chữ, lịch sử, tiếp nhận/phân công, số tin chưa đọc, kết thúc và mở lại cuộc hỗ trợ, gửi khi người nhận không online. Realtime được bổ sung ở bước 4 của lộ trình, sau khi luồng lưu trữ và API cơ bản đã kiểm tra được.
+V1 gồm tin nhắn chữ, lịch sử, tiếp nhận/phân công, số tin chưa đọc, kết thúc và mở lại cuộc hỗ trợ. Chat dùng REST; chưa có kết nối realtime. Nếu muốn cập nhật tin mới, FE tải lại tin nhắn từ server.
 
 Ngoài V1: chat Employer–Jobseeker, chat nhóm, khách chưa đăng nhập, bot AI, ảnh/file/ghi âm, gọi thoại/video, sửa/xóa/thu hồi tin, ghi chú nội bộ riêng, email/SMS/push bên ngoài ứng dụng, tự đóng theo thời gian và cam kết thời gian phản hồi.
 
@@ -86,8 +86,7 @@ Hai Admin nhận đồng thời chỉ có một người thành công; người 
 - “Chưa đọc” tính trên tin của phía còn lại; không đếm tin tự gửi hoặc sự kiện hệ thống. Chỉ tăng mốc đã đọc tới tin thực sự được tải/hiển thị, không đánh dấu các tin mới đến sau đó.
 - Người dùng có mốc đọc riêng. Mỗi Admin có mốc đọc riêng; một Admin đọc không tự đánh dấu đã đọc cho tất cả Admin khác.
 - Khi mở lại cuộc hỗ trợ, giữ lịch sử và mốc đọc đã có. Khi chuyển người phụ trách, Admin mới có thể đọc lại đầy đủ; không giả định người mới đã đọc vì người cũ đã đọc.
-- Hết hạn access token phải ngừng dùng phiên realtime đó; FE làm mới qua luồng Auth hiện có rồi kết nối lại. Không thay chính sách logout/thu hồi phiên của toàn hệ thống trong module này.
-- BE phải kiểm quyền khi đọc/gửi/đăng ký nhận tin và khi phát tin riêng, không dựa vào việc đã vào trang chat một lần. Khi tài khoản/quyền không còn hợp lệ, không tiếp tục phát nội dung riêng cho phiên cũ.
+- BE kiểm quyền khi đọc và gửi tin; không dựa vào việc người dùng đã vào trang chat một lần.
 
 Nếu người yêu cầu bị khóa/xóa sau khi đã mở cuộc hỗ trợ, họ không tiếp tục chat bằng tài khoản đó; Admin vẫn được tra cứu lịch sử theo quyền và kết thúc/phân công xử lý nội bộ, nhưng không gửi thêm câu trả lời chat tới tài khoản không còn hợp lệ. Khi tài khoản được khôi phục, luồng đọc/mở lại tuân theo trạng thái cuộc hỗ trợ đang có.
 
@@ -109,7 +108,7 @@ Cuộc hỗ trợ không tự thay trạng thái xác minh công ty, tin tuyển
 
 ### Có thể xây thành module hỗ trợ riêng
 
-Logic cuộc hỗ trợ/tin nhắn/trạng thái/phân công; kiểm quyền theo cuộc; controller/service/DTO riêng; lưu trữ riêng; thông báo realtime theo người tham gia; test, Swagger và Bruno riêng. Không thêm trường chat vào entity User/Company/Post/Application chỉ để phục vụ hỗ trợ.
+Logic cuộc hỗ trợ/tin nhắn/trạng thái/phân công; kiểm quyền theo cuộc; controller/service/DTO riêng; lưu trữ riêng; test, Swagger và Bruno riêng. Không thêm trường chat vào entity User/Company/Post/Application chỉ để phục vụ hỗ trợ.
 
 Bản demo Admin và màn người dùng giả lập có thể đặt riêng để kiểm tra hai phiên trước khi sửa FE chính. Không tự thêm demo vào commit BE, theo yêu cầu đã chốt của dự án.
 
@@ -121,13 +120,12 @@ Bản demo Admin và màn người dùng giả lập có thể đặt riêng đ�
 
 ### Phải lập kế hoạch phối hợp ở bước sau
 
-- **Cấu hình bảo mật/kết nối WebSocket và origin:** xem cách tích hợp với JWT/SecurityConfig hiện tại; không tự mở rộng đường dẫn công khai hoặc nới bảo vệ để kết nối được.
 - **Permission và cấp quyền:** `PermissionSeedingJob` hiện liệt kê cố định các nhóm quyền, nên việc thêm quyền cần chọn cách đăng ký/khởi tạo rõ ràng. Tạo permission và gán permission cho role hiện có là hai việc riêng; không tự sửa/cấp quyền DB chung.
 - **Migration/lịch sử/phân công/mốc đã đọc:** chốt ở bước 2, thử trên DB riêng. Không chạy migration hoặc ghi vào DB chung chỉ để làm bước thiết kế.
 - **Hai FE Employer/Jobseeker:** người phụ trách cần gắn nút/màn chat, gửi token và xử lý kết nối. Chỉ làm BE Admin không tạo ra được chat hai chiều hoàn chỉnh trên ba web.
-- **Web Admin chính và triển khai:** cần thống nhất màn hỗ trợ, quyền hiển thị, cấu hình proxy WebSocket và số instance BE. Redis đang dùng làm cache không tự cung cấp sẵn cơ chế phát chat giữa nhiều instance.
+- **Web Admin chính và triển khai:** cần thống nhất màn hỗ trợ và quyền hiển thị.
 
-Theo giới hạn người dùng đã đặt: hạng mục cần sửa BE chung hoặc phần của người khác phải được tách ra để phối hợp, không âm thầm làm kèm. Cần xác định rõ những phần này trước khi hứa hoàn thành realtime trên hệ thống thật.
+Theo giới hạn người dùng đã đặt: hạng mục cần sửa BE chung hoặc phần của người khác phải được tách ra để phối hợp, không âm thầm làm kèm.
 
 ## 8. Các tình huống bắt buộc kiểm tra ở bước triển khai
 
@@ -141,7 +139,6 @@ Theo giới hạn người dùng đã đặt: hạng mục cần sửa BE chung 
 8. Đọc lịch sử khi có tin đến đồng thời không đánh dấu nhầm tin chưa hiển thị là đã đọc.
 9. Đóng và gửi cùng lúc, hoặc chuyển người phụ trách và trả lời cùng lúc, không lưu trạng thái/tin trái quy tắc.
 10. Mở lại cần tin mới và không vượt giới hạn một cuộc đang mở; giữ lịch sử quyết định cũ.
-11. Tài khoản/quyền bị thu hồi hoặc token hết hạn không tiếp tục dùng phiên realtime cũ.
 12. Lỗi lưu dữ liệu không báo gửi thành công; retry có kết quả xác định. Nội dung hiển thị dạng text, không chạy HTML/script.
 13. Module hỗ trợ không mở lại các API Admin đã gỡ, không trao quyền đọc CV/đơn và không thay luồng tuyển dụng/xác minh.
 

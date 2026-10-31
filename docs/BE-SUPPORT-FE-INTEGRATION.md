@@ -39,34 +39,17 @@ Admin:
 
 Xem schema request/response và các quyền chi tiết tại Swagger. Response REST dùng envelope chung `{ success, statusCode, message, data }`. Khi gửi lệnh có thay đổi trạng thái hoặc gửi tin, giữ nguyên `commandId` khi retry để BE nhận ra request lặp; dùng `stateVersion` mới nhất theo schema Swagger.
 
-## Nhận cập nhật realtime
+## Làm mới dữ liệu
 
-Mở SSE bằng `fetch` có header Authorization:
+Chat hiện chỉ dùng REST, chưa có kết nối realtime. Sau khi gửi/nhận tin hoặc quay lại tab, FE tải lại danh sách và tin nhắn bằng các API ở trên. Khi màn hình đang mở, FE có thể gọi lại API theo chu kỳ phù hợp; không gọi API quá dày.
 
-- Requester: `GET /api/v1/support/stream`
-- Admin: `GET /api/v1/admin/support/stream`
-- Gửi `Accept: text/event-stream`; không gửi token trong URL.
-- Dùng access token cho đúng role. Cấu hình BE phải cho phép chính xác Origin của từng web FE.
-- Native `EventSource` không gửi được Authorization header theo hợp đồng này; dùng fetch streaming.
-
-FE xử lý event:
-
-- `support.ready`: tải lại summary, danh sách, detail đang mở và các trang message/event còn thiếu.
-- `support.changed`: đây là thông báo cần đồng bộ; tải dữ liệu mới qua REST, không dùng payload để thay toàn bộ trạng thái.
-- Nếu stream đóng, kết nối lại với backoff rồi đồng bộ REST lại. `Last-Event-ID` không phải lịch sử bền vững; message và event có cursor riêng `afterSeq`.
-- Message seq là chuỗi số; đừng ép sang JavaScript `Number` nếu có thể vượt giới hạn an toàn.
-
-## Bật trên môi trường FE kiểm thử
-
-BE cần cấu hình `support.enabled=true`, `support.realtime.enabled=true` và `support.realtime.allowed-origins` chứa chính xác các Origin FE, ví dụ `https://admin.example.com,https://employer.example.com,https://web.example.com`.
-
-Khi có nhiều BE instance, bật thêm `SUPPORT_REALTIME_REDIS_FANOUT_ENABLED=true` và cho mọi instance dùng cùng Redis/channel. Cờ relay mặc định tắt. Swagger Admin là `/v3/api-docs/admin`; các endpoint chỉ xuất hiện khi module support đã được bật.
+Message seq là chuỗi số; đừng ép sang JavaScript `Number` nếu có thể vượt giới hạn an toàn. Swagger Admin là `/v3/api-docs/admin`; endpoint chat chỉ xuất hiện khi `support.enabled=true`.
 
 ## Kiểm tra ghép FE
 
 1. Đăng nhập Admin, Employer và Jobseeker bằng luồng Auth hiện có; không tạo cơ chế login/token riêng cho chat.
-2. Employer hoặc Jobseeker tạo cuộc hỗ trợ; Admin thấy cuộc mới trong queue và nhận `support.changed`.
-3. Admin claim cuộc trước khi reply; requester nhận message và vẫn thấy lịch sử sau khi rời rồi mở lại cuộc trò chuyện.
-4. Thử reconnect SSE, hai Admin cùng mở inbox, quyền thiếu/hết hạn và refresh tab; FE phải lấy lại trạng thái bằng REST.
+2. Employer hoặc Jobseeker tạo cuộc hỗ trợ; Admin tải danh sách để thấy cuộc mới.
+3. Admin xử lý cuộc rồi trả lời; requester tải lại tin nhắn để thấy phản hồi và lịch sử vẫn còn sau khi rời rồi mở lại trang.
+4. Kiểm tra quyền thiếu/hết hạn và refresh tab; FE tải lại trạng thái từ REST.
 
 Bruno hiện ở repo riêng `Smart-Job/Bruno`; repo BE này không chứa collection đó, nên các request support cần được thêm/đối chiếu tại repo Bruno khi có quyền truy cập.

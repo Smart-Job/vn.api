@@ -39,4 +39,3 @@ Các quyền được seed khi app khởi động. `Super Admin` được gán t
 
 - Admin dashboard tổng quan toàn hệ thống.
 - Admin moderation/sửa trạng thái thay user hoặc employer.
-- Chat realtime/socket.

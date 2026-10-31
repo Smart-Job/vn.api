@@ -1,6 +1,6 @@
 # Bước 3 — Module REST hỗ trợ người dùng
 
-Ngày 29/10/2026. Triển khai từ nghiệp vụ bước 1 và thiết kế bước 2. **Đã có source REST và kiểm thử; chưa bật trên DB chung, chưa realtime, chưa tích hợp các FE hoặc push GitHub.**
+Ngày 29/10/2026. Triển khai từ nghiệp vụ bước 1 và thiết kế bước 2. **Chat hiện chỉ có REST; chưa bật trên DB chung hoặc tích hợp FE. Kết nối realtime đã được gỡ khỏi source.**
 
 ## 1. Đã triển khai
 
@@ -41,7 +41,7 @@ Các việc vận hành còn chờ phối hợp trước khi bật môi trườn
 
 1. Chạy migration bằng quy trình deploy đã duyệt trên đúng DB/profile sau khi bảng users/roles/permissions sẵn sàng.
 2. Người quản lý chọn Admin/role nào nhận read/reply/manage và cấp quyền bằng quy trình vận hành đã thống nhất. Định nghĩa permission không đồng nghĩa đã cấp quyền.
-3. Chỉ bật `support.enabled=true` (và `support.realtime.enabled=true` nếu dùng SSE) sau khi schema, quyền và allowlist origin đã được chuẩn bị. Mặc định module vẫn tắt.
+3. Chỉ bật `support.enabled=true` sau khi schema và quyền đã được chuẩn bị. Module REST mặc định vẫn tắt.
 4. Tích hợp FE và xác nhận proxy/giới hạn một instance; relay nhiều instance chưa có.
 
 Chưa coi đây là module chat đã deploy. Khi support tắt, BE vẫn phục vụ 39 API Admin cũ; 12 Admin support REST và 9 requester REST chỉ xuất hiện khi bật module có chủ đích. Không có thao tác cấp quyền hoặc migration nào được chạy lên DB chung.
@@ -77,7 +77,7 @@ Maven test thông thường không có property fixture sẽ bỏ qua riêng 22 
 
 ## 5. Những phần chưa nằm trong bước 3
 
-- WebSocket/STOMP, thông báo sau commit, reconnect/refresh giữa các FE và fan-out nhiều instance: bước 4, chưa có dependency/handshake public nào được thêm.
+- Chat hiện chỉ cập nhật qua REST; không có stream realtime hoặc relay Redis cho chat.
 - FE/demo hai phiên: bước 5; không sửa demo đang mở hoặc FE của người khác.
 - Swagger runtime đủ error/schema/quyền kết hợp và collection Bruno support: bước 6, đồng bộ khi module thật được tích hợp. Các `@Operation` mô tả cơ bản đã có trên controller mới; không sửa contract 39 API đang publish chỉ để ghi trước những route hiện đang tắt.
 - Đăng ký migration/cấp quyền/triển khai/push: cần đúng bước và đúng phạm vi được yêu cầu; chưa thực hiện ở bước 3.

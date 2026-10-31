@@ -10,7 +10,7 @@ Hợp đồng có thể đọc bằng công cụ: [support-api-design.openapi.js
 - Chỉ người yêu cầu sở hữu cuộc hỗ trợ và Admin có quyền đọc được truy cập. Nhân sự cùng công ty không được chia sẻ cuộc chat.
 - Giữ ba trạng thái `OPEN`, `IN_PROGRESS`, `RESOLVED`; một cuộc chưa giải quyết mỗi tài khoản; đúng một Admin phụ trách khi đang xử lý.
 - Dự kiến **5 bảng riêng**, **21 API mới: 9 phía người yêu cầu và 12 phía Admin**. Không cần bảng participants vì V1 chỉ có một chủ cuộc, một người phụ trách và quyền đọc hộp thư theo Admin.
-- Bước 3 làm REST, lưu trữ, phân quyền, cạnh tranh và kiểm thử. Bước 4 thêm thông báo realtime; việc gửi/lấy lịch sử vẫn qua REST để có một luồng lưu tin duy nhất.
+- Bước 3 làm REST, lưu trữ, phân quyền, cạnh tranh và kiểm thử. Chat hiện chỉ dùng REST; realtime không nằm trong phạm vi.
 - `stateVersion` chỉ thay đổi khi trạng thái/phân công đổi. Tin nhắn có `seq` riêng. Như vậy hai bên nhắn qua lại không liên tục làm form quản trị hết hạn.
 - `commandId` chống lặp cho các POST tạo/gửi/chuyển trạng thái. Đánh dấu đã đọc dùng PUT tăng mốc đơn điệu, không cần commandId.
 - Lưu trữ bằng repository SQL/JDBC riêng và model thuần của support; chưa thêm JPA entity vào phần scan chung. Cách này hỗ trợ khóa/partial index PostgreSQL và tắt module khi schema chưa được phép tích hợp, không làm Hibernate validate các bảng support chưa có.
@@ -117,7 +117,7 @@ Index đọc dự kiến: `(requester_id, last_activity_at DESC, id DESC)` cho l
 3. Tìm receipt `(actor, commandId)`. Có cùng fingerprint thì trả kết quả cũ với replayed=true, sau kiểm tra quyền đọc hiện tại và quyền action. Khác fingerprint thì 409 `SUPPORT_COMMAND_REUSED`. Replay không tạo lại tin/event hoặc thực thi lại chuyển trạng thái. Không yêu cầu trạng thái/phân công hiện tại vẫn giống lúc thực thi để nhận kết quả của chính lệnh đã lưu.
 4. Với action trên cuộc có sẵn, khóa row conversation `FOR UPDATE`, kiểm tra lại owner/phân công/trạng thái, eligibility của requester/assignee và expectedStateVersion khi cần.
 5. Tạo/cập nhật bảng support, message/event/receipt trong một transaction; thực thi SQL và kiểm tra constraint trước khi báo thành công. Không gọi dịch vụ email, mạng hoặc đợi broker trong lúc giữ khóa.
-6. Commit rồi mới thông báo. Bước 3 chưa cần broker hoặc WebSocket. Nếu vi phạm unique do tranh chấp thì rollback toàn bộ, ánh xạ lỗi support cụ thể ở ngoài transaction thất bại; không query tiếp trong transaction PostgreSQL đã lỗi.
+6. Nếu vi phạm unique do tranh chấp thì rollback toàn bộ, ánh xạ lỗi support cụ thể ở ngoài transaction thất bại; không query tiếp trong transaction PostgreSQL đã lỗi.
 
 Actor lock đứng trước conversation lock. Không khóa thêm actor thứ hai khi assign; không khóa nhiều conversation trong một action. Mọi đường ghi message/claim/assign/release/resolve/reopen đều phải dùng cùng conversation lock để cuộc chạy nhiều instance vẫn nhất quán. Read-state chỉ upsert mốc tăng, không khóa ngược actor/conversation sau khi đã giữ read-state row.
 
@@ -271,15 +271,7 @@ Các code dự kiến: `SUPPORT_ACTIVE_EXISTS`, `SUPPORT_STALE_STATE`, `SUPPORT_
 
 Detail có `capabilities` dành riêng người gọi: canSend, canClaim, canRelease, canAssign, canResolve, canReopen. Đây là gợi ý UI, mỗi mutation vẫn kiểm lại. Không trả raw permission list cho requester. canResolve không đồng nghĩa có thể bỏ qua expectedLastMessageSeq.
 
-## 9. Chuẩn bị realtime cho bước 4
-
-Chốt nguyên tắc ở bước 2: chỉ REST lưu/gửi message. Realtime phát thông báo tối thiểu sau commit gồm eventId (UUID), conversationId, stateVersion, lastMessageSeq, lastEventSeq và loại `CONVERSATION_CHANGED`/`READ_STATE_CHANGED`; không chứa text, subject hoặc thông tin cá nhân. FE nhận thông báo rồi gọi REST đã kiểm quyền để lấy phần thiếu.
-
-Thông báo là best-effort: sau commit mà process chết trước khi phát thì lịch sử vẫn đúng. FE bắt kịp khi reconnect và có cơ chế refresh REST định kỳ lúc màn chat mở (dự kiến 10 giây) để xử lý sự kiện bị lỡ. Không quảng cáo WebSocket là đảm bảo giao đúng một lần. Khi cần giao sự kiện bền vững/multi-instance sẽ thiết kế outbox/relay hoặc broker ở bước 4; **chưa thêm bảng thứ sáu/dependency này trong bước 3**.
-
-Không có topic công khai của từng conversationId cho ai cũng subscribe. Chỉ principal được kiểm tra mới nhận thông báo riêng; phiên hết hạn/mất quyền phải dừng nhận. Transport/handshake/JWT/origin/proxy và fan-out giữa instance là điểm tích hợp phải chốt riêng ở bước 4. Không mở public handshake hoặc gửi token qua query string để "chạy cho được" trong bước 3.
-
-## 10. Phạm vi file cho bước 3 và điểm phối hợp
+## 9. Phạm vi file cho bước 3 và điểm phối hợp
 
 ### Có thể thêm riêng, không sửa code nghiệp vụ khác
 
@@ -294,13 +286,13 @@ Không có topic công khai của từng conversationId cho ai cũng subscribe. 
 1. **Đăng ký schema:** `src/main/resources/db/changelog/db.changelog-master.yaml` cần include changelog support theo thứ tự users tồn tại trước. Không sửa checksum/migration business/admin cũ. Chỉ chạy migration thật khi được thống nhất môi trường/backup/triển khai; bước 2 không chạy.
 2. **Tạo/cấp quyền:** ưu tiên migration dữ liệu riêng trong changelog support, idempotent tạo đúng 3 permission nếu chưa có, không gán role tự động. Phương án này tránh sửa `PermissionSeedingJob`. Người quản lý chỉ định role/Admin nào nhận quyền bằng quy trình vận hành đã duyệt; không thêm lại API role CRUD. Nếu nhóm muốn seeder quản lý quyền thì việc thêm SupportPermission vào `PermissionSeedingJob` là thay đổi chung phải phối hợp.
 3. **Swagger/test hợp đồng Admin:** group Admin chạy thật sẽ bao gồm 12 endpoint mới. Các test hiện có đăng ký tập controller cũ riêng có thể vẫn phải giữ kiểm tra 39 endpoint cũ; không thay số 39 thành 51 một cách máy móc. Thêm test support đủ actor/quyền kết hợp; có kiểm tra ứng dụng tích hợp cho 51 Admin endpoint khi module bật. `docs/admin-api-contract.json`, README và Bruno cần được cập nhật theo trạng thái triển khai, không coi file thiết kế này là hợp đồng đang chạy.
-4. **Security/WebSocket:** REST bước 3 dùng security hiện tại + policy riêng, không cần nới `SecurityConfig`/`WebConfig`/JWT. Bước 4 có thể cần cấu hình handshake/transport/dependency trong pom và proxy; các file chung này chưa được phép sửa kèm. Khi chưa phối hợp, hoàn thành REST riêng và ghi rõ realtime còn chờ.
+4. **Security:** REST dùng security hiện tại và policy riêng; không cần nới `SecurityConfig`/`WebConfig`/JWT.
 5. **Hai FE và Admin FE:** controller requester là code mới thuộc support, nhưng nút/màn trên Employer/Jobseeker phải do phần tích hợp được thống nhất thực hiện. Không sửa controller/domain User/Company/Post/Application/Resume hiện có để chèn chat.
 6. **Thu hồi quyền tuyệt đối:** nếu cần chặn cả request đang thực hiện đồng thời với việc thu hồi quyền, phải chốt cơ chế chung như mục 4; chưa có cam kết này chỉ từ refresh JWT/request.
 
-Trong bước 3, hạng mục nào cần đổi file chung nói trên mà chưa được phép thì để chờ và tiếp tục phần module riêng. Không tuyên bố chat production hoàn chỉnh khi schema/quyền/FE/realtime chưa tích hợp.
+Trong bước 3, hạng mục nào cần đổi file chung nói trên mà chưa được phép thì để chờ và tiếp tục phần module riêng. Không tuyên bố chat production hoàn chỉnh khi schema/quyền/FE chưa tích hợp.
 
-## 11. Bộ tình huống kiểm thử cần có khi triển khai
+## 10. Bộ tình huống kiểm thử cần có khi triển khai
 
 1. Tạo và mở lại song song ở hai tab: một ACTIVE, không mất draft; thất bại rollback không để cuộc rỗng thiếu tin đầu.
 2. Hai Admin claim: một thành công, bên thua 409, không có hai assignee/event thành công.
