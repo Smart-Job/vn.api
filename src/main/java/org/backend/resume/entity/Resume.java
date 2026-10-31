@@ -78,4 +78,8 @@ public class Resume extends SoftDeleteEntity {
 
     @Column(columnDefinition = "TEXT")
     private String summary;
+
+    /** Uploaded file this resume was imported from (private resume-source file); null for builder resumes. */
+    @Column(name = "source_file_id")
+    private Long sourceFileId;
 }

@@ -71,3 +71,5 @@ databaseChangeLog:
       file: db/changelog/changes/0036-vip-subscriptions.yaml
   - include:
       file: db/changelog/changes/0037-create-conversations.yaml
+  - include:
+      file: db/changelog/changes/0039-resume-import-source.yaml

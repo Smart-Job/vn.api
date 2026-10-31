@@ -1,9 +1,10 @@
-package org.backend.resume.dto.response;
+package org.backend.resume.service.parse;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import org.backend.resume.dto.ResumeCertificateDto;
+import org.backend.resume.dto.ResumeChildrenDto;
 import org.backend.resume.dto.ResumeEducationDto;
 import org.backend.resume.dto.ResumeExperienceDto;
 import org.backend.resume.dto.ResumeLanguageDto;
@@ -16,14 +17,14 @@ import org.backend.resume.dto.ResumeSkillDto;
 import java.util.List;
 
 /**
- * Resume content read from an uploaded CV, shaped like {@code UpdateResumeRequest} without html and template.
- * Values already fit the save rules, but a required field the CV did not have (e.g. a position) stays null
- * for the user to fill in.
+ * Resume content read from an uploaded CV. Values already fit the save rules, except that a field the CV did
+ * not have stays null: profile.fullName (the import falls back to the account name) and experiences[].position
+ * (the user fills it in before the CV can be saved and used to apply).
  */
 @Getter
 @Builder
 @AllArgsConstructor
-public class ResumeDraftResponse {
+public class ResumeDraft {
 
     private ResumeProfileDto profile;
 
@@ -42,4 +43,9 @@ public class ResumeDraftResponse {
     private List<ResumeLanguageDto> languages;
 
     private List<ResumeSectionGroupDto> sectionItems;
+
+    public ResumeChildrenDto children() {
+        return new ResumeChildrenDto(links, experiences, educations, skills, projects, certificates, languages,
+                sectionItems);
+    }
 }

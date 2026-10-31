@@ -4,10 +4,14 @@ import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.*;
 import org.backend.resume.entity.Resume;
 import org.backend.common.response.PageResponse;
+import org.backend.resume.service.parse.ResumeDraft;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface ResumeService {
     PageResponse<ResumeSummaryResponse> search(ResumeFilterRequest request);
     ResumeDetailResponse create(CreateResumeRequest request);
+    void ensureCapacity();
+    ResumeDetailResponse createFromDraft(String title, ResumeDraft draft, MultipartFile sourceFile);
     ResumeDetailResponse get(Long id);
     ResumeDetailResponse update(Long id, UpdateResumeRequest request);
     ResumeDetailResponse rename(Long id, RenameResumeRequest request);

@@ -172,7 +172,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
-        if (file.getType() != FileType.RESUME_AVATAR && isPublicImage(file)) {
+        if (!FileType.isPrivateFile(file.getType()) && isPublicImage(file)) {
             return;
         }
         User currentUser = userService.getCurrentUserLogin();
@@ -180,7 +180,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
             adminFileAccessPolicy.ensureAllowed(currentUser, file);
             return;
         }
-        if (file.getType() == FileType.RESUME_AVATAR) {
+        if (FileType.isPrivateFile(file.getType())) {
             if (!currentUser.getId().equals(file.getOwnerUserId())) {
                 throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
             }
@@ -229,6 +229,9 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
         String extension = FileUtil.extensionOf(file.getOriginalFilename());
         if (fileType == FileType.RESUME_AVATAR && !Set.of("jpg", "jpeg", "png").contains(extension)) {
+            throw new BadRequestException(ErrorMessage.FILE_TYPE_INVALID);
+        }
+        if (fileType == FileType.RESUME_SOURCE && !Set.of("pdf", "docx").contains(extension)) {
             throw new BadRequestException(ErrorMessage.FILE_TYPE_INVALID);
         }
         boolean isVideo = FileUtil.isVideoExtension(extension, fileStorageProperties.getAllowedVideoExtensions());

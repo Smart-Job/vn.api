@@ -1,6 +1,10 @@
 package org.backend.resume.service;
 
+import org.backend.common.exception.BadRequestException;
+import org.backend.file.dto.response.FileResponse;
+import org.backend.file.entity.CommonFile;
 import org.backend.file.repository.CommonFileRepository;
+import org.backend.file.service.CommonFileService;
 import org.backend.resume.dto.ResumeChildrenDto;
 import org.backend.resume.dto.*;
 import org.backend.resume.dto.request.UpdateResumeRequest;
@@ -10,6 +14,7 @@ import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
 import org.backend.resume.repository.*;
 import org.backend.resume.service.impl.ResumeServiceImpl;
+import org.backend.resume.service.parse.ResumeDraft;
 import org.backend.user.entity.User;
 import org.backend.user.repository.UserRepository;
 import org.backend.user.service.UserService;
@@ -18,6 +23,7 @@ import org.mockito.InOrder;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,6 +32,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -36,8 +43,11 @@ class ResumeServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final UserService users = mock(UserService.class);
     private final ResumeChildStore children = mock(ResumeChildStore.class);
-    private final ResumeService service = new ResumeServiceImpl(resumes, mock(ResumeTemplateRepository.class),
-            revisions, mock(CommonFileRepository.class), userRepository, users, children);
+    private final ResumeTemplateRepository templates = mock(ResumeTemplateRepository.class);
+    private final CommonFileRepository fileRepository = mock(CommonFileRepository.class);
+    private final CommonFileService files = mock(CommonFileService.class);
+    private final ResumeService service = new ResumeServiceImpl(resumes, templates,
+            revisions, fileRepository, userRepository, users, children, files);
     private final User user = User.builder().id(7L).build();
 
     @Test
@@ -90,6 +100,59 @@ class ResumeServiceTest {
         order.verify(children).deleteAll(9L);
         order.verify(children).saveAll(eq(9L), same(request));
         verify(resumes, never()).save(any());
+    }
+
+    @Test
+    void updateRejectsAnExperienceWithoutPosition() {
+        ResumeTemplate template = ResumeTemplate.builder().code("basic").active(true).build();
+        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).template(template).build();
+        Resume resume = Resume.builder().id(9L).user(user).templateRevision(revision).build();
+        when(users.getCurrentUserLogin()).thenReturn(user);
+        when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(resume));
+        when(revisions.findById(3L)).thenReturn(Optional.of(revision));
+        UpdateResumeRequest request = new UpdateResumeRequest(3L, "<main></main>",
+                new ResumeProfileDto("A", null, null, null, null, null, null, null, null, null), null,
+                List.of(new ResumeExperienceDto(null, "Techmely Team", " ", "2024-12", null, true, null)),
+                null, null, null, null, null, null);
+
+        assertThrows(BadRequestException.class, () -> service.update(9L, request));
+        verify(children, never()).saveAll(any(), any(UpdateResumeRequest.class));
+    }
+
+    @Test
+    void createFromDraftSavesContentWithoutHtmlAndKeepsTheSourceFile() {
+        User owner = User.builder().id(7L).fullName("Bui Duy Tung").email("tung@example.com").build();
+        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();
+        ResumeTemplate basic = ResumeTemplate.builder().code("basic").active(true).currentRevision(revision).build();
+        MockMultipartFile upload = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF".getBytes());
+        CommonFile stored = CommonFile.builder().id(55L).fileName("cv.pdf").build();
+        ResumeDraft draft = ResumeDraft.builder()
+                .profile(new ResumeProfileDto(null, "Java Back-End Developer", null, null, "0362605011",
+                        "2004-02-11", null, "Hà Nội", null, null))
+                .experiences(List.of(new ResumeExperienceDto(null, "Techmely Team", null, "2024-12-11", null, true, null)))
+                .build();
+        when(users.getCurrentUserLogin()).thenReturn(owner);
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
+        when(templates.findByCode("basic")).thenReturn(Optional.of(basic));
+        when(files.uploadFile(upload, "resume-source")).thenReturn(stored);
+        when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
+            Resume saved = invocation.getArgument(0);
+            saved.setId(12L);
+            return saved;
+        });
+        when(children.loadAll(12L)).thenReturn(emptyChildren());
+        when(fileRepository.findById(55L)).thenReturn(Optional.of(stored));
+        when(files.toFileResponse(stored)).thenReturn(FileResponse.builder().id(55L).fileName("cv.pdf").build());
+
+        var response = service.createFromDraft("BUI-DUY-TUNG-TopCV", draft, upload);
+
+        verify(resumes).save(argThat(resume -> resume.getHtml() == null && resume.getSourceFileId() == 55L
+                && "Bui Duy Tung".equals(resume.getFullName()) && "tung@example.com".equals(resume.getEmail())
+                && "0362605011".equals(resume.getPhone()) && "2004-02-11".equals(String.valueOf(resume.getDateOfBirth()))
+                && "BUI-DUY-TUNG-TopCV".equals(resume.getTitle()) && resume.isPrimary()));
+        verify(children).saveAll(eq(12L), any(ResumeChildrenDto.class));
+        assertEquals(55L, response.getSourceFile().getId());
+        assertNull(response.getVersion().getHtml());
     }
 
     @Test

@@ -6,9 +6,8 @@ import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.ResumeDetailResponse;
-import org.backend.resume.dto.response.ResumeDraftResponse;
 import org.backend.resume.dto.response.ResumeSummaryResponse;
-import org.backend.resume.service.ResumeParseService;
+import org.backend.resume.service.ResumeImportService;
 import org.backend.resume.service.ResumeService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasRole('JOB_SEEKER')")
 public class ResumeController {
     private final ResumeService service;
-    private final ResumeParseService parseService;
+    private final ResumeImportService importService;
 
     @PostMapping("/search")
     public ResponseEntity<ApiResponse<PageResponse<ResumeSummaryResponse>>> search(
@@ -30,10 +29,10 @@ public class ResumeController {
         return ResponseEntity.ok(ApiResponse.success(service.search(request), "RESUME_LIST_SUCCESS"));
     }
 
-    /** Reads an uploaded CV (PDF/DOCX) into a draft for the builder; nothing is saved. */
-    @PostMapping(value = "/parse", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<ResumeDraftResponse>> parse(@RequestPart("file") MultipartFile file) {
-        return ResponseEntity.ok(ApiResponse.success(parseService.parse(file), "RESUME_PARSE_SUCCESS"));
+    /** Creates a resume from an uploaded CV (PDF/DOCX) read by AI, keeping the file; html stays null until saved. */
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ResumeDetailResponse>> importFile(@RequestPart("file") MultipartFile file) {
+        return ResponseEntity.ok(ApiResponse.success(importService.importFile(file), "RESUME_IMPORT_SUCCESS"));
     }
 
     @PostMapping

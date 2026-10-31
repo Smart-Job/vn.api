@@ -9,8 +9,8 @@ import java.time.Duration;
 import java.util.Set;
 
 /**
- * Upload a CV file and get a draft resume back. PDF text is read locally with PDFBox, DOCX through core-ai;
- * Gemini (through the agent's LlmClient) turns the text into the resume fields. Nothing is saved.
+ * Reading an uploaded CV for POST /resumes/import. PDF text is read locally with PDFBox, DOCX through core-ai;
+ * Gemini (through the agent's LlmClient) turns the text into the resume fields.
  */
 @Getter
 @Setter

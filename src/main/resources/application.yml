@@ -141,7 +141,7 @@ app:
     answer-max-tokens: ${AGENT_ANSWER_MAX_TOKENS:1500}
   resume:
     parse:
-      # Upload CV -> text (PDF: PDFBox trong backend; DOCX: core-ai file/read cùng host app.llm.base-url) -> Gemini -> bản nháp CV, không lưu gì
+      # POST /resumes/import: text (PDF: PDFBox trong backend; DOCX: core-ai file/read cùng host app.llm.base-url) -> Gemini -> tạo CV + lưu file gốc
       enabled: ${RESUME_PARSE_ENABLED:true}
       file-read-path: ${RESUME_PARSE_FILE_READ_PATH:/api/core-ai/file/read}
       file-read-timeout: ${RESUME_PARSE_FILE_READ_TIMEOUT:30s}

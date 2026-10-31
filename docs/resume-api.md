@@ -64,7 +64,7 @@ Toàn bộ nhóm này yêu cầu role `JOB_SEEKER`; `id` trên URL là ID CV c�
 | `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác; tính vào giới hạn 20 CV. |
 | `DELETE` | `/resumes/{id}` | Không có | Không có `data` | Xóa mềm CV. Nếu xóa CV chính, chọn CV còn lại làm CV chính. |
 | `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Ghi đè toàn bộ nội dung và HTML CV. |
-| `POST` | `/resumes/parse` | `multipart/form-data`, part `file` | `ResumeDraftResponse` | Đọc file CV có sẵn (PDF/DOCX) bằng AI thành bản nháp nội dung để đổ vào editor. Không lưu gì. Xem mục “Tạo CV từ file có sẵn”. |
+| `POST` | `/resumes/import` | `multipart/form-data`, part `file` | `ResumeDetailResponse` | Tạo CV mới từ file CV có sẵn (PDF/DOCX) do AI đọc, lưu kèm file gốc. CV có `html = null` nên phải mở editor và lưu trước khi ứng tuyển. Xem mục “Tạo CV từ file có sẵn”. |
 
 ### Body của nhóm CV
 
@@ -169,44 +169,66 @@ Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `tri
 
 ### Tạo CV từ file có sẵn
 
-Luồng phía backend: file → lấy text (PDF đọc ngay trong backend bằng PDFBox; DOCX qua core-ai `file/read`) → Gemini trích xuất JSON → backend chuẩn hóa → trả bản nháp. PDF không đi qua core-ai vì core-ai làm rơi một số dòng của CV xuất từ TopCV. Một lần gọi mất khoảng 10–30 giây; FE nên hiện trạng thái “Đang đọc CV…”.
+Luồng phía backend:
+
+1. Kiểm tra còn chỗ (tối đa 20 CV). Hết chỗ thì trả `RESUME_LIMIT_EXCEEDED` ngay, không gọi AI.
+2. Kiểm tra file: chỉ `.pdf`/`.docx` thật (đọc byte đầu file), tối đa 5MB.
+3. Lấy text: PDF đọc ngay trong backend bằng PDFBox; DOCX qua core-ai `file/read`. PDF không đi qua core-ai vì core-ai làm rơi một số dòng của CV xuất từ TopCV.
+4. Gemini trích xuất JSON, backend chuẩn hóa theo luật lưu CV. Bước này mất khoảng 8–30 giây; FE nên hiện trạng thái “Đang đọc CV…”.
+5. Trong một transaction ngắn: lưu file gốc (loại `resume-source`, riêng tư), tạo CV với template `basic`, tên CV là tên file bỏ đuôi, đổ nội dung đã đọc, `html = null`.
 
 Luồng FE:
 
-1. Người dùng chọn file. FE gọi `POST /resumes/parse` (part `file`, chỉ nhận `.pdf`/`.docx`, tối đa 5MB).
-2. Tạo CV mới bằng `POST /resumes` (hoặc mở CV đang có).
-3. Đổ `data` của bước 1 vào state editor, thay cho `profile` và các mảng nội dung. Người dùng xem và sửa lại.
-4. FE dựng `html` từ state như bình thường rồi lưu bằng `PUT /resumes/{id}`.
+1. Người dùng chọn file. FE gọi `POST /resumes/import` (part `file`).
+2. Response là CV vừa tạo, giống `POST /resumes`: `version.html = null`, `version.templateHtml` là bố cục mẫu, nhưng `profile` và các mảng nội dung đã có dữ liệu. FE mở editor như với CV mới tạo và báo người dùng kiểm tra lại.
+3. Người dùng sửa, FE dựng `html` rồi lưu bằng `PUT /resumes/{id}` như bình thường.
+4. `sourceFile` là file gốc người dùng đã upload, dùng để xem/tải lại qua `GET /files/{sourceFile.id}/download`. Đây là file để đối chiếu, không phải CV: sau khi sửa trong editor, nội dung CV có thể khác file này.
+
+CV import **chưa nộp đơn được** cho đến khi lưu lần đầu bằng `PUT` (ứng tuyển trả `APPLICATION_RESUME_NOT_READY` khi `html` còn `null`). Đây là chủ ý, để người dùng xem lại kết quả AI trước khi gửi nhà tuyển dụng.
 
 ```http
-POST /api/v1/resumes/parse
+POST /api/v1/resumes/import
 Content-Type: multipart/form-data; boundary=...
 
-file=<cv.pdf>
+file=<BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf>
 ```
 
 ```json
 {
   "data": {
-    "profile": {"fullName":"BÙI DUY TÙNG","headline":"Java Back-End Developer","avatarFileId":null,"email":"tungbd2004@gmail.com","phone":"0362605011","dateOfBirth":"2004-02-11","genderText":null,"locationText":"Hà Nội","addressDetail":"Chùa Láng, Láng Thượng, Đống Đa, Hà Nội","summary":"- Mục tiêu ngắn hạn: ...\n- Mục tiêu dài hạn: ..."},
-    "links": [{"id":null,"label":"GitHub","url":"https://github.com/tungbd2004"}],
-    "experiences": [{"id":null,"companyName":"Techmely Team","position":"Backend Developer","startDate":"2024-12-11","endDate":null,"current":true,"description":"- Tham gia phát triển backend dự án Ant-Okrs\n- Làm việc nhóm với Git"}],
-    "educations": [{"id":null,"schoolName":"Học viện Công nghệ Bưu Chính Viễn Thông","major":"Công nghệ phần mềm","degreeName":null,"gpa":3.2,"gpaScale":4,"startDate":"2022","endDate":null,"current":true,"description":null}],
-    "skills": [{"id":null,"name":"Java"},{"id":null,"name":"Spring boot"}],
-    "projects": [{"id":null,"name":"Book Shop API","role":null,"url":"https://github.com/tungbd2004/Book-shop-backend","startDate":null,"endDate":null,"current":false,"description":"- Xây dựng Authentication & Authorization (Spring Security, JWT)"}],
-    "certificates": [],
-    "languages": [{"id":null,"languageName":"Tiếng anh","proficiencyText":null,"certificateName":"TOEIC","score":"840"}],
-    "sectionItems": []
+    "id": 5,
+    "title": "BUI-DUY-TUNG-TopCV.vn-301026.231511",
+    "primary": false,
+    "createdAt": "2026-10-31T02:03:05Z",
+    "lastSavedAt": "2026-10-31T02:03:05Z",
+    "version": {
+      "templateRevisionId": 2,
+      "html": null,
+      "templateHtml": "<div class=\"cv-page\" data-cv-format=\"1\">...</div>",
+      "profile": {"fullName":"BÙI DUY TÙNG","headline":"Java Back-End Developer","email":"tungbd2004@gmail.com","phone":"0362605011","dateOfBirth":"2004-02-11","locationText":"Hà Nội","addressDetail":"Chùa Láng, Láng Thượng, Đống Đa, Hà Nội","summary":"- Mục tiêu ngắn hạn: ...\n- Mục tiêu dài hạn: ..."},
+      "links": [{"id":31,"label":"GitHub","url":"https://github.com/tungbd2004"}],
+      "experiences": [{"id":40,"companyName":"Techmely Team","position":"Thành viên","startDate":"2024-12-11","endDate":null,"current":true,"description":"- Tham gia phát triển backend dự án Ant- Okrs về Objecive và KeyResult.\n- Hỗ trợ fix bug và cải thiện hiệu năng API."}],
+      "educations": [{"id":12,"schoolName":"Học viện Công nghệ Bưu Chính Viễn Thông","major":"Công nghệ phần mềm","gpa":3.2,"gpaScale":4,"startDate":"2022","current":true,"description":"- GPA: 3.2/4.0 (21/09/2025)"}],
+      "skills": [{"id":100,"name":"Java"},{"id":101,"name":"Spring boot"},{"id":102,"name":"Thuyết trình"}],
+      "projects": [{"id":8,"name":"Book Shop API","role":"Thành viên","url":"https://github.com/tungbd2004/Book-shop-backend","current":false,"description":"- Xây dựng hệ thống Authentication & Authorization (Spring Security, JWT)."}],
+      "certificates": [],
+      "languages": [{"id":6,"languageName":"Tiếng anh","certificateName":"TOEIC","score":"840"}],
+      "sectionItems": [],
+      "sectionDefinitions": [...]
+    },
+    "sourceFile": {"id":1,"filePath":"https://.../api/v1/files/1/download","type":"resume-source","fileName":"BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf","key":"resume-source/BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf"}
   },
-  "message": "Đọc CV thành công",
+  "message": "Tạo CV từ file thành công",
   "statusCode": 200,
   "success": true
 }
 ```
 
-Bản nháp có cùng dạng với `UpdateResumeRequest` nhưng không có `html` và `templateRevisionId`. Mọi `id` là `null`, `avatarFileId` luôn là `null`. Backend đã chuẩn hóa dữ liệu theo đúng luật lưu: cắt độ dài, ngày về `YYYY`/`YYYY-MM`/`YYYY-MM-DD`, bỏ email/điện thoại/URL sai, GPA chỉ giữ thang 4 hoặc 10, giới hạn số dòng mỗi mục, `sectionItems` chỉ có các mã `GENERIC`. Dòng thiếu tên chính (tên công ty, tên trường, tên dự án…) bị bỏ. Trường bắt buộc khác mà CV không có (ví dụ `profile.fullName`, `experiences[].position`) để `null`; FE cần bắt người dùng điền trước khi lưu. `description` là văn bản thường, mỗi ý một dòng bắt đầu bằng `- `, giữ đủ các ý của CV. `position`/`role` lấy đúng chữ trong CV (ví dụ “Thành viên”), AI không tự đặt chức danh. Ghi chú học vấn không có trường riêng (ví dụ ngày chốt GPA) nằm trong `educations[].description`. `skills` chỉ gồm tên kỹ năng ngắn (tối đa khoảng 4 từ): kỹ năng chuyên môn giữ đúng chữ CV, danh sách như “Docker, Redis” tách thành từng kỹ năng; kỹ năng mềm viết thành câu được rút về tên, ví dụ “Khả năng thuyết trình tốt, có thể giao tiếp trước đám đông” thành “Thuyết trình” và “Giao tiếp trước đám đông”.
+`sourceFile` có ở mọi `ResumeDetailResponse` (tạo, xem, lưu, đổi tên…) của CV import; CV tạo bằng `POST /resumes` hoặc nhân bản có `sourceFile = null`. File gốc chỉ chủ sở hữu tải được; người khác (kể cả admin) nhận `404`.
 
-AI có thể đọc sai, nên luôn cho người dùng xem lại trước khi lưu. File ảnh hoặc PDF scan không có chữ thì trả `400 RESUME_PARSE_UNREADABLE`.
+Nội dung đã được chuẩn hóa theo đúng luật lưu: cắt độ dài, ngày về `YYYY`/`YYYY-MM`/`YYYY-MM-DD`, bỏ email/điện thoại/URL sai, GPA chỉ giữ thang 4 hoặc 10, giới hạn số dòng mỗi mục, `sectionItems` chỉ có các mã `GENERIC`, `avatarFileId` luôn `null`. Dòng thiếu tên chính (tên công ty, tên trường, tên dự án…) bị bỏ. CV không ghi họ tên/email thì lấy từ tài khoản. Kinh nghiệm không ghi chức danh được lưu với `position = null`; `PUT` vẫn bắt buộc `position` nên FE cần bắt người dùng điền trước khi lưu. `description` là văn bản thường, mỗi ý một dòng bắt đầu bằng `- `, giữ đủ các ý của CV. `position`/`role` lấy đúng chữ trong CV (ví dụ “Thành viên”), AI không tự đặt chức danh. Ghi chú học vấn không có trường riêng (ví dụ ngày chốt GPA) nằm trong `educations[].description`. `skills` chỉ gồm tên kỹ năng ngắn (tối đa khoảng 4 từ): kỹ năng chuyên môn giữ đúng chữ CV, danh sách như “Docker, Redis” tách thành từng kỹ năng; kỹ năng mềm viết thành câu được rút về tên, ví dụ “Khả năng thuyết trình tốt, có thể giao tiếp trước đám đông” thành “Thuyết trình” và “Giao tiếp trước đám đông”.
+
+AI có thể đọc sai, nên FE luôn cho người dùng xem lại trước khi lưu. File ảnh hoặc PDF scan không có chữ thì trả `400 RESUME_IMPORT_UNREADABLE`. Lỗi đọc file/AI xảy ra trước khi tạo CV, nên không để lại CV hay file rác.
 
 ## 4. API file dùng cùng CV
 
@@ -215,18 +237,18 @@ Các API này thuộc module `file`, nhưng frontend CV dùng để lấy `avata
 | Method | Endpoint | Tác dụng |
 | --- | --- | --- |
 | `POST` | `/files/upload` | Upload `multipart/form-data` gồm part `file` và `type`. Với avatar CV, gửi `type=resume-avatar` (JPG/PNG), rồi dùng `data.id` trong `profile.avatarFileId`. Với ảnh thumbnail template, admin upload ảnh phù hợp và dùng `data.id` trong `thumbnailFileId`. |
-| `GET` | `/files/{id}` | Đọc metadata của file. Avatar CV riêng tư chỉ chủ sở hữu đọc được. |
-| `GET` | `/files/{id}/download` | Xem/tải nội dung file; avatar CV riêng tư chỉ chủ sở hữu truy cập được. |
+| `GET` | `/files/{id}` | Đọc metadata của file. Avatar CV và file CV gốc (`resume-source`) riêng tư chỉ chủ sở hữu đọc được. |
+| `GET` | `/files/{id}/download` | Xem/tải nội dung file; avatar CV và file CV gốc (`resume-source`, lấy id từ `sourceFile.id` của CV import) chỉ chủ sở hữu truy cập được. |
 
 ## 5. Lỗi thường gặp
 
 | HTTP | Tình huống |
 | --- | --- |
-| `400` | Body thiếu/sai định dạng; HTML hoặc mã đầu mục không hợp lệ; dữ liệu dòng vượt giới hạn; ngày/URL/avatar không hợp lệ; vượt 10 CV. |
+| `400` | Body thiếu/sai định dạng; HTML hoặc mã đầu mục không hợp lệ; dữ liệu dòng vượt giới hạn; ngày/URL/avatar không hợp lệ; vượt 20 CV. |
 | `401` / `403` | Chưa đăng nhập hoặc thiếu role/quyền của nhóm API. |
 | `404` | CV không thuộc người gọi hoặc template không tồn tại ở các thao tác quản trị. |
 | `409` | Tạo template có `code` trùng. |
-| `400` (`/resumes/parse`) | `FILE_REQUIRED`, `FILE_TYPE_INVALID` (không phải PDF/DOCX thật), `FILE_SIZE_EXCEEDED` (quá 5MB), `RESUME_PARSE_UNREADABLE` (file hỏng, ảnh scan, không có chữ). |
-| `503` (`/resumes/parse`) | `RESUME_PARSE_UNAVAILABLE`: core-ai/Gemini lỗi, quá giờ hoặc chưa cấu hình `LLM_BASE_URL`/`LLM_API_KEY`. |
+| `400` (`/resumes/import`) | `RESUME_LIMIT_EXCEEDED` (đã đủ 20 CV), `FILE_REQUIRED`, `FILE_TYPE_INVALID` (không phải PDF/DOCX thật), `FILE_SIZE_EXCEEDED` (quá 5MB), `RESUME_IMPORT_UNREADABLE` (file hỏng, ảnh scan, không có chữ). |
+| `503` (`/resumes/import`) | `RESUME_IMPORT_UNAVAILABLE`: core-ai/Gemini lỗi, quá giờ hoặc chưa cấu hình `LLM_BASE_URL`/`LLM_API_KEY`. |
 
 Các trường `message` và `errors` trong body lỗi do `GlobalExceptionHandler` và hệ thống i18n chung tạo ra.

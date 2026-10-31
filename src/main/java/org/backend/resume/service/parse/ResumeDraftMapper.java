@@ -11,7 +11,6 @@ import org.backend.resume.dto.ResumeProjectDto;
 import org.backend.resume.dto.ResumeSectionGroupDto;
 import org.backend.resume.dto.ResumeSectionItemDto;
 import org.backend.resume.dto.ResumeSkillDto;
-import org.backend.resume.dto.response.ResumeDraftResponse;
 import org.backend.resume.enums.ResumeSectionCode;
 
 import java.math.BigDecimal;
@@ -50,8 +49,8 @@ public final class ResumeDraftMapper {
     private ResumeDraftMapper() {
     }
 
-    public static ResumeDraftResponse map(JsonNode root, LocalDate today) {
-        return ResumeDraftResponse.builder()
+    public static ResumeDraft map(JsonNode root, LocalDate today) {
+        return ResumeDraft.builder()
                 .profile(profile(root.path("profile"), today))
                 .links(links(root.path("links")))
                 .experiences(rows(root.path("experiences"), ResumeSectionCode.EXPERIENCE, ResumeDraftMapper::experience))

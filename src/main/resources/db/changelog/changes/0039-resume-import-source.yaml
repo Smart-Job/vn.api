@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0039-resume-import-source
+      author: smart-job
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            columnExists:
+              tableName: resumes
+              columnName: source_file_id
+      changes:
+        - sql:
+            sql: |
+              -- CV tạo từ file upload: giữ file gốc (riêng tư, chỉ chủ sở hữu tải được).
+              ALTER TABLE resumes ADD COLUMN source_file_id BIGINT REFERENCES common_files(id);
+              -- CV import có thể thiếu chức danh; PUT /resumes/{id} vẫn bắt buộc nên CV chưa sửa không nộp được.
+              ALTER TABLE resume_experiences ALTER COLUMN position DROP NOT NULL;

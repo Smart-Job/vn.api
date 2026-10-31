@@ -3,7 +3,6 @@ package org.backend.resume.service.parse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.backend.resume.dto.ResumeSectionGroupDto;
 import org.backend.resume.dto.ResumeSkillDto;
-import org.backend.resume.dto.response.ResumeDraftResponse;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -16,7 +15,7 @@ class ResumeDraftMapperTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 30);
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    private ResumeDraftResponse map(String json) throws Exception {
+    private ResumeDraft map(String json) throws Exception {
         return ResumeDraftMapper.map(objectMapper.readTree(json), TODAY);
     }
 

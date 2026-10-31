@@ -61,7 +61,7 @@ public class CvTextReader {
         if (text.startsWith(READ_ERROR_PREFIX) || text.length() < properties.getMinTextChars()) {
             log.info("CV file has no readable text ({} chars): {}", text.length(),
                     text.length() > 120 ? text.substring(0, 120) : text);
-            throw new BadRequestException(ErrorMessage.RESUME_PARSE_UNREADABLE);
+            throw new BadRequestException(ErrorMessage.RESUME_IMPORT_UNREADABLE);
         }
         return text.length() > properties.getMaxTextChars() ? text.substring(0, properties.getMaxTextChars()) : text;
     }
@@ -77,13 +77,13 @@ public class CvTextReader {
             return stripper.getText(document);
         } catch (IOException exception) {
             log.info("CV PDF cannot be read: {}", exception.getMessage());
-            throw new BadRequestException(ErrorMessage.RESUME_PARSE_UNREADABLE);
+            throw new BadRequestException(ErrorMessage.RESUME_IMPORT_UNREADABLE);
         }
     }
 
     private String readWithCoreAi(String fileName, byte[] content) {
         if (!StringUtils.hasText(llmProperties.getBaseUrl())) {
-            throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+            throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
         }
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("file", new ByteArrayResource(content) {
@@ -99,12 +99,12 @@ public class CvTextReader {
                     .retrieve().body(FileReadResponse.class);
         } catch (RestClientException exception) {
             log.warn("CV file read failed: {}", exception.getMessage());
-            throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+            throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
         }
         if (response == null || response.responseCode() == null || response.responseCode() != 0) {
             log.warn("CV file read answered {}", response == null ? "empty body"
                     : response.responseCode() + " " + response.message());
-            throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+            throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
         }
         return response.data();
     }

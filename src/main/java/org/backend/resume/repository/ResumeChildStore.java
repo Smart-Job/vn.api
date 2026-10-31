@@ -77,7 +77,8 @@ public class ResumeChildStore {
             PartialDate end = partialDate(row.getEndDate());
             validateRange(start, end, row.getCurrent());
             jdbc.update("INSERT INTO resume_experiences(resume_id,company_name,position,start_date,start_precision,end_date,end_precision,is_current,description) VALUES (?,?,?,?,?,?,?,?,?)",
-                    resumeId, text(row.getCompanyName(), 150, true), text(row.getPosition(), 150, true),
+                    // Position may be missing on an imported CV; PUT /resumes/{id} still requires it.
+                    resumeId, text(row.getCompanyName(), 150, true), text(row.getPosition(), 150, false),
                     sqlDate(start), precision(start), sqlDate(end), precision(end), Boolean.TRUE.equals(row.getCurrent()), row.getDescription());
         }
     }

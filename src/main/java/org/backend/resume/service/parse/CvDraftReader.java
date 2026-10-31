@@ -1,4 +1,4 @@
-package org.backend.resume.service.impl;
+package org.backend.resume.service.parse;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -15,11 +15,7 @@ import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ServiceUnavailableException;
 import org.backend.file.util.FileUtil;
 import org.backend.resume.config.ResumeParseProperties;
-import org.backend.resume.dto.response.ResumeDraftResponse;
-import org.backend.resume.service.ResumeParseService;
-import org.backend.resume.service.parse.CvTextReader;
-import org.backend.resume.service.parse.ResumeDraftMapper;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -28,10 +24,11 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
+/** Checks an uploaded CV file and reads it into a {@link ResumeDraft}: text, then Gemini, then the save rules. */
 @Slf4j
-@Service
+@Component
 @RequiredArgsConstructor
-public class ResumeParseServiceImpl implements ResumeParseService {
+public class CvDraftReader {
 
     private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};
     private static final byte[] ZIP_MAGIC = {'P', 'K', 3, 4};
@@ -44,10 +41,9 @@ public class ResumeParseServiceImpl implements ResumeParseService {
     private final CvTextReader textReader;
     private final ObjectMapper objectMapper;
 
-    @Override
-    public ResumeDraftResponse parse(MultipartFile file) {
+    public ResumeDraft read(MultipartFile file) {
         if (!properties.isEnabled() || !llmProperties.isConfigured()) {
-            throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+            throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
         }
         String extension = FileUtil.extensionOf(file == null ? null : file.getOriginalFilename());
         byte[] content = content(file, extension);
@@ -58,9 +54,9 @@ public class ResumeParseServiceImpl implements ResumeParseService {
             answer = llmClient.generate(request(text)).firstCandidate().content().text();
         } catch (LlmException exception) {
             log.warn("CV parse: LLM failed: {}", exception.getMessage());
-            throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+            throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
         }
-        ResumeDraftResponse draft = ResumeDraftMapper.map(json(answer), LocalDate.now());
+        ResumeDraft draft = ResumeDraftMapper.map(json(answer), LocalDate.now());
         log.info("CV parse: {} chars of text read in {}ms", text.length(), System.currentTimeMillis() - startedAt);
         return draft;
     }
@@ -120,6 +116,6 @@ public class ResumeParseServiceImpl implements ResumeParseService {
             }
         }
         log.warn("CV parse: unusable answer ({} chars)", answer == null ? 0 : answer.length());
-        throw new ServiceUnavailableException(ErrorMessage.RESUME_PARSE_UNAVAILABLE);
+        throw new ServiceUnavailableException(ErrorMessage.RESUME_IMPORT_UNAVAILABLE);
     }
 }

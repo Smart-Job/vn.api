@@ -52,7 +52,7 @@ public final class FileUtil {
         }
 
         String normalizedExtension = extension.toLowerCase(Locale.ROOT);
-        if (fileType == FileType.DOCUMENT) {
+        if (fileType == FileType.DOCUMENT || fileType == FileType.RESUME_SOURCE) {
             return contains(documents, normalizedExtension);
         }
         if (fileType == FileType.BUSINESS_REGISTRATION) {

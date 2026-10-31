@@ -7,8 +7,11 @@ import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
+import org.backend.file.dto.response.FileResponse;
+import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
+import org.backend.file.service.CommonFileService;
 import org.backend.resume.dto.ResumeChildrenDto;
 import org.backend.resume.dto.*;
 import org.backend.resume.dto.request.*;
@@ -17,6 +20,7 @@ import org.backend.resume.entity.*;
 import org.backend.resume.enums.ResumeSectionCode;
 import org.backend.resume.repository.*;
 import org.backend.resume.service.ResumeService;
+import org.backend.resume.service.parse.ResumeDraft;
 import org.backend.resume.util.ResumeHtmlInspector;
 import org.backend.resume.util.ResumePagination;
 import org.backend.user.entity.User;
@@ -25,6 +29,7 @@ import org.backend.user.service.UserService;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,6 +54,7 @@ public class ResumeServiceImpl implements ResumeService {
     private final UserRepository userRepository;
     private final UserService userService;
     private final ResumeChildStore childStore;
+    private final CommonFileService fileService;
 
     @Override
     @Transactional(readOnly = true)
@@ -72,6 +78,38 @@ public class ResumeServiceImpl implements ResumeService {
         Resume resume = resumeRepository.save(Resume.builder().user(user)
                 .title(request.getTitle().trim()).primary(first).templateRevision(revision)
                 .fullName(user.getFullName()).email(user.getEmail()).build());
+        return detail(resume);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void ensureCapacity() {
+        requireCapacity(currentUserId());
+    }
+
+    /**
+     * html stays null: the editor renders the template from this content, and applying is refused until the
+     * user has reviewed and saved it (APPLICATION_RESUME_NOT_READY).
+     */
+    @Override
+    @Transactional
+    public ResumeDetailResponse createFromDraft(String title, ResumeDraft draft, MultipartFile sourceFile) {
+        User user = lockCurrentUser();
+        requireCapacity(user.getId());
+        ResumeTemplateRevision revision = selectableRevision(null);
+        CommonFile source = fileService.uploadFile(sourceFile, FileType.RESUME_SOURCE.getType());
+        ResumeProfileDto profile = draft.getProfile();
+        boolean first = resumeRepository.countByUser_Id(user.getId()) == 0;
+        Resume resume = resumeRepository.save(Resume.builder().user(user)
+                .title(title).primary(first).templateRevision(revision).sourceFileId(source.getId())
+                .fullName(profile.getFullName() == null ? user.getFullName() : profile.getFullName())
+                .headline(profile.getHeadline())
+                .email(profile.getEmail() == null ? user.getEmail() : profile.getEmail())
+                .phone(profile.getPhone())
+                .dateOfBirth(profile.getDateOfBirth() == null ? null : LocalDate.parse(profile.getDateOfBirth()))
+                .genderText(profile.getGenderText()).locationText(profile.getLocationText())
+                .addressDetail(profile.getAddressDetail()).summary(profile.getSummary()).build());
+        childStore.saveAll(resume.getId(), draft.children());
         return detail(resume);
     }
 
@@ -201,6 +239,11 @@ public class ResumeServiceImpl implements ResumeService {
 
     private void validateSections(UpdateResumeRequest request) {
         checkCount(request.getExperiences(), ResumeSectionCode.EXPERIENCE);
+        // The table allows a missing position for imported CVs; a saved CV must have one.
+        if (request.getExperiences() != null && request.getExperiences().stream()
+                .anyMatch(row -> row != null && (row.getPosition() == null || row.getPosition().isBlank()))) {
+            throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
+        }
         checkCount(request.getEducations(), ResumeSectionCode.EDUCATION);
         checkCount(request.getSkills(), ResumeSectionCode.SKILL);
         checkCount(request.getProjects(), ResumeSectionCode.PROJECT);
@@ -225,7 +268,9 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     private ResumeDetailResponse detail(Resume resume) {
-        return ResumeDetailResponse.from(resume, content(snapshotOf(resume), resume.getTemplateRevision()));
+        FileResponse sourceFile = resume.getSourceFileId() == null ? null : fileRepository
+                .findById(resume.getSourceFileId()).map(fileService::toFileResponse).orElse(null);
+        return ResumeDetailResponse.from(resume, content(snapshotOf(resume), resume.getTemplateRevision()), sourceFile);
     }
 
     private ResumeSnapshot snapshotOf(Resume resume) {
