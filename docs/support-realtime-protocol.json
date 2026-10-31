@@ -1,0 +1,76 @@
+{
+  "protocol": "support-sse-v1",
+  "transport": "SSE",
+  "status": "IMPLEMENTED_IN_CODE_DISABLED_BY_DEFAULT",
+  "deliveryScope": "LOCAL_BACKEND_INSTANCE_OR_OPTIONAL_REDIS_PUBSUB",
+  "deliveryGuarantee": "BEST_EFFORT_INVALIDATION_WITH_REST_RESYNC",
+  "requiredFlags": ["support.enabled=true", "support.realtime.enabled=true"],
+  "streams": [
+    {
+      "method": "GET",
+      "path": "/api/v1/support/stream",
+      "actorTypes": ["EMPLOYER", "JOB_SEEKER"],
+      "scope": "Owner conversation notifications and the caller own read-state changes"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/support/stream",
+      "actorTypes": ["ADMIN"],
+      "requiredPermissions": ["support_read"],
+      "scope": "Shared queue and assignment changes for all Admins; messages in an assigned request for its eligible assignee only (otherwise all Admins for reassignment visibility); the caller own read-state changes"
+    }
+  ],
+  "authorization": {
+    "header": "Authorization: Bearer <access token>",
+    "queryParametersAccepted": false,
+    "checkBeforeEveryFrame": true,
+    "originPolicy": "Exact configured allowlist when Origin is present",
+    "credentialsInEventsOrStorage": false
+  },
+  "events": {
+    "support.ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "resyncRequired", "refreshIntervalMillis"],
+      "properties": {
+        "protocol": {"type": "string", "const": "support-sse-v1"},
+        "resyncRequired": {"type": "boolean", "const": true},
+        "refreshIntervalMillis": {"type": "integer", "const": 10000}
+      }
+    },
+    "support.changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "type", "conversationId", "stateVersion", "lastMessageSeq", "lastEventSeq"],
+      "properties": {
+        "eventId": {"type": "string", "format": "uuid"},
+        "type": {"type": "string", "enum": ["CONVERSATION_CHANGED", "READ_STATE_CHANGED"]},
+        "conversationId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+        "stateVersion": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "lastMessageSeq": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$"},
+        "lastEventSeq": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$"}
+      }
+    }
+  },
+  "heartbeat": ":keepalive",
+  "recovery": {
+    "lastEventIdIsDurable": false,
+    "onReady": "Refresh summary/list/detail and drain REST message/event afterSeq pages separately",
+    "foregroundRefreshMillis": 10000,
+    "clientImplementationStage": 5
+  },
+  "existingRestOperations": 21,
+  "newStreamOperations": 2,
+  "schemaChangesRequiredByStep4": false,
+  "multiInstanceRelay": {
+    "property": "support.realtime.redis-fanout-enabled",
+    "default": false,
+    "channelProperty": "support.realtime.redis-channel",
+    "defaultChannel": "smartjob:support:realtime",
+    "usesExistingConnectionFactory": "app.cache.redis"
+  },
+  "webSocketOrStompImplemented": false,
+  "multiInstanceRelayImplemented": true,
+  "multiInstanceRelayRealRedisIntegrationTested": true,
+  "productionMultiInstanceRelayEnabled": false
+}

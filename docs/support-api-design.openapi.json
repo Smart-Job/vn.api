@@ -1,0 +1,4106 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Smart Job Support V1 - Step 2 DESIGN ONLY",
+    "version": "0.1.0-design",
+    "description": "Data/API proposal dated 2026-10-29. 21 planned routes (12 Admin + 9 requester). Does not deploy endpoints, migrate a database or replace the current 39-API Admin runtime contract."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Design placeholder; this contract makes no claim that an environment implements these routes."
+    }
+  ],
+  "x-status": "DESIGN_ONLY_NOT_IMPLEMENTED",
+  "x-implementation-stage": 2,
+  "x-design-only": true,
+  "tags": [
+    {
+      "name": "Requester Support - DESIGN",
+      "description": "Only the authenticated Employer/Jobseeker owner."
+    },
+    {
+      "name": "Admin Support - DESIGN",
+      "description": "Actual ADMIN actor and support_read plus action-specific constraints."
+    }
+  ],
+  "paths": {
+    "/api/v1/support/conversations": {
+      "get": {
+        "operationId": "SupportRequester_listConversations",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "List my support conversations",
+        "description": "Sort by lastActivityAt DESC and id DESC. Only this account conversations are included. List/detail reads do not change read state.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterConversationPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Zero-based page; negative values are rejected."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Page size; values outside 1..100 are rejected."
+          },
+          {
+            "name": "statusGroup",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "RESOLVED"
+              ],
+              "default": "ALL"
+            },
+            "description": "ACTIVE includes OPEN and IN_PROGRESS."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SupportCategory"
+            },
+            "description": "Optional category."
+          }
+        ]
+      },
+      "post": {
+        "operationId": "SupportRequester_createConversation",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Create my support request and first message",
+        "description": "Atomically create OPEN conversation, first text message, CREATED event and command receipt. An existing unresolved conversation is 409 SUPPORT_ACTIVE_EXISTS with the caller own existingConversationId. Keep the unsent draft; do not append it silently elsewhere.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [
+          "At most one unresolved conversation per requester account.",
+          "Company verification is not a prerequisite."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportCreateRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/support/conversations/{conversationId}": {
+      "get": {
+        "operationId": "SupportRequester_getConversation",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Get my support conversation detail",
+        "description": "Returns compact detail, own read state and current caller capabilities. History is paged separately. Does not return Admin user IDs or internal permissions.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterConversationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ]
+      }
+    },
+    "/api/v1/support/conversations/{conversationId}/messages": {
+      "get": {
+        "operationId": "SupportRequester_getMessages",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Get messages in my conversation",
+        "description": "No cursor selects the latest page, beforeSeq selects the nearest older page, afterSeq selects the next newer page. Always return ASC. Never marks messages read.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessagePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for older items. Cannot be combined with afterSeq."
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for the next newer page, taken from its start, never from its tail. Cannot be combined with beforeSeq."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Cursor page size. All returned items are ordered by seq ASC."
+          }
+        ]
+      },
+      "post": {
+        "operationId": "SupportRequester_sendMessage",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Send my text message",
+        "description": "Derive sender from the principal. Check current stateVersion under the conversation lock and allocate the next message seq. Does not increment stateVersion.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [
+          "Owner only.",
+          "OPEN or IN_PROGRESS only."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportSendRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/support/conversations/{conversationId}/read-state": {
+      "put": {
+        "operationId": "SupportRequester_markRead",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Advance my own read cursor",
+        "description": "Accept a loaded/displayed message sequence in this conversation, not server now. Verify bounds/existence, then persist GREATEST(old, requested). Do not count later messages as read. No commandId required.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReadStateEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReadStateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/conversations/{conversationId}/events": {
+      "get": {
+        "operationId": "SupportRequester_getEvents",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Get the public lifecycle history of my request",
+        "description": "Lifecycle events have their own sequence cursor. Return public display names and explanation text, excluding Admin account IDs, permission data, hashes and internal metadata.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterEventPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for older items. Cannot be combined with afterSeq."
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for the next newer page, taken from its start, never from its tail. Cannot be combined with beforeSeq."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Cursor page size. All returned items are ordered by seq ASC."
+          }
+        ]
+      }
+    },
+    "/api/v1/support/conversations/{conversationId}/reopen": {
+      "post": {
+        "operationId": "SupportRequester_reopenConversation",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Reopen my resolved request with a new message",
+        "description": "Atomically reset assignment, transition RESOLVED to OPEN, append the new message and REOPENED event, increment stateVersion and save receipt. Preserve all old messages, lifecycle events and individual read cursors.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [
+          "Owner only.",
+          "RESOLVED only.",
+          "No other unresolved conversation for this requester."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReopenRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/support/summary": {
+      "get": {
+        "operationId": "SupportRequester_getSummary",
+        "tags": [
+          "Requester Support - DESIGN"
+        ],
+        "summary": "Get my active request and unread totals",
+        "description": "Unread totals include all owned conversations and resolved history, not just a list page. Count Admin messages after this account own cursor; exclude own messages and lifecycle events.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Only EMPLOYER/JOB_SEEKER may call. Every conversation is scoped to the authenticated owner; no company-wide membership.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "EMPLOYER",
+          "JOB_SEEKER"
+        ],
+        "x-required-permissions-all": [],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportRequesterSummaryEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations": {
+      "get": {
+        "operationId": "SupportAdmin_listConversations",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "List the support inbox",
+        "description": "OPEN sorts queueEnteredAt ASC/id ASC; other views sort lastActivityAt DESC/id DESC. Messages from the requester do not reset queue priority. Unread covers unassigned OPEN requests for every Admin and IN_PROGRESS requests assigned to the caller.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminConversationPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Zero-based page; negative values are rejected."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Page size; values outside 1..100 are rejected."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "OPEN",
+                "MINE",
+                "NEEDS_REASSIGNMENT",
+                "RESOLVED"
+              ],
+              "default": "ALL"
+            },
+            "description": "MINE means own IN_PROGRESS. NEEDS_REASSIGNMENT means IN_PROGRESS with an ineligible assignee; compute from current account and permissions."
+          },
+          {
+            "name": "requesterType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EMPLOYER",
+                "JOB_SEEKER"
+              ]
+            },
+            "description": "Optional account actor type."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SupportCategory"
+            },
+            "description": "Optional category."
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Trimmed subject/requester display-name search for conversations; display-name search for assignees. Empty strings are rejected. Never searches private CV/application/message content."
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}": {
+      "get": {
+        "operationId": "SupportAdmin_getConversation",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Get a support conversation for Admin",
+        "description": "Compact request identity, assignee eligibility, needsReassignment, own read state and action capabilities. No CV/application/company dossier is embedded.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminConversationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/messages": {
+      "get": {
+        "operationId": "SupportAdmin_getMessages",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Get support message history",
+        "description": "Same cursor contract as requester messages. Reading the history does not mark it read for any Admin.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessagePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for older items. Cannot be combined with afterSeq."
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for the next newer page, taken from its start, never from its tail. Cannot be combined with beforeSeq."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Cursor page size. All returned items are ordered by seq ASC."
+          }
+        ]
+      },
+      "post": {
+        "operationId": "SupportAdmin_sendMessage",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Reply as the assigned support Admin",
+        "description": "Lock/recheck assignment and stateVersion, then save message/receipt. Sender comes from principal. A manager must assign the conversation to themselves with the proper reply permission before sending.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read",
+          "support_reply"
+        ],
+        "x-action-rules": [
+          "IN_PROGRESS only.",
+          "Caller is the current assigned Admin.",
+          "Requester is still an active, verified, non-deleted eligible account."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportSendRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/read-state": {
+      "put": {
+        "operationId": "SupportAdmin_markRead",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Advance this Admin own read cursor",
+        "description": "support_read alone is enough. Advance only this principal cursor via GREATEST(old, requested); one Admin never marks a conversation read for other Admins. Do not change activity/stateVersion.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReadStateEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReadStateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/events": {
+      "get": {
+        "operationId": "SupportAdmin_getEvents",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Get support assignment and resolution history",
+        "description": "Immutable lifecycle history, with relevant actor/assignee IDs. Never returns command receipts, request hashes, token or full role data.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminEventPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          },
+          {
+            "name": "beforeSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for older items. Cannot be combined with afterSeq."
+          },
+          {
+            "name": "afterSeq",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,18})$",
+              "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+            },
+            "description": "Exclusive sequence bound for the next newer page, taken from its start, never from its tail. Cannot be combined with beforeSeq."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "Cursor page size. All returned items are ordered by seq ASC."
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/claim": {
+      "post": {
+        "operationId": "SupportAdmin_claimConversation",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Claim an unassigned support request",
+        "description": "OPEN to IN_PROGRESS. Assignee is the authenticated Admin, never a client supplied sender/assignee. Under concurrent claims only one succeeds; record one CLAIMED event.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read",
+          "support_reply"
+        ],
+        "x-action-rules": [
+          "OPEN only.",
+          "Caller becomes the assigned Admin."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportClaimRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/release": {
+      "post": {
+        "operationId": "SupportAdmin_releaseConversation",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Return a support request to the open queue",
+        "description": "Clear assignment, move IN_PROGRESS to OPEN and require a visible explanation. A support_reply caller must be the current assignee; support_manage may release someone else request, including an ineligible assignee.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [
+          "IN_PROGRESS only.",
+          "(support_reply AND current assignee) OR support_manage, always with support_read."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permissions-any": [
+          "support_reply",
+          "support_manage"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReleaseRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/assign": {
+      "post": {
+        "operationId": "SupportAdmin_assignConversation",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Assign or transfer a support request",
+        "description": "Assign OPEN to IN_PROGRESS or transfer IN_PROGRESS. Recheck the target account and permissions at execution. Same-assignee requests are 409 SUPPORT_NO_STATE_CHANGE. Store previous/new assignee and reason in an ASSIGNED event.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read",
+          "support_manage"
+        ],
+        "x-action-rules": [
+          "OPEN or IN_PROGRESS only.",
+          "Target is an actual active/verified/non-deleted ADMIN with support_read AND support_reply."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportAssignRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{conversationId}/resolve": {
+      "post": {
+        "operationId": "SupportAdmin_resolveConversation",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Resolve the support request after reviewing latest messages",
+        "description": "Require matching stateVersion and lastMessageSeq. Store a visible resolution summary in RESOLVED event. Managers may resolve OPEN requests; assigned reply Admins may resolve IN_PROGRESS. An ineligible requester does not prevent internal resolution.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [
+          "(IN_PROGRESS AND current assignee AND support_reply) OR ((OPEN OR IN_PROGRESS) AND support_manage), always with support_read.",
+          "Never modifies recruitment, company verification, application, resume or user state."
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminCommandResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not owned by this requester. Do not reveal another account conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/last-message conflict, active conversation already exists, reused command UUID, or unavailable requester/assignee. Keep the draft and reload; never force overwrite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permissions-any": [
+          "support_reply",
+          "support_manage"
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+            },
+            "description": "Conversation ID. The requester must own it; Admin must have support_read."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportResolveRequest"
+              }
+            }
+          }
+        },
+        "x-idempotency": {
+          "key": "body.commandId",
+          "scope": "authenticated actor + command UUID",
+          "replay": "Same operation, target and normalized body returns stored result after current access/permission checks; different fingerprint is 409."
+        }
+      }
+    },
+    "/api/v1/admin/support/assignees": {
+      "get": {
+        "operationId": "SupportAdmin_listAssignees",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "List eligible support assignees",
+        "description": "Sort displayName ASC/id ASC. Return only actual ADMIN accounts that are active, verified, non-deleted and hold support_read AND support_reply. Treat this as a suggestion; assign checks eligibility again. No email/role/permission list.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read",
+          "support_manage"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAssigneePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Zero-based page; negative values are rejected."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Page size; values outside 1..100 are rejected."
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Trimmed subject/requester display-name search for conversations; display-name search for assignees. Empty strings are rejected. Never searches private CV/application/message content."
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/support/summary": {
+      "get": {
+        "operationId": "SupportAdmin_getSummary",
+        "tags": [
+          "Admin Support - DESIGN"
+        ],
+        "summary": "Get inbox counters and this Admin unread totals",
+        "description": "OPEN, own IN_PROGRESS, ineligible-assignee IN_PROGRESS and RESOLVED counters. Unread covers requester messages in the shared unassigned OPEN queue plus this Admin's assigned IN_PROGRESS requests; other Admin messages and system events are excluded.\n\nDESIGN ONLY: no endpoint is implemented by this file. Bearer access token and current account eligibility are always required. Must be an actual ADMIN account and have support_read; other action restrictions remain mandatory.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-design-only": true,
+        "x-required-user-types": [
+          "ADMIN"
+        ],
+        "x-required-permissions-all": [
+          "support_read"
+        ],
+        "x-action-rules": [],
+        "responses": {
+          "200": {
+            "description": "Saved/returned successfully using the existing ApiResponse envelope. A command replay returns the original mutation snapshot, not current detail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAdminSummaryEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, cursor combination, bounds or unknown body fields. Validation is scoped to support DTOs; do not change shared JSON parsing behavior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired or invalid access token, or account is not eligible under existing Auth.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong account actor type, missing permissions, or actor is not the assigned Admin for a new reply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Existing access token; never a refresh token."
+      }
+    },
+    "schemas": {
+      "SupportCategory": {
+        "type": "string",
+        "enum": [
+          "ACCOUNT",
+          "COMPANY_VERIFICATION",
+          "JOB_POST",
+          "APPLICATION",
+          "RESUME",
+          "OTHER"
+        ]
+      },
+      "SupportStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "IN_PROGRESS",
+          "RESOLVED"
+        ]
+      },
+      "SupportCommandId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Create once per logical operation. Preserve the UUID and exact request for network retries."
+      },
+      "SupportCapabilities": {
+        "type": "object",
+        "properties": {
+          "canSend": {
+            "type": "boolean"
+          },
+          "canClaim": {
+            "type": "boolean"
+          },
+          "canRelease": {
+            "type": "boolean"
+          },
+          "canAssign": {
+            "type": "boolean"
+          },
+          "canResolve": {
+            "type": "boolean"
+          },
+          "canReopen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canSend",
+          "canClaim",
+          "canRelease",
+          "canAssign",
+          "canResolve",
+          "canReopen"
+        ],
+        "additionalProperties": false
+      },
+      "SupportPublicAssignee": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminAssignee": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "available"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAssigneeOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterIdentity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "EMPLOYER",
+              "JOB_SEEKER"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "type",
+          "available"
+        ],
+        "additionalProperties": false
+      },
+      "SupportReadState": {
+        "type": "object",
+        "properties": {
+          "lastReadMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "unreadCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "lastReadMessageSeq",
+          "unreadCount"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "category": {
+            "$ref": "#/components/schemas/SupportCategory"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "stateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "lastEventSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "queueEnteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "readState": {
+            "$ref": "#/components/schemas/SupportReadState"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/SupportCapabilities"
+          },
+          "assignedAdmin": {
+            "type": "object",
+            "properties": {
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "displayName"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "category",
+          "status",
+          "stateVersion",
+          "lastMessageSeq",
+          "lastEventSeq",
+          "createdAt",
+          "lastMessageAt",
+          "lastActivityAt",
+          "queueEnteredAt",
+          "resolvedAt",
+          "readState",
+          "capabilities",
+          "assignedAdmin"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminConversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "category": {
+            "$ref": "#/components/schemas/SupportCategory"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "stateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "lastEventSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "queueEnteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "readState": {
+            "$ref": "#/components/schemas/SupportReadState"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/SupportCapabilities"
+          },
+          "assignedAdmin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "available": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "displayName",
+              "available"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "requester": {
+            "$ref": "#/components/schemas/SupportRequesterIdentity"
+          },
+          "needsReassignment": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "category",
+          "status",
+          "stateVersion",
+          "lastMessageSeq",
+          "lastEventSeq",
+          "createdAt",
+          "lastMessageAt",
+          "lastActivityAt",
+          "queueEnteredAt",
+          "resolvedAt",
+          "readState",
+          "capabilities",
+          "assignedAdmin",
+          "requester",
+          "needsReassignment"
+        ],
+        "additionalProperties": false
+      },
+      "SupportMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "seq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Trimmed plain text. Length is measured consistently with the Java validation used by this module."
+          },
+          "senderType": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "EMPLOYER",
+              "JOB_SEEKER"
+            ]
+          },
+          "senderDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "isMine": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "content",
+          "senderType",
+          "senderDisplayName",
+          "isMine",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "seq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "CLAIMED",
+              "RELEASED",
+              "ASSIGNED",
+              "RESOLVED",
+              "REOPENED"
+            ]
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "EMPLOYER",
+              "JOB_SEEKER"
+            ]
+          },
+          "actorDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "fromStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "RESOLVED",
+              null
+            ],
+            "nullable": true
+          },
+          "toStatus": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "previousAssigneeDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "nullable": true
+          },
+          "newAssigneeDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "nullable": true
+          },
+          "resolutionSummary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "nullable": true
+          },
+          "stateVersionAfter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relatedMessageId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "type",
+          "actorType",
+          "actorDisplayName",
+          "fromStatus",
+          "toStatus",
+          "previousAssigneeDisplayName",
+          "newAssigneeDisplayName",
+          "reason",
+          "resolutionSummary",
+          "stateVersionAfter",
+          "relatedMessageId",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "seq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "CLAIMED",
+              "RELEASED",
+              "ASSIGNED",
+              "RESOLVED",
+              "REOPENED"
+            ]
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "EMPLOYER",
+              "JOB_SEEKER"
+            ]
+          },
+          "actorDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "fromStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "RESOLVED",
+              null
+            ],
+            "nullable": true
+          },
+          "toStatus": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "previousAssigneeDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "nullable": true
+          },
+          "newAssigneeDisplayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "nullable": true
+          },
+          "resolutionSummary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "nullable": true
+          },
+          "stateVersionAfter": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relatedMessageId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "previousAssigneeId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum.",
+            "nullable": true
+          },
+          "newAssigneeId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "type",
+          "actorType",
+          "actorDisplayName",
+          "fromStatus",
+          "toStatus",
+          "previousAssigneeDisplayName",
+          "newAssigneeDisplayName",
+          "reason",
+          "resolutionSummary",
+          "stateVersionAfter",
+          "relatedMessageId",
+          "createdAt",
+          "actorId",
+          "previousAssigneeId",
+          "newAssigneeId"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterConversationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportRequesterConversation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "first",
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminConversationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportAdminConversation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "first",
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAssigneePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportAssigneeOption"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages",
+          "first",
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "SupportMessagePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportMessage"
+            },
+            "maxItems": 100
+          },
+          "firstSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "lastSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "hasNewer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "firstSeq",
+          "lastSeq",
+          "hasOlder",
+          "hasNewer"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportRequesterEvent"
+            },
+            "maxItems": 100
+          },
+          "firstSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "lastSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "hasNewer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "firstSeq",
+          "lastSeq",
+          "hasOlder",
+          "hasNewer"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportAdminEvent"
+            },
+            "maxItems": 100
+          },
+          "firstSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "lastSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow.",
+            "nullable": true
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "hasNewer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "firstSeq",
+          "lastSeq",
+          "hasOlder",
+          "hasNewer"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterSummary": {
+        "type": "object",
+        "properties": {
+          "activeConversationId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum.",
+            "nullable": true
+          },
+          "unreadConversationCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unreadMessageCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "activeConversationId",
+          "unreadConversationCount",
+          "unreadMessageCount"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminSummary": {
+        "type": "object",
+        "properties": {
+          "openCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "myInProgressCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "needsReassignmentCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "resolvedCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unreadConversationCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unreadMessageCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "openCount",
+          "myInProgressCount",
+          "needsReassignmentCount",
+          "resolvedCount",
+          "unreadConversationCount",
+          "unreadMessageCount"
+        ],
+        "additionalProperties": false
+      },
+      "SupportCreateRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "category": {
+            "$ref": "#/components/schemas/SupportCategory"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "commandId",
+          "subject",
+          "category",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "SupportSendRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "SupportReopenRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "SupportClaimRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion"
+        ],
+        "additionalProperties": false
+      },
+      "SupportReleaseRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAssignRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "assignedAdminId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion",
+          "assignedAdminId",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "SupportResolveRequest": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "expectedStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "expectedLastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "resolutionSummary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "commandId",
+          "expectedStateVersion",
+          "expectedLastMessageSeq",
+          "resolutionSummary"
+        ],
+        "additionalProperties": false
+      },
+      "SupportReadStateRequest": {
+        "type": "object",
+        "properties": {
+          "lastReadMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          }
+        },
+        "required": [
+          "lastReadMessageSeq"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterMutationSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "stateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "lastEventSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "assignedAdmin": {
+            "type": "object",
+            "properties": {
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "displayName"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stateVersion",
+          "lastMessageSeq",
+          "lastEventSeq",
+          "assignedAdmin"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminMutationSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SupportStatus"
+          },
+          "stateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "lastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "lastEventSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          },
+          "assignedAdmin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "available": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "displayName",
+              "available"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stateVersion",
+          "lastMessageSeq",
+          "lastEventSeq",
+          "assignedAdmin"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterCommandResult": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "conversation": {
+            "$ref": "#/components/schemas/SupportRequesterMutationSnapshot"
+          },
+          "message": {
+            "$ref": "#/components/schemas/SupportMessage"
+          },
+          "event": {
+            "$ref": "#/components/schemas/SupportRequesterEvent"
+          }
+        },
+        "required": [
+          "commandId",
+          "replayed",
+          "conversation"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminCommandResult": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "$ref": "#/components/schemas/SupportCommandId"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "conversation": {
+            "$ref": "#/components/schemas/SupportAdminMutationSnapshot"
+          },
+          "message": {
+            "$ref": "#/components/schemas/SupportMessage"
+          },
+          "event": {
+            "$ref": "#/components/schemas/SupportAdminEvent"
+          }
+        },
+        "required": [
+          "commandId",
+          "replayed",
+          "conversation"
+        ],
+        "additionalProperties": false
+      },
+      "SupportErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Support domain code; shared Auth/filter errors may omit data/code."
+          },
+          "existingConversationId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Positive PostgreSQL bigint represented as a decimal string; server must also reject values above bigint maximum."
+          },
+          "currentStateVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currentLastMessageSeq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Nonnegative conversation-local sequence, decimal string; server must reject bigint overflow."
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "SupportErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportErrorDetail"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterConversationPageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportRequesterConversationPage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterCommandResultEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportRequesterCommandResult"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterConversationEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportRequesterConversation"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportMessagePageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportMessagePage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportReadStateEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportReadState"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterEventPageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportRequesterEventPage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportRequesterSummaryEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportRequesterSummary"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminConversationPageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAdminConversationPage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminConversationEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAdminConversation"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminCommandResultEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAdminCommandResult"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminEventPageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAdminEventPage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAssigneePageEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAssigneePage"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SupportAdminSummaryEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              200
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SupportAdminSummary"
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

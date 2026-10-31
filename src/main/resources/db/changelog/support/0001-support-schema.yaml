@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: support-0001-schema
+      author: smart-job-support
+      dbms: postgresql
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            tableName: users
+      changes:
+        - sqlFile:
+            path: 0001-support-schema.sql
+            relativeToChangelogFile: true
+      rollback:
+        - sql: DROP TABLE support_command_receipts; DROP TABLE support_events; DROP TABLE support_read_states; DROP TABLE support_messages; DROP TABLE support_conversations;

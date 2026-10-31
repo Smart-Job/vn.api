@@ -7,14 +7,18 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -25,7 +29,24 @@ public class AdminOpenApiConfiguration {
 
     static boolean isAdminController(Class<?> controller) {
         var mapping = AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class);
-        return mapping != null && Arrays.stream(mapping.value()).anyMatch(p -> p.startsWith("/api/v1/admin/"));
+        if (mapping != null && Arrays.stream(mapping.value()).anyMatch(AdminOpenApiConfiguration::isAdminPath)) {
+            return true;
+        }
+        // The mixed support stream controller has Admin and requester routes on methods, not a class path.
+        // Require its explicit OpenAPI tag so method-only test probes remain outside the Admin group.
+        var tag = AnnotatedElementUtils.findMergedAnnotation(controller, Tag.class);
+        if (tag == null || !"Support - Realtime".equals(tag.name())) {
+            return false;
+        }
+        return Arrays.stream(controller.getDeclaredMethods())
+                .map(method -> AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class))
+                .filter(java.util.Objects::nonNull)
+                .flatMap(methodMapping -> Arrays.stream(methodMapping.value()))
+                .anyMatch(AdminOpenApiConfiguration::isAdminPath);
+    }
+
+    private static boolean isAdminPath(String path) {
+        return path.startsWith("/api/v1/admin/");
     }
 
     @Bean
@@ -45,23 +66,40 @@ public class AdminOpenApiConfiguration {
             if (guard == null) guard = AnnotatedElementUtils.findMergedAnnotation(handler.getBeanType(), PreAuthorize.class);
             if (guard == null) return operation;
             var match = AUTHORITY.matcher(guard.value());
-            if (!match.matches()) return operation;
-            String permission = match.group(1);
+            var permissions = new LinkedHashSet<String>();
+            while (match.find()) permissions.add(match.group(1));
+            String expression = match.replaceAll("A").replaceAll("[\\s()]", "");
+            if (permissions.isEmpty() || !expression.matches("A(?:(?:and|or)A)*")) return operation;
             operation.setOperationId(handler.getBeanType().getSimpleName() + "_" + handler.getMethod().getName());
             String description = operation.getDescription() == null ? "" : operation.getDescription();
-            operation.setDescription(description + "\n\nRequires an active ADMIN account and permission `" + permission
-                    + "`. Use an access token, not a refresh token. JSON responses use success/statusCode/message/data; null fields may be omitted.");
-            operation.addExtension("x-admin-permission", permission);
+            String authorization = permissions.size() == 1
+                    ? "Requires an active ADMIN account and permission `" + permissions.iterator().next() + "`."
+                    : "Requires an active ADMIN account and authorization expression `" + guard.value() + "`."
+                    + " The listed permissions are `" + String.join("`, `", permissions) + "`.";
+            boolean eventStream = SseEmitter.class.isAssignableFrom(handler.getMethod().getReturnType())
+                    || handler.getMethod().getGenericReturnType().getTypeName().contains(SseEmitter.class.getName());
+            operation.setDescription(description + "\n\n" + authorization
+                    + (eventStream
+                    ? " Use an access token, not a refresh token. This endpoint streams SSE invalidations; fetch REST resources to read current state."
+                    : " Use an access token, not a refresh token. JSON responses use success/statusCode/message/data; null fields may be omitted."));
+            if (permissions.size() == 1) {
+                operation.addExtension("x-admin-permission", permissions.iterator().next());
+            } else {
+                operation.addExtension("x-admin-permissions", List.copyOf(permissions));
+                operation.addExtension("x-admin-authorization-expression", guard.value());
+            }
             operation.setSecurity(java.util.List.of(new SecurityRequirement().addList("bearerAuth")));
             if (operation.getResponses() == null) operation.setResponses(new ApiResponses());
             // These handlers return JSON envelopes; keep springdoc's inferred generic schema.
-            operation.getResponses().values().forEach(response -> {
-                if (response.getContent() != null && response.getContent().containsKey("*/*")
-                        && !response.getContent().containsKey("application/json")) {
-                    var media = response.getContent().remove("*/*");
-                    response.getContent().addMediaType("application/json", media);
-                }
-            });
+            if (!eventStream) {
+                operation.getResponses().values().forEach(response -> {
+                    if (response.getContent() != null && response.getContent().containsKey("*/*")
+                            && !response.getContent().containsKey("application/json")) {
+                        var media = response.getContent().remove("*/*");
+                        response.getContent().addMediaType("application/json", media);
+                    }
+                });
+            }
             addError(operation, "401", "Missing, expired or invalid access token.");
             addError(operation, "403", "Caller is not an active Admin or lacks the required permission/target scope.");
             if (handler.getMethod().getParameterCount() > 0)
