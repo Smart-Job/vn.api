@@ -68,6 +68,6 @@ public class AdminRoleIdentity {
     }
 
     private ForbiddenException configurationRequired() {
-        return new ForbiddenException("Admin mutations require APP_ADMIN_SUPER_ROLE_ID to identify a reviewed, non-default role with recovery permissions and an available Admin holder");
+        return new ForbiddenException("Admin account and role changes require APP_ADMIN_SUPER_ROLE_ID to identify a reviewed, non-default recovery role with an available Admin holder");
     }
 }

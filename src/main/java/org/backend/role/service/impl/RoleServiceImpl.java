@@ -64,7 +64,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoleResponse createRole(CreateRoleRequest request) {
-        User actor = access.beginMutation(RolePermission.ROLE_CREATE);
+        User actor = access.beginProtectedMutation(RolePermission.ROLE_CREATE);
         String name = normalizeName(request.getName());
         if (isSuperAdminName(name)) {
             throw new BadRequestException(ErrorMessage.ROLE_SYSTEM_MODIFICATION_NOT_ALLOWED);
@@ -95,7 +95,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoleResponse updateRole(Long id, UpdateRoleRequest request) {
-        User actor = access.beginMutation(RolePermission.ROLE_UPDATE);
+        User actor = access.beginProtectedMutation(RolePermission.ROLE_UPDATE);
         Role role = getRoleWithPermissions(id);
         access.requireRoleScope(actor, role);
         Map<String, Object> before = audit.roleState(role);
@@ -135,7 +135,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteRole(Long id) {
-        User actor = access.beginMutation(RolePermission.ROLE_DELETE);
+        User actor = access.beginProtectedMutation(RolePermission.ROLE_DELETE);
         Role role = getRoleWithPermissions(id);
         access.requireRoleScope(actor, role);
         if (access.isSuperAdminRole(role)) {
@@ -154,7 +154,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoleResponse assignPermissions(Long roleId, Set<Long> permissionIds) {
-        User actor = access.beginMutation(RolePermission.ROLE_ASSIGN_PERMISSION);
+        User actor = access.beginProtectedMutation(RolePermission.ROLE_ASSIGN_PERMISSION);
         Role role = getRoleWithPermissions(roleId);
         access.requireRoleScope(actor, role);
         Map<String, Object> before = audit.roleState(role);
@@ -169,7 +169,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public RoleResponse removePermissions(Long roleId, Set<Long> permissionIds) {
-        User actor = access.beginMutation(RolePermission.ROLE_UNASSIGN_PERMISSION);
+        User actor = access.beginProtectedMutation(RolePermission.ROLE_UNASSIGN_PERMISSION);
         Role role = getRoleWithPermissions(roleId);
         access.requireRoleScope(actor, role);
         Map<String, Object> before = audit.roleState(role);
@@ -189,7 +189,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void assignRolesToUser(Long userId, Set<Long> roleIds) {
-        User actor = access.beginMutation(UserPermission.INTERNAL_USER_ASSIGN_ROLE);
+        User actor = access.beginProtectedMutation(UserPermission.INTERNAL_USER_ASSIGN_ROLE);
         validateIds(roleIds, true);
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
@@ -211,7 +211,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void removeRoleFromUser(Long userId, Long roleId) {
-        User actor = access.beginMutation(UserPermission.INTERNAL_USER_REMOVE_ROLE);
+        User actor = access.beginProtectedMutation(UserPermission.INTERNAL_USER_REMOVE_ROLE);
         User user = userRepository.findByIdWithRolesAndPermissions(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.USER_NOT_FOUND));
         userState.lock(user);

@@ -30,8 +30,21 @@ public class AdminAccessPolicy {
     private final UserRepository userRepository;
     private final AdminRoleIdentity roleIdentity;
 
+    /**
+     * Start an ordinary Admin-domain mutation. These operations are authorized by their own
+     * permission and must not depend on Super Admin recovery-role configuration.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public User beginMutation(AppPermission requiredPermission) {
+        return requireAdmin(requiredPermission);
+    }
+
+    /**
+     * Start a mutation that can change Admin accounts or RBAC and therefore must preserve
+     * the reviewed recovery Admin. Keep the global lock limited to those security-sensitive writes.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public User beginProtectedMutation(AppPermission requiredPermission) {
         mutationLock.acquire();
         roleIdentity.requireValidDeployment();
         return requireAdmin(requiredPermission);

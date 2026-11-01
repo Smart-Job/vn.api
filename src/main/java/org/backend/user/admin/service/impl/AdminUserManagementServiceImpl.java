@@ -145,7 +145,7 @@ public class AdminUserManagementServiceImpl implements AdminUserManagementServic
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AdminUserDetailResponse updateStatus(Long userId, AdminUpdateUserStatusRequest request) {
-        User actor = access.beginMutation(UserPermission.INTERNAL_USER_STATUS_UPDATE);
+        User actor = access.beginProtectedMutation(UserPermission.INTERNAL_USER_STATUS_UPDATE);
         User user = getUserWithRoles(userId);
         userState.lock(user);
         Map<String, Object> before = audit.userState(user);
