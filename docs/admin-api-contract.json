@@ -360,6 +360,42 @@
     "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
   }, {
     "method" : "GET",
+    "path" : "/api/v1/admin/payments/orders/{code}",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#getOrder",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "code",
+      "required" : true,
+      "type" : "java.lang.String"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.PaymentOrderResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/payments/reconciliation",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#reconciliation",
+    "parameters" : [ ],
+    "responseDataType" : "org.backend.payment.dto.response.PaymentReconciliationResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/payments/stats",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#stats",
+    "parameters" : [ {
+      "in" : "query",
+      "name" : "from",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "to",
+      "required" : false,
+      "type" : "java.time.Instant"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.PaymentStatsResponse"
+  }, {
+    "method" : "GET",
     "path" : "/api/v1/admin/posts/moderation-queue",
     "permission" : "post_admin_read",
     "handler" : "org.backend.post.controller.AdminPostModerationController#queue",
@@ -441,6 +477,32 @@
       "type" : "java.lang.Long"
     } ],
     "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/subscriptions/companies/{companyId}",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#company",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "companyId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.CompanySubscriptionDetailResponse"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/subscriptions/periods",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#periods",
+    "parameters" : [ ],
+    "responseDataType" : "java.util.List<org.backend.payment.dto.response.BillingPeriodResponse>"
+  }, {
+    "method" : "GET",
+    "path" : "/api/v1/admin/subscriptions/plans",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#plans",
+    "parameters" : [ ],
+    "responseDataType" : "java.util.List<org.backend.payment.dto.response.SubscriptionPlanResponse>"
   }, {
     "method" : "GET",
     "path" : "/api/v1/admin/users",
@@ -676,6 +738,54 @@
     "responseDataType" : "org.backend.lookup.dto.response.AdminLookupResponse"
   }, {
     "method" : "POST",
+    "path" : "/api/v1/admin/payments/call-billings/search",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#searchBillings",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : false,
+      "validated" : false,
+      "type" : "org.backend.payment.dto.request.CallBillingFilterRequest"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.payment.dto.response.CallBillingResponse>"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/payments/call-billings/{interviewId}/settle",
+    "permission" : "payment_admin_wallet_adjust",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#settle",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "interviewId",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.CallBillingResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/payments/orders/search",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#searchOrders",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : false,
+      "validated" : false,
+      "type" : "org.backend.payment.dto.request.PaymentOrderFilterRequest"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.payment.dto.response.PaymentOrderResponse>"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/payments/orders/{code}/requery",
+    "permission" : "payment_admin_wallet_adjust",
+    "handler" : "org.backend.payment.controller.AdminPaymentController#requery",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "code",
+      "required" : true,
+      "type" : "java.lang.String"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.PaymentOrderResponse"
+  }, {
+    "method" : "POST",
     "path" : "/api/v1/admin/posts/search",
     "permission" : "post_admin_read",
     "handler" : "org.backend.post.controller.AdminPostController#searchPosts",
@@ -779,6 +889,54 @@
     } ],
     "responseDataType" : "org.backend.common.response.PageResponse<org.backend.resume.dto.response.ResumeTemplateSummaryResponse>"
   }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/subscriptions/grant",
+    "permission" : "payment_admin_wallet_adjust",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#grant",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.payment.dto.request.SubscriptionGrantRequest"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.CompanySubscriptionResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/subscriptions/periods",
+    "permission" : "payment_admin_catalog_manage",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#createPeriod",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.payment.dto.request.BillingPeriodRequest"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.BillingPeriodResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/subscriptions/plans",
+    "permission" : "payment_admin_catalog_manage",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#createPlan",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.payment.dto.request.SubscriptionPlanRequest"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.SubscriptionPlanResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/subscriptions/search",
+    "permission" : "payment_admin_read",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#search",
+    "parameters" : [ {
+      "in" : "body",
+      "required" : false,
+      "validated" : false,
+      "type" : "org.backend.payment.dto.request.SubscriptionFilterRequest"
+    } ],
+    "responseDataType" : "org.backend.common.response.PageResponse<org.backend.payment.dto.response.CompanySubscriptionResponse>"
+  }, {
     "method" : "PUT",
     "path" : "/api/v1/admin/lookups/{id}",
     "permission" : "lookup_admin_manage",
@@ -812,6 +970,40 @@
       "type" : "org.backend.resume.dto.request.admin.AdminUpdateResumeTemplateRequest"
     } ],
     "responseDataType" : "org.backend.resume.dto.response.AdminResumeTemplateResponse"
+  }, {
+    "method" : "PUT",
+    "path" : "/api/v1/admin/subscriptions/periods/{id}",
+    "permission" : "payment_admin_catalog_manage",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#updatePeriod",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.payment.dto.request.BillingPeriodRequest"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.BillingPeriodResponse"
+  }, {
+    "method" : "PUT",
+    "path" : "/api/v1/admin/subscriptions/plans/{id}",
+    "permission" : "payment_admin_catalog_manage",
+    "handler" : "org.backend.payment.controller.AdminSubscriptionController#updatePlan",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    }, {
+      "in" : "body",
+      "required" : true,
+      "validated" : true,
+      "type" : "org.backend.payment.dto.request.SubscriptionPlanRequest"
+    } ],
+    "responseDataType" : "org.backend.payment.dto.response.SubscriptionPlanResponse"
   } ],
   "jsonTypes" : {
     "org.backend.address.dto.response.AddressResponse" : {
@@ -896,6 +1088,39 @@
       "properties" : {
         "first" : "boolean",
         "items" : "java.util.List<org.backend.lookup.dto.response.AdminLookupResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.payment.dto.response.CallBillingResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.payment.dto.response.CallBillingResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.payment.dto.response.CompanySubscriptionResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.payment.dto.response.CompanySubscriptionResponse>",
+        "last" : "boolean",
+        "page" : "int",
+        "size" : "int",
+        "totalItems" : "long",
+        "totalPages" : "int"
+      }
+    },
+    "org.backend.common.response.PageResponse<org.backend.payment.dto.response.PaymentOrderResponse>" : {
+      "properties" : {
+        "first" : "boolean",
+        "items" : "java.util.List<org.backend.payment.dto.response.PaymentOrderResponse>",
         "last" : "boolean",
         "page" : "int",
         "size" : "int",
@@ -1289,6 +1514,354 @@
         "type" : "java.lang.String"
       }
     },
+    "org.backend.payment.dto.request.BillingPeriodRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "discountPercent" : "java.lang.Integer",
+        "months" : "java.lang.Integer"
+      },
+      "fieldValidation" : {
+        "discountPercent" : [ "Max[value=90]", "Min[value=0]", "NotNull[]" ],
+        "months" : [ "Max[value=36]", "Min[value=1]", "NotNull[]" ]
+      }
+    },
+    "org.backend.payment.dto.request.CallBillingFilterRequest" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "page" : "java.lang.Integer",
+        "shortfallOnly" : "java.lang.Boolean",
+        "size" : "java.lang.Integer",
+        "status" : "org.backend.payment.enums.CallBillingStatus"
+      }
+    },
+    "org.backend.payment.dto.request.PaymentOrderFilterRequest" : {
+      "properties" : {
+        "code" : "java.lang.String",
+        "companyId" : "java.lang.Long",
+        "from" : "java.time.Instant",
+        "gateway" : "org.backend.payment.enums.PaymentGatewayType",
+        "page" : "java.lang.Integer",
+        "reviewRequired" : "java.lang.Boolean",
+        "size" : "java.lang.Integer",
+        "status" : "org.backend.payment.enums.PaymentOrderStatus",
+        "to" : "java.time.Instant"
+      }
+    },
+    "org.backend.payment.dto.request.SubscriptionFilterRequest" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "expiringWithinDays" : "java.lang.Integer",
+        "page" : "java.lang.Integer",
+        "planCode" : "java.lang.String",
+        "size" : "java.lang.Integer",
+        "status" : "org.backend.payment.enums.SubscriptionStatus"
+      }
+    },
+    "org.backend.payment.dto.request.SubscriptionGrantRequest" : {
+      "properties" : {
+        "companyId" : "java.lang.Long",
+        "months" : "java.lang.Integer",
+        "planCode" : "java.lang.String",
+        "reason" : "java.lang.String"
+      },
+      "fieldValidation" : {
+        "companyId" : [ "NotNull[]" ],
+        "months" : [ "Max[value=36]", "Min[value=1]", "NotNull[]" ],
+        "planCode" : [ "NotBlank[]" ],
+        "reason" : [ "NotBlank[]", "Size[max=400, min=10]" ]
+      }
+    },
+    "org.backend.payment.dto.request.SubscriptionPlanRequest" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "badgeLabel" : "java.lang.String",
+        "code" : "java.lang.String",
+        "description" : "java.lang.String",
+        "featuredDays" : "java.lang.Integer",
+        "featuredQuota" : "java.lang.Integer",
+        "interviewMinutes" : "java.lang.Integer",
+        "listingPriority" : "java.lang.Integer",
+        "monthlyPrice" : "java.lang.Long",
+        "name" : "java.lang.String",
+        "postQuota" : "java.lang.Integer",
+        "postVisibleDays" : "java.lang.Integer",
+        "sortOrder" : "java.lang.Integer"
+      },
+      "fieldValidation" : {
+        "badgeLabel" : [ "Size[max=100, min=0]" ],
+        "code" : [ "NotBlank[]", "Pattern[flags=[], regexp=\"^[A-Za-z0-9_]+$\"]", "Size[max=30, min=0]" ],
+        "description" : [ "Size[max=2000, min=0]" ],
+        "featuredDays" : [ "Max[value=90]", "Min[value=1]", "NotNull[]" ],
+        "featuredQuota" : [ "Min[value=0]" ],
+        "interviewMinutes" : [ "Min[value=0]" ],
+        "listingPriority" : [ "Max[value=100]", "Min[value=0]", "NotNull[]" ],
+        "monthlyPrice" : [ "Min[value=0]", "NotNull[]" ],
+        "name" : [ "NotBlank[]", "Size[max=100, min=0]" ],
+        "postQuota" : [ "Min[value=0]" ],
+        "postVisibleDays" : [ "Max[value=365]", "Min[value=1]", "NotNull[]" ]
+      }
+    },
+    "org.backend.payment.dto.response.BillingPeriodResponse" : {
+      "properties" : {
+        "active" : "boolean",
+        "createdAt" : "java.time.Instant",
+        "discountPercent" : "java.lang.Integer",
+        "id" : "java.lang.Long",
+        "lastModifiedAt" : "java.time.Instant",
+        "months" : "java.lang.Integer"
+      }
+    },
+    "org.backend.payment.dto.response.CallBillingResponse" : {
+      "properties" : {
+        "billedMinutes" : "java.lang.Integer",
+        "billedSeconds" : "java.lang.Long",
+        "chargedMinutes" : "java.lang.Integer",
+        "companyId" : "java.lang.Long",
+        "createdAt" : "java.time.Instant",
+        "id" : "java.lang.Long",
+        "interviewId" : "java.lang.Long",
+        "lastError" : "java.lang.String",
+        "lastModifiedAt" : "java.time.Instant",
+        "reservedMinutes" : "java.lang.Integer",
+        "settleAttempts" : "java.lang.Integer",
+        "settledAt" : "java.time.Instant",
+        "shortfallMinutes" : "java.lang.Integer",
+        "status" : "org.backend.payment.enums.CallBillingStatus"
+      }
+    },
+    "org.backend.payment.dto.response.CompanySubscriptionDetailResponse" : {
+      "properties" : {
+        "current" : "org.backend.payment.dto.response.SubscriptionOverviewResponse",
+        "history" : "java.util.List<org.backend.payment.dto.response.CompanySubscriptionResponse>"
+      }
+    },
+    "org.backend.payment.dto.response.CompanySubscriptionResponse" : {
+      "properties" : {
+        "amountPaid" : "java.lang.Long",
+        "badgeLabel" : "java.lang.String",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "createdAt" : "java.time.Instant",
+        "creditApplied" : "java.lang.Long",
+        "endsAt" : "java.time.Instant",
+        "featuredQuota" : "java.lang.Integer",
+        "granted" : "boolean",
+        "id" : "java.lang.Long",
+        "interviewMinutes" : "java.lang.Integer",
+        "lastPaymentOrderId" : "java.lang.Long",
+        "listingPriority" : "java.lang.Integer",
+        "months" : "java.lang.Integer",
+        "note" : "java.lang.String",
+        "planCode" : "java.lang.String",
+        "planName" : "java.lang.String",
+        "postQuota" : "java.lang.Integer",
+        "postVisibleDays" : "java.lang.Integer",
+        "replacedById" : "java.lang.Long",
+        "startsAt" : "java.time.Instant",
+        "status" : "org.backend.payment.enums.SubscriptionStatus"
+      }
+    },
+    "org.backend.payment.dto.response.GatewayLogResponse" : {
+      "properties" : {
+        "createdAt" : "java.time.Instant",
+        "id" : "java.lang.Long",
+        "kind" : "org.backend.payment.enums.GatewayLogKind",
+        "payload" : "java.lang.String",
+        "resultCode" : "java.lang.String",
+        "resultMessage" : "java.lang.String",
+        "signatureValid" : "java.lang.Boolean"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentOrderResponse" : {
+      "properties" : {
+        "amount" : "java.lang.Long",
+        "bankCode" : "java.lang.String",
+        "cancelRequestedAt" : "java.time.Instant",
+        "cardType" : "java.lang.String",
+        "code" : "java.lang.String",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "completedBy" : "org.backend.payment.enums.PaymentCompletionSource",
+        "createdAt" : "java.time.Instant",
+        "creditAmount" : "java.lang.Long",
+        "discountAmount" : "java.lang.Long",
+        "expiresAt" : "java.time.Instant",
+        "finishedAt" : "java.time.Instant",
+        "gateway" : "org.backend.payment.enums.PaymentGatewayType",
+        "gatewayLogs" : "java.util.List<org.backend.payment.dto.response.GatewayLogResponse>",
+        "gatewayTxnNo" : "java.lang.String",
+        "id" : "java.lang.Long",
+        "lastQueriedAt" : "java.time.Instant",
+        "listAmount" : "java.lang.Long",
+        "months" : "java.lang.Integer",
+        "note" : "java.lang.String",
+        "paidAt" : "java.time.Instant",
+        "paymentUrl" : "java.lang.String",
+        "planCode" : "java.lang.String",
+        "planName" : "java.lang.String",
+        "purchaseType" : "org.backend.payment.enums.PurchaseType",
+        "queryAttempts" : "java.lang.Integer",
+        "responseCode" : "java.lang.String",
+        "returnContext" : "java.util.Map<java.lang.String,java.lang.Object>",
+        "reviewReason" : "java.lang.String",
+        "reviewRequiredAt" : "java.time.Instant",
+        "status" : "org.backend.payment.enums.PaymentOrderStatus",
+        "subscriptionId" : "java.lang.Long",
+        "transactionStatus" : "java.lang.String"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentReconciliationResponse" : {
+      "properties" : {
+        "activeButExpired" : "java.util.List<java.lang.Long>",
+        "clean" : "boolean",
+        "featuredWithoutUsage" : "java.util.List<java.lang.Long>",
+        "minuteUsageMismatch" : "java.util.List<java.lang.Long>",
+        "publicationsWithoutUsage" : "java.util.List<java.lang.Long>",
+        "successOrdersWithoutSubscription" : "java.util.List<java.lang.String>"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse" : {
+      "properties" : {
+        "companiesByPlan" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$PlanCompanies>",
+        "current" : "org.backend.payment.dto.response.PaymentStatsResponse$Current",
+        "from" : "java.time.Instant",
+        "label" : "java.lang.String",
+        "ordersByStatus" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$StatusCount>",
+        "revenueByDay" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$DailyRevenue>",
+        "revenueByPlan" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$PlanRevenue>",
+        "to" : "java.time.Instant",
+        "usageByFeature" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$FeatureUsage>"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$Current" : {
+      "properties" : {
+        "expiringIn7Days" : "long",
+        "featuredPosts" : "long",
+        "overQuotaInterviews" : "long",
+        "paidCompanies" : "long",
+        "reservedMinutes" : "long"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$DailyRevenue" : {
+      "properties" : {
+        "day" : "java.lang.String",
+        "orders" : "long",
+        "revenue" : "long"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$FeatureUsage" : {
+      "properties" : {
+        "feature" : "org.backend.payment.enums.SubscriptionFeature",
+        "quantity" : "long",
+        "uses" : "long"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$PlanCompanies" : {
+      "properties" : {
+        "companies" : "long",
+        "planCode" : "java.lang.String"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$PlanRevenue" : {
+      "properties" : {
+        "credit" : "long",
+        "discount" : "long",
+        "orders" : "long",
+        "planCode" : "java.lang.String",
+        "purchaseType" : "org.backend.payment.enums.PurchaseType",
+        "revenue" : "long"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$StatusCount" : {
+      "properties" : {
+        "orders" : "long",
+        "status" : "org.backend.payment.enums.PaymentOrderStatus"
+      }
+    },
+    "org.backend.payment.dto.response.SubscriptionOverviewResponse" : {
+      "properties" : {
+        "badgeLabel" : "java.lang.String",
+        "companyId" : "java.lang.Long",
+        "companyName" : "java.lang.String",
+        "cycleEnd" : "java.time.Instant",
+        "cycleStart" : "java.time.Instant",
+        "endsAt" : "java.time.Instant",
+        "featured" : "org.backend.payment.dto.response.SubscriptionOverviewResponse$Quota",
+        "featuredDays" : "int",
+        "free" : "boolean",
+        "interviewMinutes" : "org.backend.payment.dto.response.SubscriptionOverviewResponse$Quota",
+        "listingPriority" : "int",
+        "planCode" : "java.lang.String",
+        "planName" : "java.lang.String",
+        "postVisibleDays" : "int",
+        "posts" : "org.backend.payment.dto.response.SubscriptionOverviewResponse$Quota",
+        "startsAt" : "java.time.Instant",
+        "subscriptionId" : "java.lang.Long"
+      }
+    },
+    "org.backend.payment.dto.response.SubscriptionOverviewResponse$Quota" : {
+      "properties" : {
+        "limit" : "java.lang.Integer",
+        "remaining" : "java.lang.Long",
+        "reserved" : "java.lang.Long",
+        "used" : "long"
+      }
+    },
+    "org.backend.payment.dto.response.SubscriptionPlanResponse" : {
+      "properties" : {
+        "active" : "java.lang.Boolean",
+        "badgeLabel" : "java.lang.String",
+        "code" : "java.lang.String",
+        "current" : "java.lang.Boolean",
+        "description" : "java.lang.String",
+        "featuredDays" : "int",
+        "featuredQuota" : "java.lang.Integer",
+        "free" : "boolean",
+        "id" : "java.lang.Long",
+        "interviewMinutes" : "java.lang.Integer",
+        "listingPriority" : "int",
+        "monthlyPrice" : "long",
+        "name" : "java.lang.String",
+        "postQuota" : "java.lang.Integer",
+        "postVisibleDays" : "int",
+        "prices" : "java.util.List<org.backend.payment.dto.response.SubscriptionPlanResponse$Price>",
+        "purchaseType" : "org.backend.payment.enums.PurchaseType",
+        "sortOrder" : "java.lang.Integer"
+      }
+    },
+    "org.backend.payment.dto.response.SubscriptionPlanResponse$Price" : {
+      "properties" : {
+        "amount" : "long",
+        "discountAmount" : "long",
+        "discountPercent" : "int",
+        "listAmount" : "long",
+        "months" : "int"
+      }
+    },
+    "org.backend.payment.enums.CallBillingStatus" : {
+      "values" : [ "RESERVED", "PENDING_SETTLEMENT", "SETTLED", "RELEASED" ]
+    },
+    "org.backend.payment.enums.GatewayLogKind" : {
+      "values" : [ "IPN", "RETURN", "QUERYDR" ]
+    },
+    "org.backend.payment.enums.PaymentCompletionSource" : {
+      "values" : [ "IPN", "QUERYDR", "RETURN", "MOCK", "ADMIN", "SYSTEM" ]
+    },
+    "org.backend.payment.enums.PaymentGatewayType" : {
+      "values" : [ "VNPAY", "MOCK" ]
+    },
+    "org.backend.payment.enums.PaymentOrderStatus" : {
+      "values" : [ "PENDING", "SUCCESS", "FAILED", "EXPIRED", "REVIEW_REQUIRED" ]
+    },
+    "org.backend.payment.enums.PurchaseType" : {
+      "values" : [ "NEW", "RENEW", "UPGRADE" ]
+    },
+    "org.backend.payment.enums.SubscriptionFeature" : {
+      "values" : [ "POST_PUBLISH", "FEATURED", "INTERVIEW_MINUTES" ]
+    },
+    "org.backend.payment.enums.SubscriptionStatus" : {
+      "values" : [ "ACTIVE", "EXPIRED", "REPLACED" ]
+    },
     "org.backend.post.dto.request.admin.AdminPostFilterRequest" : {
       "properties" : {
         "companyId" : "java.lang.Long",
@@ -1377,6 +1950,8 @@
         "featureDuration" : "java.lang.Integer",
         "featureJob" : "java.lang.Boolean",
         "featureStartTime" : "java.time.Instant",
+        "featured" : "boolean",
+        "featuredUntil" : "java.time.Instant",
         "id" : "java.lang.Long",
         "industryCode" : "java.lang.String",
         "jobPosition" : "org.backend.lookup.dto.response.LookupValueResponse",
@@ -1387,12 +1962,15 @@
         "lastModifiedAt" : "java.time.Instant",
         "lastReviewedAt" : "java.time.Instant",
         "legacyRejectionHeld" : "boolean",
+        "listingPriority" : "java.lang.Integer",
         "location" : "org.backend.address.dto.response.AddressResponse",
         "maxExperience" : "java.lang.Integer",
         "minExperience" : "java.lang.Integer",
         "moderationReason" : "java.lang.String",
         "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
+        "paidUntil" : "java.time.Instant",
         "payrollCycle" : "java.lang.String",
+        "planCode" : "java.lang.String",
         "positions" : "java.lang.Integer",
         "publicationHeld" : "boolean",
         "receiveNotifyNewApplication" : "boolean",
@@ -1452,14 +2030,19 @@
         "experienceLevel" : "org.backend.lookup.dto.response.LookupValueResponse",
         "experienceLevelCode" : "java.lang.String",
         "expireDate" : "java.time.Instant",
+        "featured" : "boolean",
+        "featuredUntil" : "java.time.Instant",
         "id" : "java.lang.Long",
         "jobPosition" : "org.backend.lookup.dto.response.LookupValueResponse",
         "jobPositionCode" : "java.lang.String",
         "jobType" : "java.lang.String",
         "lastModifiedAt" : "java.time.Instant",
+        "listingPriority" : "java.lang.Integer",
         "location" : "org.backend.address.dto.response.AddressResponse",
         "maxExperience" : "java.lang.Integer",
         "minExperience" : "java.lang.Integer",
+        "paidUntil" : "java.time.Instant",
+        "planCode" : "java.lang.String",
         "positions" : "java.lang.Integer",
         "receiveNotifyNewApplication" : "boolean",
         "salary" : "org.backend.post.dto.response.EmployerSalaryResponse",

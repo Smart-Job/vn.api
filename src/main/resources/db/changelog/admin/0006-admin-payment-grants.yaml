@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: admin-payment-grants-2026-10-31
+      author: smart-job
+      comment: >-
+        Gán 3 quyền payment_admin_* cho role "Super Admin" (role đã tạo trước khi có quyền thanh toán).
+        Chỉ gán khi có đúng một role tên Super Admin, không phải role mặc định; không có thì bỏ qua.
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO roles_permissions(role_id, permission_id)
+              SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
+              WHERE LOWER(BTRIM(r.name)) = 'super admin' AND NOT r.default_role AND NOT r.is_deleted
+                AND p.name IN ('payment_admin_read', 'payment_admin_catalog_manage', 'payment_admin_wallet_adjust')
+                AND NOT p.is_deleted
+                AND (SELECT COUNT(*) FROM roles x
+                     WHERE LOWER(BTRIM(x.name)) = 'super admin' AND NOT x.default_role AND NOT x.is_deleted) = 1
+              ON CONFLICT DO NOTHING;

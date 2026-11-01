@@ -15,8 +15,12 @@ Tài liệu này ghi các API backend để admin FE map dữ liệu quanh một
 | `application_admin_read` | Xem toàn bộ đơn ứng tuyển, CV snapshot, history, note |
 | `resume_admin_read` | Xem CV gốc của job seeker trong admin |
 | `resume_template_manage` | Quản lý mẫu CV public |
+| `payment_admin_read` | Xem gói VIP, kỳ mua, đăng ký của công ty, đơn thanh toán + log VNPay, phút phỏng vấn theo buổi, thống kê doanh thu, đối soát |
+| `payment_admin_catalog_manage` | Tạo / sửa gói VIP và kỳ mua (số tháng, % giảm giá) |
+| `payment_admin_wallet_adjust` | Tặng / gia hạn gói cho công ty, kiểm tra lại đơn với VNPay, quyết toán phút phỏng vấn tay (tên giữ từ bản ví) |
 
 Các quyền được seed khi app khởi động. `Super Admin` được gán toàn bộ permission qua seed admin.
+Với DB đã có sẵn role `Super Admin` (tạo trước khi có quyền mới), quyền mới được gán bằng migration: 3 quyền `payment_admin_*` ở `db/changelog/admin/0006-admin-payment-grants.yaml`.
 
 ## Map màn admin
 
@@ -34,6 +38,20 @@ Các quyền được seed khi app khởi động. `Super Admin` được gán t
 | CV đã nộp | `GET /api/v1/admin/applications/{id}/resume` | Trả snapshot CV trong đơn, không đọc CV gốc |
 | Lịch sử đơn | `GET /api/v1/admin/applications/{id}/histories` | Admin thấy actor, reason, note |
 | Ghi chú nội bộ đơn | `GET /api/v1/admin/applications/{id}/notes` | Read-only |
+
+### Gói VIP / thanh toán
+
+| Màn admin | API chính | Quyền |
+| --- | --- | --- |
+| Danh sách gói, sửa giá / hạn mức / bật tắt | `GET /api/v1/admin/subscriptions/plans`, `POST`, `PUT /api/v1/admin/subscriptions/plans/{id}` | read / catalog_manage |
+| Kỳ mua & giảm giá | `GET`, `POST /api/v1/admin/subscriptions/periods`, `PUT /api/v1/admin/subscriptions/periods/{id}` | read / catalog_manage |
+| Đăng ký của các công ty (lọc sắp hết hạn) | `POST /api/v1/admin/subscriptions/search` | read |
+| Gói của một công ty + nút "Tặng gói" | `GET /api/v1/admin/subscriptions/companies/{companyId}`, `POST /api/v1/admin/subscriptions/grant` | read / wallet_adjust |
+| Đơn thanh toán + log VNPay + "Kiểm tra lại" | `POST /api/v1/admin/payments/orders/search`, `GET /api/v1/admin/payments/orders/{code}`, `POST .../{code}/requery` | read / wallet_adjust |
+| Phút phỏng vấn theo buổi | `POST /api/v1/admin/payments/call-billings/search`, `POST .../{interviewId}/settle` | read / wallet_adjust |
+| Thống kê doanh thu, đối soát | `GET /api/v1/admin/payments/stats`, `GET /api/v1/admin/payments/reconciliation` | read |
+
+Chi tiết request / response: `docs/payment-fe-integration.md` §9.
 
 ## Chưa làm trong phase này
 

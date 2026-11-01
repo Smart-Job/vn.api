@@ -105,7 +105,7 @@ final class AdminApiContract {
     static void verify(ObjectMapper mapper, RequestMappingHandlerMapping mappings) throws Exception {
         List<Endpoint> endpoints = endpoints(mappings);
         assertEveryAdminControllerIsLoaded(mappings);
-        assertEquals(39, endpoints.size(), "Review the published inventory when adding/removing an action");
+        assertEquals(55, endpoints.size(), "Review the published inventory when adding/removing an action");
         Map<String, Object> actual = new LinkedHashMap<>();
         actual.put("contractVersion", "ADMIN-SCOPE-STEP-3-ADMIN-ONLY");
         actual.put("actor", "ADMIN (CurrentUserPrincipal.role, not a granted role name)");

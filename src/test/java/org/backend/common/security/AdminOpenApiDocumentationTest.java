@@ -85,10 +85,10 @@ class AdminOpenApiDocumentationTest {
             assertTrue(success.path("properties").has("data"), "Generic response schema lost: " + path);
             count++;
         }
-        assertEquals(39, count);
+        assertEquals(55, count);
         int documentedCount = 0;
         for (JsonNode item : api.path("paths")) documentedCount += item.size();
-        assertEquals(39, documentedCount, "Admin group must exclude test probes and shared portal APIs");
+        assertEquals(55, documentedCount, "Admin group must exclude test probes and shared portal APIs");
         assertFalse(api.path("paths").has("/api/v1/admin/roles"));
         assertFalse(api.path("paths").has("/api/v1/admin/applications/{id}"));
         assertFalse(api.path("paths").has("/api/v1/auth/me"));
