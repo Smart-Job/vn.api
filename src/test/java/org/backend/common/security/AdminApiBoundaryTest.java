@@ -274,6 +274,10 @@ class AdminApiBoundaryTest {
             case "AdminUpdateCompanyVerificationStatusRequest" -> "{\"expectedVersion\":0,\"verificationStatus\":\"REJECTED\",\"note\":\"Reviewed\"}";
             case "ApproveCompanyVerificationRequest" -> "{\"expectedVersion\":0,\"note\":\"Reviewed\"}";
             case "RejectCompanyVerificationRequest" -> "{\"expectedVersion\":0,\"rejectionReason\":\"Missing document\"}";
+            case "SubscriptionPlanRequest" -> "{\"code\":\"VIP\",\"name\":\"VIP\",\"monthlyPrice\":299000,\"featuredDays\":7,"
+                    + "\"postVisibleDays\":30,\"listingPriority\":1}";
+            case "BillingPeriodRequest" -> "{\"months\":6,\"discountPercent\":10}";
+            case "SubscriptionGrantRequest" -> "{\"companyId\":1,\"planCode\":\"VIP\",\"months\":1,\"reason\":\"Demo grant for review\"}";
             case "CreateResumeTemplateRequest", "UpdateResumeTemplateRequest" ->
                     "{\"code\":\"basic\",\"name\":\"Basic\",\"templateHtml\":\"<div>CV</div>\"}";
             default -> "{}";
@@ -300,7 +304,9 @@ class AdminApiBoundaryTest {
             AdminUserManagementController.class, AdminCompanyController.class, AdminCompanyVerificationController.class,
             AdminPostController.class, org.backend.post.controller.AdminPostModerationController.class, AdminResumeTemplateController.class,
             org.backend.dashboard.AdminDashboardController.class,
-            org.backend.audit.AdminAuditController.class, org.backend.lookup.controller.AdminLookupController.class, BoundaryProbe.class})
+            org.backend.audit.AdminAuditController.class, org.backend.lookup.controller.AdminLookupController.class,
+            org.backend.payment.controller.AdminPaymentController.class, org.backend.payment.controller.AdminSubscriptionController.class,
+            BoundaryProbe.class})
     static class TestConfig {
         @Bean ObjectMapper objectMapper() { return new ObjectMapper().findAndRegisterModules(); }
         @Bean UserRepository users() { return mock(UserRepository.class); }
@@ -319,6 +325,8 @@ class AdminApiBoundaryTest {
         @Bean org.backend.company.service.AdminCompanyReadService adminCompanyRead() { return mock(org.backend.company.service.AdminCompanyReadService.class); }
         @Bean AdminPostReadService posts() { return mock(AdminPostReadService.class); }
         @Bean org.backend.resume.service.AdminResumeTemplateService templates() { return mock(org.backend.resume.service.AdminResumeTemplateService.class); }
+        @Bean org.backend.payment.service.AdminPaymentService adminPayments() { return mock(org.backend.payment.service.AdminPaymentService.class); }
+        @Bean org.backend.payment.service.AdminSubscriptionService adminSubscriptions() { return mock(org.backend.payment.service.AdminSubscriptionService.class); }
         @Bean JwtService jwt() {
             JwtProperties properties = new JwtProperties();
             properties.setSecret(JwtServiceTest.TEST_SECRET);

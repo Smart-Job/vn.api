@@ -1,11 +1,11 @@
 # Gói VIP cho công ty — Thiết kế (v1.0, 2026-10-28 — đã triển khai)
 
 > **Thay thế hướng cũ** (ví nạp tiền + mua gói đăng tin từng lần + mua nổi bật + mua phút lẻ) trong
-> `payment-design.md`, `payment-implementation-plan(-v2).md`, `payment-feature-flows.md`, `payment-api.md`, `payment-fe-integration.md`.
+> `payment-design.md`, `payment-implementation-plan(-v2).md`, `payment-feature-flows.md`, `payment-api.md` (`payment-fe-integration.md` đã viết lại cho gói VIP ngày 2026-10-31).
 > Những file đó chỉ còn giá trị tham khảo cho phần **hạ tầng VNPay** (tạo đơn, ký, IPN, QueryDR, MOCK, trang kết quả) — phần này giữ nguyên.
 >
 > **Trạng thái:** đã code xong theo bản chốt (FREE 30 phút PV/tháng, không tặng thử VIP, giảm 0/5/10/20%, Siêu VIP không
-> giới hạn tin / nổi bật / phút). Tích hợp FE: [`vip-fe-integration.md`](vip-fe-integration.md). Migration `0036-vip-subscriptions.yaml`.
+> giới hạn tin / nổi bật / phút). Tích hợp FE: [`payment-fe-integration.md`](payment-fe-integration.md). Migration `0036-vip-subscriptions.yaml`.
 >
 > Quyết định của nhóm (2026-10-28):
 > 1. Hạn mức "bao nhiêu bài / tháng" = **số lượt đăng tin mới trong mỗi chu kỳ tháng**; đóng/mở lại tin đang chạy không tốn lượt.

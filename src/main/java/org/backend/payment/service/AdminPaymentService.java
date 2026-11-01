@@ -9,6 +9,7 @@ import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.payment.dto.request.CallBillingFilterRequest;
 import org.backend.payment.dto.request.PaymentOrderFilterRequest;
+import org.backend.payment.dto.response.CallBillingResponse;
 import org.backend.payment.dto.response.GatewayLogResponse;
 import org.backend.payment.dto.response.PaymentOrderResponse;
 import org.backend.payment.dto.response.PaymentReconciliationResponse;
@@ -103,14 +104,15 @@ public class AdminPaymentService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<InterviewCallBilling> searchBillings(CallBillingFilterRequest request) {
+    public PageResponse<CallBillingResponse> searchBillings(CallBillingFilterRequest request) {
         access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_READ);
         CallBillingFilterRequest filter = request == null ? new CallBillingFilterRequest() : request;
-        return PageResponse.from(billingRepository.findAll(filter.toSpecification(), filter.toPageable()));
+        return PageResponse.from(billingRepository.findAll(filter.toSpecification(), filter.toPageable())
+                .map(CallBillingResponse::from));
     }
 
     /** Quyết toán tay khi đồng bộ VideoSDK lỗi quá lâu: dùng số liệu thời lượng hiện có. */
-    public InterviewCallBilling settle(Long interviewId) {
+    public CallBillingResponse settle(Long interviewId) {
         User actor = inTransaction(() -> access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_WALLET_ADJUST));
         billingRepository.findByInterviewId(interviewId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.CALL_BILLING_NOT_FOUND));
@@ -120,7 +122,7 @@ public class AdminPaymentService {
             auditService.record(actor, "PAYMENT_CALL_BILLING_SETTLE", "INTERVIEW_CALL_BILLING", billing.getId(), Map.of(),
                     Map.of("status", billing.getStatus().name(), "chargedMinutes", billing.getChargedMinutes(),
                             "shortfallMinutes", billing.getShortfallMinutes()));
-            return billing;
+            return CallBillingResponse.from(billing);
         });
     }
 

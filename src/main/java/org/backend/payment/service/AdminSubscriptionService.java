@@ -13,6 +13,7 @@ import org.backend.payment.dto.request.BillingPeriodRequest;
 import org.backend.payment.dto.request.SubscriptionFilterRequest;
 import org.backend.payment.dto.request.SubscriptionGrantRequest;
 import org.backend.payment.dto.request.SubscriptionPlanRequest;
+import org.backend.payment.dto.response.BillingPeriodResponse;
 import org.backend.payment.dto.response.CompanySubscriptionDetailResponse;
 import org.backend.payment.dto.response.CompanySubscriptionResponse;
 import org.backend.payment.dto.response.SubscriptionPlanResponse;
@@ -93,13 +94,13 @@ public class AdminSubscriptionService {
     }
 
     @Transactional(readOnly = true)
-    public List<BillingPeriod> periods() {
+    public List<BillingPeriodResponse> periods() {
         access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_READ);
-        return periodRepository.findAllByOrderByMonthsAsc();
+        return periodRepository.findAllByOrderByMonthsAsc().stream().map(BillingPeriodResponse::from).toList();
     }
 
     @Transactional
-    public BillingPeriod savePeriod(Long id, BillingPeriodRequest request) {
+    public BillingPeriodResponse savePeriod(Long id, BillingPeriodRequest request) {
         User actor = access.beginMutation(PaymentPermission.PAYMENT_ADMIN_CATALOG_MANAGE);
         BillingPeriod period = id == null ? new BillingPeriod()
                 : periodRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.SUBSCRIPTION_PERIOD_NOT_FOUND));
@@ -113,7 +114,7 @@ public class AdminSubscriptionService {
         period = periodRepository.saveAndFlush(period);
         auditService.record(actor, id == null ? "BILLING_PERIOD_CREATE" : "BILLING_PERIOD_UPDATE", "BILLING_PERIOD",
                 period.getId(), before, periodState(period));
-        return period;
+        return BillingPeriodResponse.from(period);
     }
 
     @Transactional(readOnly = true)
