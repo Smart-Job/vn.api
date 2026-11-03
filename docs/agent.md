@@ -222,7 +222,13 @@ Xử lý:
    - tỉnh → `provinces` (`matchesProvince`, hiểu "HCM", "Sài Gòn", "HN"…).
    Chữ không nhận ra được trả lại trong `unrecognized`; nếu không có kỹ năng/vị trí nào nhận ra thì chữ kỹ năng/vị trí đầu tiên không nhận ra dùng làm `keyword`.
 2. Gọi `EmployerPostService.searchPublicPosts` **một lần** (30 tin) — đúng bộ lọc của `POST /posts/search`, nên chỉ ra tin đang mở của công ty đã xác minh, chưa bị Admin ẩn. Mọi tiêu chí lọc ở DB.
-3. Không có `sort`: xếp lại theo số kỹ năng trùng (giữ thứ tự của API khi bằng nhau). Có `sort`: giữ nguyên thứ tự API. Lấy 10.
+3. Chấm điểm khớp 0–100 (`SearchJobsTool.Criteria`, ghi vào `matchScore` của thẻ) theo các tiêu chí người dùng nêu mà DB chỉ giữ/loại chứ không phân hạng; chỉ tiêu chí có mặt mới tính trọng số:
+   - kỹ năng 50: số kỹ năng yêu cầu tin có / số kỹ năng yêu cầu;
+   - lương 25: chắc chắn trong khoảng mong muốn 1, khoảng lương chỉ chạm một phần 0.7, thỏa thuận/không ghi 0.4;
+   - từ khóa 15: trùng tiêu đề 1, chỉ trùng tên công ty 0.7;
+   - kinh nghiệm 10: khoảng của tin chứa số năm 1, tin không ghi 0.4.
+   Vị trí, tỉnh, hình thức, phúc lợi… đã lọc cứng nên không tính. Không có tiêu chí nào để chấm thì `matchScore = null`, giữ thứ tự API.
+4. Xếp điểm cao trước (bằng điểm thì giữ thứ tự API). Người dùng chọn `sort` thì giữ nguyên thứ tự API. Lấy 10. Prompt trả lời yêu cầu model giới thiệu đúng thứ tự này.
 
 Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (`AgentJobSummary`, không có mô tả dài).
 

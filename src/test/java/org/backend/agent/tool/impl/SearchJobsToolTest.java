@@ -8,6 +8,8 @@ import org.backend.lookup.entity.LookupValue;
 import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.dto.request.PublicPostFilterRequest.PublicPostSort;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.dto.response.EmployerSalaryResponse;
+import org.backend.post.enums.SalaryMode;
 import org.backend.post.service.EmployerPostService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -106,6 +108,62 @@ class SearchJobsToolTest {
     }
 
     @Test
+    void salaryRanksSureFitFirstThenPartialThenNegotiable() {
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(
+                withSalary(1L, salary(SalaryMode.NEGOTIABLE, null, null, null)),
+                withSalary(2L, salary(SalaryMode.RANGE, 8_000_000, 12_000_000, null)),
+                withSalary(3L, salary(SalaryMode.RANGE, 10_000_000, 15_000_000, null)),
+                withSalary(4L, salary(SalaryMode.FIXED, null, null, 12_000_000)))));
+        AgentContext context = new AgentContext(null);
+
+        tool.execute(Map.of("min_salary", 10_000_000), context);
+
+        assertEquals(List.of(3L, 4L, 2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
+        assertEquals(List.of(100, 100, 70, 40), context.jobs().stream().map(card -> card.matchScore()).toList());
+    }
+
+    @Test
+    void skillsOutweighSalary() {
+        when(resolver.skill("Java")).thenReturn(Optional.of(lookup("JAVA", "Java")));
+        when(resolver.skill("Spring")).thenReturn(Optional.of(lookup("SPRING_BOOT", "Spring Boot")));
+        EmployerPostResponse oneSkillGoodSalary = EmployerPostResponse.builder().id(1L).title("A")
+                .salary(salary(SalaryMode.FIXED, null, null, 30_000_000))
+                .skills(List.of(LookupValueResponse.builder().code("JAVA").name("Java").build())).build();
+        EmployerPostResponse bothSkillsNegotiable = EmployerPostResponse.builder().id(2L).title("B")
+                .salary(salary(SalaryMode.NEGOTIABLE, null, null, null))
+                .skills(job(2L, "JAVA", "SPRING_BOOT").getSkills()).build();
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(oneSkillGoodSalary, bothSkillsNegotiable)));
+        AgentContext context = new AgentContext(null);
+
+        tool.execute(Map.of("skills", List.of("Java", "Spring"), "min_salary", 20_000_000), context);
+
+        assertEquals(List.of(2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
+    }
+
+    @Test
+    void keywordInTitleBeatsCompanyNameOnly() {
+        EmployerPostResponse byCompany = EmployerPostResponse.builder().id(1L).title("Kế toán").build();
+        EmployerPostResponse byTitle = EmployerPostResponse.builder().id(2L).title("Lập trình viên Java backend").build();
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(byCompany, byTitle)));
+        AgentContext context = new AgentContext(null);
+
+        tool.execute(Map.of("keyword", "java"), context);
+
+        assertEquals(List.of(2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
+    }
+
+    @Test
+    void noRankingCriteriaKeepsSearchOrderWithoutScore() {
+        when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of(job(2L), job(1L))));
+        AgentContext context = new AgentContext(null);
+
+        tool.execute(Map.of("work_types", List.of("REMOTE")), context);
+
+        assertEquals(List.of(2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
+        assertNull(context.jobs().get(0).matchScore());
+    }
+
+    @Test
     void explicitSortKeepsSearchOrder() {
         when(resolver.skill("Java")).thenReturn(Optional.of(lookup("JAVA", "Java")));
         when(resolver.skill("Spring")).thenReturn(Optional.of(lookup("SPRING_BOOT", "Spring Boot")));
@@ -143,6 +201,15 @@ class SearchJobsToolTest {
 
     private static LookupValue lookup(String code, String name) {
         return LookupValue.builder().code(code).name(name).nameEn(name).build();
+    }
+
+    private static EmployerPostResponse withSalary(Long id, EmployerSalaryResponse salary) {
+        return EmployerPostResponse.builder().id(id).title("Job " + id).salary(salary).build();
+    }
+
+    private static EmployerSalaryResponse salary(SalaryMode mode, Integer min, Integer max, Integer amount) {
+        return EmployerSalaryResponse.builder().salaryMode(mode).min(min).max(max).amount(amount)
+                .currency("VND").period("MONTH").build();
     }
 
     private static EmployerPostResponse job(Long id, String... skillCodes) {

@@ -12,7 +12,10 @@ import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.dto.request.PublicPostFilterRequest.PublicPostSort;
+import org.backend.home.service.JobMatchScorer;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.dto.response.EmployerSalaryResponse;
+import org.backend.post.enums.SalaryMode;
 import org.backend.post.service.EmployerPostService;
 import org.springframework.stereotype.Component;
 
@@ -30,7 +33,7 @@ import java.util.stream.Collectors;
 
 /**
  * Tìm tin đang mở theo tiêu chí trong câu hỏi, qua đúng bộ lọc của API /posts/search (PublicPostFilterRequest):
- * mọi tiêu chí lọc ở DB trong một truy vấn, ở đây chỉ xếp lại theo số kỹ năng trùng.
+ * mọi tiêu chí lọc ở DB trong một truy vấn, ở đây chấm điểm khớp (Criteria) và xếp tin khớp nhất lên trước.
  */
 @Component
 @RequiredArgsConstructor
@@ -149,13 +152,15 @@ public class SearchJobsTool implements AgentTool {
         List<EmployerPostResponse> pool = employerPostService.searchPublicPosts(filter).getContent();
 
         Set<String> wantedCodes = skills.stream().map(LookupValue::getCode).collect(Collectors.toSet());
-        List<EmployerPostResponse> matches = sort != null ? pool : pool.stream()
-                // Sắp xếp ổn định: cùng số kỹ năng trùng thì giữ thứ tự của API tìm kiếm.
-                .sorted(Comparator.comparingInt((EmployerPostResponse job) -> sharedSkills(job, wantedCodes).size()).reversed())
+        Criteria criteria = new Criteria(wantedCodes, keyword, minSalary, maxSalary, experienceYears);
+        List<HomeJobResponse> scored = pool.stream()
+                .map(job -> new HomeJobResponse(job, false, false, criteria.score(job), sharedSkills(job, wantedCodes)))
                 .toList();
-        List<HomeJobResponse> cards = matches.stream().limit(RESULT_LIMIT)
-                .map(job -> new HomeJobResponse(job, false, false, null, sharedSkills(job, wantedCodes)))
+        // Sắp xếp ổn định: cùng điểm thì giữ thứ tự của API tìm kiếm. Người dùng chọn sort thì giữ nguyên thứ tự đó.
+        List<HomeJobResponse> matches = sort != null || !criteria.ranks() ? scored : scored.stream()
+                .sorted(Comparator.comparingInt((HomeJobResponse card) -> card.matchScore()).reversed())
                 .toList();
+        List<HomeJobResponse> cards = matches.stream().limit(RESULT_LIMIT).toList();
         context.addJobs(cards);
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -191,6 +196,92 @@ public class SearchJobsTool implements AgentTool {
 
     private static Integer integer(Number number) {
         return number == null ? null : (int) Math.min(number.longValue(), Integer.MAX_VALUE);
+    }
+
+    /**
+     * Điểm khớp 0–100 với các tiêu chí người dùng nêu mà bộ lọc DB chỉ giữ/loại chứ không phân hạng:
+     * kỹ năng (khớp bất kỳ), lương (giữ cả tin thỏa thuận), kinh nghiệm (giữ cả tin không ghi), từ khóa (tiêu đề hoặc
+     * tên công ty). Vị trí, tỉnh, hình thức... đã lọc cứng nên tin nào còn lại cũng khớp như nhau, không tính.
+     * Không có tiêu chí nào thì không chấm (null), giữ thứ tự của API.
+     */
+    record Criteria(Set<String> skillCodes, String keyword, Integer minSalary, Integer maxSalary, Integer experienceYears) {
+
+        private static final double SKILL_WEIGHT = 50;
+        private static final double SALARY_WEIGHT = 25;
+        private static final double KEYWORD_WEIGHT = 15;
+        private static final double EXPERIENCE_WEIGHT = 10;
+        // Chưa biết (thỏa thuận, không ghi): xếp sau tin chắc chắn khớp, trước tin chỉ khớp một phần.
+        private static final double UNKNOWN = 0.4;
+        private static final double PARTIAL = 0.7;
+
+        boolean ranks() {
+            return !skillCodes.isEmpty() || keyword != null || minSalary != null || maxSalary != null
+                    || experienceYears != null;
+        }
+
+        Integer score(EmployerPostResponse job) {
+            if (!ranks()) {
+                return null;
+            }
+            double total = 0;
+            double weights = 0;
+            if (!skillCodes.isEmpty()) {
+                total += SKILL_WEIGHT * sharedSkills(job, skillCodes).size() / skillCodes.size();
+                weights += SKILL_WEIGHT;
+            }
+            if (minSalary != null || maxSalary != null) {
+                total += SALARY_WEIGHT * salaryFit(job.getSalary());
+                weights += SALARY_WEIGHT;
+            }
+            if (keyword != null) {
+                total += KEYWORD_WEIGHT * keywordFit(job);
+                weights += KEYWORD_WEIGHT;
+            }
+            if (experienceYears != null) {
+                total += EXPERIENCE_WEIGHT * experienceFit(job);
+                weights += EXPERIENCE_WEIGHT;
+            }
+            return (int) Math.round(100 * total / weights);
+        }
+
+        /** 1: chắc chắn trong khoảng mong muốn; PARTIAL: khoảng lương chỉ chạm một phần; UNKNOWN: thỏa thuận/không ghi. */
+        private double salaryFit(EmployerSalaryResponse salary) {
+            if (salary == null || salary.getSalaryMode() == null || salary.getSalaryMode() == SalaryMode.NEGOTIABLE) {
+                return UNKNOWN;
+            }
+            Integer low = salary.getSalaryMode() == SalaryMode.FIXED ? salary.getAmount() : salary.getMin();
+            Integer high = salary.getSalaryMode() == SalaryMode.FIXED ? salary.getAmount() : salary.getMax();
+            if (low == null && high == null) {
+                return UNKNOWN;
+            }
+            boolean aboveMin = minSalary == null || (low != null && low >= minSalary);
+            boolean belowMax = maxSalary == null || (high != null && high <= maxSalary);
+            if (aboveMin && belowMax) {
+                return 1;
+            }
+            boolean reachesMin = minSalary == null || high == null || high >= minSalary;
+            boolean underMax = maxSalary == null || low == null || low <= maxSalary;
+            return reachesMin && underMax ? PARTIAL : 0;
+        }
+
+        private double keywordFit(EmployerPostResponse job) {
+            String wanted = JobMatchScorer.normalize(keyword);
+            if (JobMatchScorer.normalize(job.getTitle()).contains(wanted)) {
+                return 1;
+            }
+            // Bộ lọc khớp cả tên công ty: kém hơn trùng tiêu đề.
+            return PARTIAL;
+        }
+
+        private double experienceFit(EmployerPostResponse job) {
+            Integer min = job.getMinExperience();
+            Integer max = job.getMaxExperience();
+            if (min == null && max == null) {
+                return UNKNOWN;
+            }
+            boolean fits = (min == null || min <= experienceYears) && (max == null || max >= experienceYears);
+            return fits ? 1 : 0;
+        }
     }
 
     private static List<String> sharedSkills(EmployerPostResponse job, Collection<String> wantedCodes) {
