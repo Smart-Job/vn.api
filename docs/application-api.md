@@ -48,16 +48,16 @@ Luật nằm trong enum `ApplicationStatus` (`employerTargets()`, `isTerminal()`
 | --- | --- | --- |
 | `APPLIED` | `REVIEWING`, `REJECTED` | Rút (`WITHDRAWN`) |
 | `REVIEWING` | `REJECTED` | Rút |
-| `INTERVIEW` | `OFFER` (khi không còn buổi phỏng vấn đang mở), `REJECTED` | Rút |
-| `OFFER` | `HIRED`, `REJECTED` | Rút |
+| `INTERVIEW` | `OFFER` (khi đủ điều kiện, xem dưới), `REJECTED` | Rút |
+| `OFFER` | `REJECTED` | Chấp nhận offer (`HIRED`), từ chối offer (`REJECTED`), rút |
 | `HIRED`, `REJECTED`, `WITHDRAWN` | — | — |
 
 - Hệ thống tự chuyển `APPLIED → REVIEWING` (tác nhân `SYSTEM`) khi chủ tin mở chi tiết đơn lần đầu.
 - Khi NTD đổi trạng thái một đơn chưa từng mở, đơn cũng được đánh dấu "đã xem".
 - Đơn chỉ vào `INTERVIEW` khi NTD tạo lịch phỏng vấn (`POST /employer/applications/{id}/interviews`, xem `docs/interview-api.md`); dropdown không còn `INTERVIEW` (IR-101).
-- `INTERVIEW → OFFER` bằng tay bị chặn khi đơn còn buổi phỏng vấn đang mở: 409 `APPLICATION_HAS_OPEN_INTERVIEW` (IR-100). Đánh giá phỏng vấn với `nextStep = OFFER / REJECT` cũng đổi trạng thái đơn.
+- Sang `OFFER` (chuyển tay, gửi offer, hay đánh giá `nextStep = OFFER`) cần: không còn buổi phỏng vấn đang mở (409 `APPLICATION_HAS_OPEN_INTERVIEW`, IR-100) **và** buổi `COMPLETED` gần nhất có đánh giá `PASS` (400 `APPLICATION_OFFER_REQUIRES_PASSED_INTERVIEW`). Hủy lịch / ứng viên từ chối lịch / vắng mặt không tính là đã phỏng vấn. `allowedNextStatuses` đã bỏ `OFFER` khi chưa đủ điều kiện, FE không cần tự suy luận.
 - Đơn chuyển `REJECTED` / `WITHDRAWN` / `HIRED` thì buổi phỏng vấn đang mở tự hủy (`cancelledBy = SYSTEM`).
-- Chưa có module Offer, nên NTD tự chuyển `OFFER → HIRED`.
+- NTD **không** tự chuyển `OFFER → HIRED`: đơn chỉ `HIRED` khi ứng viên chấp nhận offer (đặc tả 9.4). Ứng viên từ chối → `REJECTED` với lý do `CANDIDATE_DECLINED_OFFER` (mục 5.8, 6.8).
 - Không có trạng thái "Hồ sơ phù hợp" (`SHORTLISTED`): NTD mời phỏng vấn thẳng từ `APPLIED`/`REVIEWING`.
 
 ---
@@ -365,6 +365,8 @@ Response — `ApplicationResponse` dạng chi tiết. Field `null` không đư�
 | `reapplyAvailableAt` | Chỉ có khi đơn `REJECTED` |
 | `canChangeResume` | `true` khi đơn `APPLIED` và NTD chưa xem |
 | `canWithdraw` | `true` khi đơn chưa kết thúc |
+| `offer` | Đề nghị làm việc (`ApplicationOfferResponse`, mục 5.8), có khi NTD đã gửi |
+| `canRespondOffer` | `true` khi đơn `OFFER`, offer `SENT` và chưa hết hạn: hiện nút Chấp nhận / Từ chối |
 | `histories[].actorName` | Không trả cho ứng viên |
 
 Đổi mã lý do sang tên: `GET /api/v1/lookups/APPLICATION_REJECTION_REASON` (API lookup có sẵn, công khai).
@@ -431,7 +433,44 @@ Response: `ApplicationResponse` chi tiết với `"status": "WITHDRAWN"`, `"with
 
 Lỗi: `400 APPLICATION_WITHDRAW_NOT_ALLOWED` khi đơn đã kết thúc; `409 APPLICATION_MODIFIED`.
 
-Tác dụng phụ: ghi lịch sử `WITHDRAWN` và gửi email cho NTD. Ứng viên nộp lại tin này được ngay.
+Tác dụng phụ: ghi lịch sử `WITHDRAWN` và gửi email cho NTD. Ứng viên nộp lại tin này được ngay. Rút khi đang `OFFER` thì offer chuyển `CANCELLED` (nên dùng "Từ chối offer" ở 5.8 để NTD biết lý do).
+
+### 5.8. Phản hồi đề nghị làm việc
+
+`POST /applications/{id}/offer/accept` và `POST /applications/{id}/offer/decline`.
+
+```json
+{ "offerVersion": 1 }
+{ "offerVersion": 1, "reason": "Đã nhận việc ở công ty khác" }
+```
+
+`offerVersion` = `offer.version` lấy từ chi tiết đơn: NTD sửa offer thì version tăng, ứng viên phải tải lại trước khi phản hồi. `reason` chỉ dùng khi từ chối, tùy chọn, ≤ 500 ký tự.
+
+`ApplicationOfferResponse`:
+
+```json
+{
+  "id": 1, "position": "Backend Developer", "salary": 20000000, "startDate": "2026-12-01",
+  "note": "Thử việc 2 tháng", "expiresAt": "2026-11-10T10:00:00Z",
+  "status": "SENT", "expired": false, "sentAt": "2026-11-01T09:30:00Z", "version": 1
+}
+```
+
+| Field | Ý nghĩa |
+| --- | --- |
+| `salary` | VND / tháng |
+| `status` | `SENT` (chờ phản hồi), `ACCEPTED`, `DECLINED`, `CANCELLED` (NTD từ chối đơn hoặc ứng viên rút trước khi phản hồi) |
+| `expired` | `SENT` nhưng đã quá `expiresAt`: không chấp nhận được, vẫn từ chối được; NTD gửi lại với hạn mới |
+| `respondedAt`, `declineReason` | Có sau khi ứng viên phản hồi |
+
+| Hành động | Kết quả |
+| --- | --- |
+| Chấp nhận | Đơn `HIRED`, offer `ACCEPTED`. NTD nhận email + thông báo `OFFER_ACCEPTED` |
+| Từ chối | Đơn `REJECTED`, `rejectionReasonCode = CANDIDATE_DECLINED_OFFER`, `rejectionNote = reason`, chia sẻ với ứng viên; offer `DECLINED`. Ứng viên **không** nhận email "hồ sơ chưa phù hợp"; NTD nhận email + thông báo `OFFER_DECLINED`. Nộp lại sau 14 ngày như mọi đơn `REJECTED` |
+
+Lịch sử ghi `STATUS_CHANGED` với `actorType = CANDIDATE`.
+
+Lỗi: `404 APPLICATION_OFFER_NOT_FOUND`, `400 APPLICATION_OFFER_NOT_PENDING` (đơn không còn `OFFER` hoặc đã phản hồi), `400 APPLICATION_OFFER_EXPIRED` (chỉ khi chấp nhận), `409 APPLICATION_OFFER_MODIFIED`.
 
 ---
 
@@ -544,7 +583,9 @@ Response — `ApplicationResponse` chi tiết, gồm thêm các trường riêng
 
 | Field | Ý nghĩa |
 | --- | --- |
-| `allowedNextStatuses` | FE chỉ hiện nút cho các trạng thái trong danh sách này |
+| `allowedNextStatuses` | FE chỉ hiện nút cho các trạng thái trong danh sách này. Đã bỏ `OFFER` khi còn buổi mở hoặc chưa có buổi hoàn thành đạt |
+| `canSendOffer` | Hiện nút "Gửi đề nghị": đơn `INTERVIEW` đủ điều kiện sang `OFFER`, hoặc đơn `OFFER` chưa được phản hồi (sửa / gửi lại) |
+| `offer` | Đề nghị đã gửi (mục 5.8) |
 | `previousApplications` | Các đơn cũ của cùng ứng viên trên cùng tin, dùng làm ngữ cảnh khi ứng viên nộp lại |
 | `rejectionReasonCode`, `rejectionNote`, `rejectionShared` | Luôn trả đầy đủ cho NTD khi đơn `REJECTED` |
 | `withdrawReason` | Có khi ứng viên đã rút |
@@ -591,7 +632,9 @@ Response: `ApplicationResponse` chi tiết, kèm `positionsFilled`:
 { "data": { "id": 1, "status": "HIRED", "version": 6, "positionsFilled": true, "allowedNextStatuses": [] } }
 ```
 
-Lỗi riêng: 409 `APPLICATION_HAS_OPEN_INTERVIEW` khi chuyển `OFFER` lúc còn buổi phỏng vấn đang mở.
+Lỗi riêng khi chuyển `OFFER`: 409 `APPLICATION_HAS_OPEN_INTERVIEW` (còn buổi mở), 400 `APPLICATION_OFFER_REQUIRES_PASSED_INTERVIEW` (chưa có buổi hoàn thành đạt). `toStatus = HIRED` luôn bị 400 `APPLICATION_INVALID_STATUS_TRANSITION`. Nên dùng 6.8 thay cho chuyển tay sang `OFFER` để ứng viên nhận luôn nội dung offer.
+
+`positionsFilled` được tính khi đơn `HIRED`; vì `HIRED` giờ do ứng viên chấp nhận, NTD nhận thông báo `OFFER_ACCEPTED` rồi tự xem số đơn trúng tuyển.
 
 `positionsFilled = true` khi số đơn `HIRED` của tin ≥ `positions`. FE nên gợi ý đóng tin; hệ thống **không** tự đóng.
 
@@ -653,6 +696,38 @@ Response của tạo/sửa (`ApplicationNoteResponse`):
 
 ---
 
+### 6.8. `PUT /employer/applications/{id}/offer`
+
+Gửi / gửi lại đề nghị làm việc (đặc tả 9.5).
+
+```json
+{
+  "position": "Backend Developer",
+  "salary": 20000000,
+  "startDate": "2026-12-01",
+  "note": "Thử việc 2 tháng",
+  "expiresAt": "2026-11-10T10:00:00Z",
+  "version": 4
+}
+```
+
+| Field | Luật |
+| --- | --- |
+| `position` | Bắt buộc, ≤ 200 ký tự. FE gợi ý sẵn tiêu đề tin |
+| `salary` | Bắt buộc, > 0, VND / tháng |
+| `startDate` | Bắt buộc, không trước hôm nay (giờ Việt Nam) |
+| `expiresAt` | Bắt buộc, sau hiện tại và không muộn hơn hết ngày `startDate` |
+| `note` | Tùy chọn, ≤ 2000 ký tự |
+| `version` | `version` của **đơn** |
+
+- Đơn `INTERVIEW`: kiểm tra điều kiện sang `OFFER` (mục 2.2) rồi chuyển luôn; lịch sử có `STATUS_CHANGED INTERVIEW → OFFER` và `OFFER_SENT`. Ứng viên chỉ nhận một email/thông báo `OFFER_SENT` (không kèm email đổi trạng thái).
+- Đơn `OFFER` (offer chưa có, hoặc đang `SENT`): ghi đè offer, `sentAt` = lúc gửi lại, `offer.version` tăng; dùng để sửa lương hoặc gia hạn khi đã hết hạn. Ứng viên nhận lại `OFFER_SENT`.
+- Đơn đã vào `OFFER` qua đánh giá phỏng vấn (`nextStep = OFFER`) chưa có offer: ứng viên thấy trạng thái nhưng `offer` vắng mặt, NTD cần gọi API này.
+
+Response: `ApplicationResponse` chi tiết có `offer`.
+
+Lỗi: `400 APPLICATION_OFFER_NOT_ALLOWED` (đơn không ở `INTERVIEW` / `OFFER`), `409 APPLICATION_HAS_OPEN_INTERVIEW`, `400 APPLICATION_OFFER_REQUIRES_PASSED_INTERVIEW`, `400 APPLICATION_OFFER_START_DATE_INVALID`, `400 APPLICATION_OFFER_EXPIRES_AT_INVALID`, `409 APPLICATION_MODIFIED`, validation.
+
 ## 7. Danh mục lý do từ chối
 
 Lookup type `APPLICATION_REJECTION_REASON`, seed trong migration `0027`. Đọc qua `GET /api/v1/lookups/APPLICATION_REJECTION_REASON`.
@@ -682,6 +757,11 @@ Email được gửi sau khi lưu xong và chạy nền. Ngôn ngữ theo cài �
 | `APPLICATION_NEW_CANDIDATE` | Nộp đơn, nếu tin bật `receiveNotifyNewApplication` | NTD | Ứng viên mới cho {postTitle} |
 | `APPLICATION_STATUS_CHANGED` | Chuyển sang `REVIEWING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` | Ứng viên | Cập nhật hồ sơ {postTitle}: {statusLabel} |
 | `APPLICATION_WITHDRAWN` | Ứng viên rút đơn | NTD | Ứng viên đã rút hồ sơ {postTitle} |
+| `OFFER_SENT` | NTD gửi / gửi lại offer | Ứng viên | Đề nghị làm việc vị trí {position} |
+| `OFFER_ACCEPTED` | Ứng viên chấp nhận offer | NTD | {candidateName} đã chấp nhận đề nghị {postTitle} |
+| `OFFER_DECLINED` | Ứng viên từ chối offer | NTD | {candidateName} đã từ chối đề nghị {postTitle} |
+
+Thông báo trong ứng dụng cùng tên (`OFFER_SENT`, `OFFER_ACCEPTED`, `OFFER_DECLINED`, `targetType = APPLICATION`, `targetId` = id đơn) đi kèm 3 email trên.
 
 - Email từ chối có thêm "Lý do: … - lời nhắn." (chỉ khi NTD chia sẻ), và **luôn** có dòng "Bạn có thể ứng tuyển lại vị trí này từ ngày dd/MM/yyyy."
 - Nút "Xem hồ sơ" trỏ tới `APP_APPLICATION_CANDIDATE_URL/{id}` (ứng viên) hoặc `APP_APPLICATION_EMPLOYER_URL/{id}` (NTD).
@@ -743,6 +823,6 @@ Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN
 | 4 | Số đơn trên từng tin trong danh sách tin của NTD | Chưa làm, FE gọi `overview?postId=` | Thêm `applicationCount`, `newApplicationCount` vào `EmployerPostResponse` |
 | 5 | Email "NTD đã xem hồ sơ" | Có gửi | Bỏ nếu thấy nhiều email quá |
 | 6 | NTD đổi trạng thái thẳng từ danh sách | Đơn tự được đánh dấu đã xem | Bắt buộc mở chi tiết trước |
-| 7 | Ứng viên rút đơn khi đang `OFFER` | Cho phép | Chỉ cho "từ chối offer" khi làm Luồng 8 |
+| 7 | Ứng viên rút đơn khi đang `OFFER` | Cho phép (offer → `CANCELLED`); đã có "từ chối offer" riêng (01/11) | Chặn rút khi đang `OFFER`, bắt buộc dùng "từ chối offer" |
 | 8 | Nộp lại sau khi bị từ chối | Không giới hạn số lần, chỉ chờ 14 ngày | Thêm giới hạn, ví dụ tối đa 3 đơn trên một tin |
 | 9 | Tài khoản bị khóa / ứng viên bị xóa | Không xử lý riêng | Ẩn đơn của tài khoản bị xóa khỏi danh sách NTD |

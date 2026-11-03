@@ -16,6 +16,11 @@ public enum NotificationType {
     APPLICATION_STATUS_CHANGED(NotificationTargetType.APPLICATION),
     /** Nhà tuyển dụng: {0} ứng viên, {1} tin. */
     APPLICATION_WITHDRAWN(NotificationTargetType.APPLICATION),
+    /** Ứng viên: {0} vị trí, {1} công ty, {2} hạn phản hồi. */
+    OFFER_SENT(NotificationTargetType.APPLICATION),
+    /** Nhà tuyển dụng: {0} ứng viên, {1} tin. */
+    OFFER_ACCEPTED(NotificationTargetType.APPLICATION),
+    OFFER_DECLINED(NotificationTargetType.APPLICATION),
 
     /** Ứng viên: {0} tin, {1} công ty, {2} thời gian. */
     INTERVIEW_INVITED(NotificationTargetType.INTERVIEW),

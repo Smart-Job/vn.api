@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.backend.application.config.ApplicationProperties;
 import org.backend.application.entity.Application;
 import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.notification.inapp.enums.NotificationType;
@@ -16,6 +17,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Supplier;
 
 /** Thông báo trong ứng dụng cho cùng các sự kiện mà {@link ApplicationEmailListener} gửi email. */
@@ -23,10 +26,13 @@ import java.util.function.Supplier;
 @Component
 @RequiredArgsConstructor
 public class ApplicationNotificationListener {
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     private final ApplicationRepository applicationRepository;
     private final NotificationService notificationService;
     private final ApplicationProperties properties;
+    private final ApplicationOfferRepository offerRepository;
 
     @Async
     @TransactionalEventListener
@@ -56,6 +62,14 @@ public class ApplicationNotificationListener {
                         () -> new Object[]{postTitle, companyName, ErrorMessageLanguage.resolve(status.labelKey())});
             }
             case WITHDRAWN -> notify(employerId, NotificationType.APPLICATION_WITHDRAWN, application.getId(),
+                    employerUrl, () -> new Object[]{candidateName, postTitle});
+            case OFFER_SENT -> offerRepository.findByApplication_Id(application.getId()).ifPresent(offer ->
+                    notify(candidateId, NotificationType.OFFER_SENT, application.getId(), candidateUrl,
+                            () -> new Object[]{offer.getPosition(), companyName, ErrorMessageLanguage.resolve(
+                                    "INTERVIEW_EMAIL_TIME", TIME.format(offer.getExpiresAt()))}));
+            case OFFER_ACCEPTED -> notify(employerId, NotificationType.OFFER_ACCEPTED, application.getId(),
+                    employerUrl, () -> new Object[]{candidateName, postTitle});
+            case OFFER_DECLINED -> notify(employerId, NotificationType.OFFER_DECLINED, application.getId(),
                     employerUrl, () -> new Object[]{candidateName, postTitle});
             default -> {
             }

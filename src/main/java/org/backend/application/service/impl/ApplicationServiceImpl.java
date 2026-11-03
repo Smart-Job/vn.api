@@ -4,21 +4,26 @@ import lombok.RequiredArgsConstructor;
 import org.backend.application.config.ApplicationProperties;
 import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ChangeApplicationResumeRequest;
+import org.backend.application.dto.request.RespondOfferRequest;
 import org.backend.application.dto.request.SubmitApplicationRequest;
 import org.backend.application.dto.request.WithdrawApplicationRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
+import org.backend.application.dto.response.ApplicationOfferResponse;
 import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.application.dto.response.ApplyEligibilityResponse;
 import org.backend.application.entity.Application;
+import org.backend.application.entity.ApplicationOffer;
 import org.backend.application.entity.ApplicationStatusHistory;
 import org.backend.application.enums.ApplicationActorType;
 import org.backend.application.enums.ApplicationHistoryAction;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.enums.ApplyIneligibleReason;
 import org.backend.application.event.ApplicationEvent;
+import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
 import org.backend.application.service.ApplicationService;
+import org.backend.application.service.ApplicationStatusService;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
@@ -48,6 +53,7 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class ApplicationServiceImpl implements ApplicationService {
+    private static final String DECLINED_OFFER_REASON = "CANDIDATE_DECLINED_OFFER";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -60,6 +66,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final UserService userService;
     private final ApplicationProperties properties;
     private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationStatusService statusService;
+    private final ApplicationOfferRepository offerRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -165,6 +173,9 @@ public class ApplicationServiceImpl implements ApplicationService {
         ApplicationStatus from = application.getStatus();
         String reason = request.getWithdrawReason() == null || request.getWithdrawReason().isBlank()
                 ? null : request.getWithdrawReason().trim();
+        if (from == ApplicationStatus.OFFER) {
+            statusService.closePendingOffer(application, ApplicationStatus.WITHDRAWN, ApplicationActorType.CANDIDATE, reason);
+        }
         application.setStatus(ApplicationStatus.WITHDRAWN);
         application.setStatusChangedAt(Instant.now());
         application.setWithdrawReason(reason);
@@ -174,8 +185,47 @@ public class ApplicationServiceImpl implements ApplicationService {
         return detail(application);
     }
 
+    @Override
+    @Transactional
+    public ApplicationResponse acceptOffer(Long id, RespondOfferRequest request) {
+        Application application = owned(id);
+        ApplicationOffer offer = pendingOffer(application, request.getOfferVersion());
+        if (offer.isExpired(Instant.now())) throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_EXPIRED);
+        application = statusService.change(application, ApplicationStatus.HIRED, ApplicationActorType.CANDIDATE,
+                application.getCandidate(), null, null, false, false);
+        eventPublisher.publishEvent(new ApplicationEvent(id, ApplicationHistoryAction.OFFER_ACCEPTED));
+        return detail(application);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationResponse declineOffer(Long id, RespondOfferRequest request) {
+        Application application = owned(id);
+        pendingOffer(application, request.getOfferVersion());
+        String reason = request.getReason() == null || request.getReason().isBlank() ? null : request.getReason().trim();
+        // Không phát STATUS_CHANGED: email "hồ sơ chưa phù hợp" không đúng khi chính ứng viên từ chối.
+        application = statusService.change(application, ApplicationStatus.REJECTED, ApplicationActorType.CANDIDATE,
+                application.getCandidate(), DECLINED_OFFER_REASON, reason, true, false);
+        eventPublisher.publishEvent(new ApplicationEvent(id, ApplicationHistoryAction.OFFER_DECLINED));
+        return detail(application);
+    }
+
+    private ApplicationOffer pendingOffer(Application application, Long offerVersion) {
+        ApplicationOffer offer = offerRepository.findByApplication_Id(application.getId())
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.APPLICATION_OFFER_NOT_FOUND));
+        if (application.getStatus() != ApplicationStatus.OFFER || !offer.isPending()) {
+            throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_NOT_PENDING);
+        }
+        if (!Objects.equals(offer.getVersion(), offerVersion)) {
+            throw new ConflictException(ErrorMessage.APPLICATION_OFFER_MODIFIED);
+        }
+        return offer;
+    }
+
     private ApplicationResponse detail(Application application) {
         boolean shared = application.isRejectionShared();
+        Instant now = Instant.now();
+        ApplicationOffer offer = offerRepository.findByApplication_Id(application.getId()).orElse(null);
         return ApplicationResponse.from(application).toBuilder()
                 .coverLetter(application.getCoverLetter())
                 .rejectionReasonCode(shared ? application.getRejectionReasonCode() : null)
@@ -186,6 +236,9 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .canChangeResume(application.getStatus() == ApplicationStatus.APPLIED
                         && application.getEmployerViewedAt() == null)
                 .canWithdraw(!application.getStatus().isTerminal())
+                .offer(offer == null ? null : ApplicationOfferResponse.from(offer, now))
+                .canRespondOffer(application.getStatus() == ApplicationStatus.OFFER && offer != null
+                        && offer.isPending() && !offer.isExpired(now))
                 .histories(historyRepository.findByApplication_IdOrderByCreatedAtAscIdAsc(application.getId()).stream()
                         .map(history -> ApplicationHistoryResponse.from(history, false, shared)).toList())
                 .build();

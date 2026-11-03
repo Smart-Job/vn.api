@@ -3,20 +3,25 @@ package org.backend.application.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ApplicationNoteRequest;
+import org.backend.application.dto.request.SendOfferRequest;
 import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
 import org.backend.application.dto.response.ApplicationInterviewSummaryResponse;
 import org.backend.application.dto.response.ApplicationNoteResponse;
+import org.backend.application.dto.response.ApplicationOfferResponse;
 import org.backend.application.dto.response.ApplicationOverviewResponse;
 import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.application.entity.Application;
 import org.backend.application.entity.ApplicationNote;
+import org.backend.application.entity.ApplicationOffer;
 import org.backend.application.entity.ApplicationStatusHistory;
 import org.backend.application.enums.ApplicationActorType;
 import org.backend.application.enums.ApplicationHistoryAction;
 import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.enums.OfferStatus;
 import org.backend.application.event.ApplicationEvent;
 import org.backend.application.repository.ApplicationNoteRepository;
+import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
 import org.backend.application.service.ApplicationStatusService;
@@ -38,6 +43,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +55,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class EmployerApplicationServiceImpl implements EmployerApplicationService {
+    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final ApplicationNoteRepository noteRepository;
@@ -56,6 +65,7 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     private final ResumeService resumeService;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationOfferRepository offerRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -133,6 +143,43 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     }
 
     @Override
+    @Transactional
+    public ApplicationResponse sendOffer(Long id, SendOfferRequest request) {
+        User employer = userService.getCurrentUserLogin();
+        Application application = owned(id);
+        if (!Objects.equals(application.getVersion(), request.getVersion())) {
+            throw new ConflictException(ErrorMessage.APPLICATION_MODIFIED);
+        }
+        Instant now = Instant.now();
+        validateOffer(request, now);
+        if (application.getStatus() == ApplicationStatus.INTERVIEW) {
+            // change() kiểm tra buổi mở / buổi đạt; không phát STATUS_CHANGED vì ứng viên nhận email đề nghị ngay sau.
+            application = statusService.change(application, ApplicationStatus.OFFER, ApplicationActorType.EMPLOYER,
+                    employer, null, null, false, false);
+        } else if (application.getStatus() != ApplicationStatus.OFFER) {
+            throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_NOT_ALLOWED);
+        }
+        // Đơn còn OFFER thì đề nghị (nếu có) luôn đang chờ: rời OFFER là đóng đề nghị (ApplicationStatusService).
+        Application owner = application;
+        ApplicationOffer offer = offerRepository.findByApplication_Id(id)
+                .orElseGet(() -> ApplicationOffer.builder().application(owner).build());
+        offer.setPosition(request.getPosition().trim());
+        offer.setSalary(request.getSalary());
+        offer.setStartDate(request.getStartDate());
+        offer.setNote(request.getNote() == null || request.getNote().isBlank() ? null : request.getNote().trim());
+        offer.setExpiresAt(request.getExpiresAt());
+        offer.setStatus(OfferStatus.SENT);
+        offer.setSentAt(now);
+        offerRepository.saveAndFlush(offer);
+        historyRepository.save(ApplicationStatusHistory.builder()
+                .application(application).action(ApplicationHistoryAction.OFFER_SENT)
+                .fromStatus(ApplicationStatus.OFFER).toStatus(ApplicationStatus.OFFER)
+                .actorType(ApplicationActorType.EMPLOYER).actor(employer).build());
+        eventPublisher.publishEvent(new ApplicationEvent(id, ApplicationHistoryAction.OFFER_SENT));
+        return detail(application);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<ApplicationHistoryResponse> histories(Long id) {
         return historyRepository.findByApplication_IdOrderByCreatedAtAscIdAsc(owned(id).getId()).stream()
@@ -169,6 +216,7 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     }
 
     private ApplicationResponse detail(Application application) {
+        ApplicationOffer offer = offerRepository.findByApplication_Id(application.getId()).orElse(null);
         return ApplicationResponse.from(application).toBuilder()
                 .coverLetter(application.getCoverLetter())
                 .rejectionReasonCode(application.getRejectionReasonCode())
@@ -176,7 +224,9 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
                 .rejectionShared(application.getStatus() == ApplicationStatus.REJECTED
                         ? application.isRejectionShared() : null)
                 .withdrawReason(application.getWithdrawReason())
-                .allowedNextStatuses(application.getStatus().employerTargets())
+                .allowedNextStatuses(statusService.employerTargets(application))
+                .canSendOffer(canSendOffer(application, offer))
+                .offer(offer == null ? null : ApplicationOfferResponse.from(offer, Instant.now()))
                 .interviewSummary(interviewSummaries(List.of(application)).get(application.getId()))
                 .previousApplications(applicationRepository.findByPost_IdAndCandidate_IdAndIdNotOrderByCreatedAtDesc(
                                 application.getPost().getId(), application.getCandidate().getId(), application.getId())
@@ -198,6 +248,25 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
             if (summary != null) result.put(application.getId(), summary);
         }
         return result;
+    }
+
+    private boolean canSendOffer(Application application, ApplicationOffer offer) {
+        return switch (application.getStatus()) {
+            case INTERVIEW -> statusService.canOffer(application);
+            case OFFER -> offer == null || offer.isPending();
+            default -> false;
+        };
+    }
+
+    /** Ngày bắt đầu từ hôm nay (giờ Việt Nam); hạn phản hồi ở tương lai và không muộn hơn hết ngày bắt đầu. */
+    private void validateOffer(SendOfferRequest request, Instant now) {
+        if (request.getStartDate().isBefore(LocalDate.now(ZONE))) {
+            throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_START_DATE_INVALID);
+        }
+        Instant startDateEnd = request.getStartDate().plusDays(1).atStartOfDay(ZONE).toInstant();
+        if (!request.getExpiresAt().isAfter(now) || !request.getExpiresAt().isBefore(startDateEnd)) {
+            throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_EXPIRES_AT_INVALID);
+        }
     }
 
     private ApplicationNote ownedNote(Long id, Long noteId) {
