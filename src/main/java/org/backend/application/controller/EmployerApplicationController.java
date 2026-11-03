@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ApplicationNoteRequest;
+import org.backend.application.dto.request.SendOfferRequest;
 import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
 import org.backend.application.dto.response.ApplicationNoteResponse;
@@ -63,6 +64,12 @@ public class EmployerApplicationController {
     public ResponseEntity<ApiResponse<ApplicationResponse>> updateStatus(@PathVariable Long id,
             @Valid @RequestBody UpdateApplicationStatusRequest request) {
         return ResponseEntity.ok(ApiResponse.success(service.updateStatus(id, request), "APPLICATION_STATUS_UPDATE_SUCCESS"));
+    }
+
+    @PutMapping("/{id}/offer")
+    public ResponseEntity<ApiResponse<ApplicationResponse>> sendOffer(@PathVariable Long id,
+            @Valid @RequestBody SendOfferRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(service.sendOffer(id, request), "APPLICATION_OFFER_SEND_SUCCESS"));
     }
 
     @GetMapping("/{id}/histories")

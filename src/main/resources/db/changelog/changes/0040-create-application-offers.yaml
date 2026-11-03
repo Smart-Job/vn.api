@@ -1,0 +1,34 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0040-create-application-offers
+      author: smart-job
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              tableName: application_offers
+      changes:
+        - sql:
+            sql: |
+              -- Đề nghị làm việc tối thiểu (đặc tả 9.5); ứng viên chấp nhận → đơn HIRED, từ chối → REJECTED.
+              CREATE TABLE application_offers (
+              id BIGSERIAL PRIMARY KEY,
+              application_id BIGINT NOT NULL REFERENCES applications(id),
+              position VARCHAR(200) NOT NULL,
+              salary BIGINT NOT NULL,
+              start_date DATE NOT NULL,
+              note TEXT,
+              expires_at TIMESTAMPTZ NOT NULL,
+              status VARCHAR(20) NOT NULL,
+              sent_at TIMESTAMPTZ NOT NULL,
+              responded_at TIMESTAMPTZ,
+              decline_reason TEXT,
+              version BIGINT NOT NULL DEFAULT 0,
+              created_by VARCHAR(100),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              last_modified_by VARCHAR(100),
+              last_modified_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              CONSTRAINT uk_application_offers_application UNIQUE (application_id),
+              CONSTRAINT ck_application_offers_salary CHECK (salary > 0),
+              CONSTRAINT ck_application_offers_status CHECK (status IN ('SENT','ACCEPTED','DECLINED','CANCELLED'))
+              );

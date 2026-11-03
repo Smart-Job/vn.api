@@ -4,7 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.application.config.ApplicationProperties;
 import org.backend.application.entity.Application;
+import org.backend.application.entity.ApplicationOffer;
+import org.backend.application.enums.ApplicationHistoryAction;
 import org.backend.application.enums.ApplicationStatus;
+import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.lookup.constant.LookupTypes;
@@ -42,6 +45,9 @@ import java.util.function.Supplier;
 public class ApplicationEmailListener {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+    private static final DateTimeFormatter START_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
     static final Set<ApplicationStatus> NOTIFIED_STATUSES = Set.of(ApplicationStatus.REVIEWING,
             ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER, ApplicationStatus.HIRED, ApplicationStatus.REJECTED);
 
@@ -50,6 +56,7 @@ public class ApplicationEmailListener {
     private final LookupValueRepository lookupValueRepository;
     private final EmailService emailService;
     private final ApplicationProperties properties;
+    private final ApplicationOfferRepository offerRepository;
 
     @Async
     @TransactionalEventListener
@@ -85,9 +92,38 @@ public class ApplicationEmailListener {
                     "employerName", employer.getFullName(), "candidateName", application.getFullName(),
                     "postTitle", post.getTitle(), "applicationUrl", employerUrl,
                     "withdrawReason", application.getWithdrawReason() == null ? "" : application.getWithdrawReason()));
+            case OFFER_SENT, OFFER_ACCEPTED, OFFER_DECLINED -> offerRepository.findByApplication_Id(application.getId())
+                    .ifPresent(offer -> sendOffer(event.action(), application, offer, candidateUrl, employerUrl));
             default -> {
             }
         }
+    }
+
+    private void sendOffer(ApplicationHistoryAction action, Application application, ApplicationOffer offer,
+                           String candidateUrl, String employerUrl) {
+        EmployerPost post = application.getPost();
+        User employer = post.getEmployer();
+        switch (action) {
+            case OFFER_SENT -> send(application.getCandidate(), EmailTemplateCode.OFFER_SENT, () -> Map.of(
+                    "fullName", application.getCandidate().getFullName(), "companyName", post.getCompany().getName(),
+                    "postTitle", post.getTitle(), "position", offer.getPosition(),
+                    "salary", formatSalary(offer.getSalary()), "startDate", offer.getStartDate().format(START_DATE),
+                    "note", offer.getNote() == null ? "" : offer.getNote(),
+                    "expiresAt", ErrorMessageLanguage.resolve("INTERVIEW_EMAIL_TIME", TIME.format(offer.getExpiresAt())),
+                    "applicationUrl", candidateUrl));
+            case OFFER_ACCEPTED -> send(employer, EmailTemplateCode.OFFER_ACCEPTED, () -> Map.of(
+                    "employerName", employer.getFullName(), "candidateName", application.getFullName(),
+                    "postTitle", post.getTitle(), "position", offer.getPosition(), "applicationUrl", employerUrl));
+            default -> send(employer, EmailTemplateCode.OFFER_DECLINED, () -> Map.of(
+                    "employerName", employer.getFullName(), "candidateName", application.getFullName(),
+                    "postTitle", post.getTitle(), "position", offer.getPosition(), "applicationUrl", employerUrl,
+                    "declineReason", offer.getDeclineReason() == null ? ""
+                            : ErrorMessageLanguage.resolve("APPLICATION_EMAIL_REJECTION_REASON", offer.getDeclineReason())));
+        }
+    }
+
+    static String formatSalary(Long salary) {
+        return String.format(Locale.ROOT, "%,d VND", salary).replace(',', '.');
     }
 
     private void send(User recipient, EmailTemplateCode code, Supplier<Map<String, String>> variables) {

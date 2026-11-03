@@ -7,6 +7,7 @@ import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.entity.Application;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationNoteRepository;
+import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
 import org.backend.application.enums.ApplicationActorType;
@@ -18,6 +19,7 @@ import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
+import org.backend.interview.repository.InterviewFeedbackRepository;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.post.entity.EmployerPost;
@@ -65,7 +67,8 @@ class ApplicationServiceTest {
     private final ApplicationProperties properties = new ApplicationProperties();
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private final ApplicationService service = new ApplicationServiceImpl(publication, applications, histories, posts, resumes,
-            resumeService, users, properties, mock(ApplicationEventPublisher.class));
+            resumeService, users, properties, mock(ApplicationEventPublisher.class), mock(ApplicationStatusService.class),
+            mock(ApplicationOfferRepository.class));
     private final User candidate = User.builder().id(7L).fullName("A").email("a@mail.local").build();
     private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, "A",
             "a@mail.local", "0912345678", null);
@@ -75,7 +78,8 @@ class ApplicationServiceTest {
         assertEquals(Set.of(ApplicationStatus.REVIEWING, ApplicationStatus.REJECTED),
                 ApplicationStatus.APPLIED.employerTargets());
         assertEquals(Set.of(ApplicationStatus.REJECTED), ApplicationStatus.REVIEWING.employerTargets());
-        assertEquals(Set.of(ApplicationStatus.HIRED, ApplicationStatus.REJECTED), ApplicationStatus.OFFER.employerTargets());
+        // HIRED chỉ qua ứng viên chấp nhận đề nghị.
+        assertEquals(Set.of(ApplicationStatus.REJECTED), ApplicationStatus.OFFER.employerTargets());
         for (ApplicationStatus status : Set.of(ApplicationStatus.HIRED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)) {
             assertTrue(status.isTerminal());
             assertTrue(status.employerTargets().isEmpty());
@@ -184,7 +188,8 @@ class ApplicationServiceTest {
     void offerIsBlockedWhileAnInterviewIsOpen() {
         InterviewRepository interviews = mock(InterviewRepository.class);
         ApplicationStatusService statusService = new ApplicationStatusServiceImpl(applications, histories,
-                mock(LookupValueRepository.class), interviews, mock(ApplicationEventPublisher.class));
+                mock(LookupValueRepository.class), interviews, mock(ApplicationEventPublisher.class),
+                mock(InterviewFeedbackRepository.class), mock(ApplicationOfferRepository.class));
         Application application = Application.builder().id(9L).status(ApplicationStatus.INTERVIEW).version(2L).build();
         when(interviews.existsOpenByApplicationId(9L)).thenReturn(true);
 
@@ -200,7 +205,7 @@ class ApplicationServiceTest {
         return new EmployerApplicationServiceImpl(applications, histories, mock(ApplicationNoteRepository.class),
                 mock(ApplicationStatusService.class), mock(InterviewRepository.class),
                 mock(ResumeService.class), users,
-                mock(ApplicationEventPublisher.class));
+                mock(ApplicationEventPublisher.class), mock(ApplicationOfferRepository.class));
     }
 
     private Application givenApplication() {
