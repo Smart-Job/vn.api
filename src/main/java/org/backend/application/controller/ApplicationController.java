@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ChangeApplicationResumeRequest;
+import org.backend.application.dto.request.RespondOfferRequest;
 import org.backend.application.dto.request.SubmitApplicationRequest;
 import org.backend.application.dto.request.WithdrawApplicationRequest;
 import org.backend.application.dto.response.ApplicationResponse;
@@ -68,5 +69,17 @@ public class ApplicationController {
     public ResponseEntity<ApiResponse<ApplicationResponse>> withdraw(@PathVariable Long id,
             @Valid @RequestBody WithdrawApplicationRequest request) {
         return ResponseEntity.ok(ApiResponse.success(service.withdraw(id, request), "APPLICATION_WITHDRAW_SUCCESS"));
+    }
+
+    @PostMapping("/applications/{id}/offer/accept")
+    public ResponseEntity<ApiResponse<ApplicationResponse>> acceptOffer(@PathVariable Long id,
+            @Valid @RequestBody RespondOfferRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(service.acceptOffer(id, request), "APPLICATION_OFFER_ACCEPT_SUCCESS"));
+    }
+
+    @PostMapping("/applications/{id}/offer/decline")
+    public ResponseEntity<ApiResponse<ApplicationResponse>> declineOffer(@PathVariable Long id,
+            @Valid @RequestBody RespondOfferRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(service.declineOffer(id, request), "APPLICATION_OFFER_DECLINE_SUCCESS"));
     }
 }

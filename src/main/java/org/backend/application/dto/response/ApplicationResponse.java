@@ -43,7 +43,13 @@ public class ApplicationResponse {
 
     private Boolean canChangeResume;
     private Boolean canWithdraw;
+    /** Ứng viên: đề nghị đang chờ và chưa hết hạn. */
+    private Boolean canRespondOffer;
+    /** NTD: luật chuyển tay, đã bỏ OFFER khi còn buổi mở hoặc chưa có buổi hoàn thành đạt. */
     private Set<ApplicationStatus> allowedNextStatuses;
+    /** NTD: gửi được đề nghị (đơn INTERVIEW đủ điều kiện, hoặc đơn OFFER chưa được phản hồi). */
+    private Boolean canSendOffer;
+    private ApplicationOfferResponse offer;
     private Boolean positionsFilled;
     private ApplicationInterviewSummaryResponse interviewSummary;
     private List<ApplicationResponse> previousApplications;

@@ -49,6 +49,9 @@ public interface InterviewRepository extends JpaRepository<Interview, Long>, Jpa
     /** IR-14: buổi mới nhất của đơn, cùng thứ tự với IR-110. */
     Optional<Interview> findFirstByApplication_IdOrderByCreatedAtDescIdDesc(Long applicationId);
 
+    Optional<Interview> findFirstByApplication_IdAndStatusOrderByCreatedAtDescIdDesc(Long applicationId,
+                                                                                 InterviewStatus status);
+
     List<Interview> findByApplication_IdInOrderByCreatedAtAscIdAsc(Collection<Long> applicationIds);
 
     Optional<Interview> findByVideosdkRoomId(String roomId);

@@ -218,6 +218,59 @@ public enum EmailTemplateCode {
                     """),
             List.of("platformName", "employerName", "candidateName", "postTitle", "withdrawReason",
                     "applicationUrl", "supportEmail")),
+    OFFER_SENT(
+            "Đề nghị làm việc vị trí {{position}}",
+            "Job offer for {{position}}",
+            layout("vi", "Đề nghị làm việc", """
+                    <p>Xin chào {{fullName}},</p>
+                    <p><b>{{companyName}}</b> gửi bạn đề nghị làm việc vị trí <b>{{position}}</b> (tin {{postTitle}}).</p>
+                    <p>Mức lương: <b>{{salary}}</b> · Ngày bắt đầu dự kiến: <b>{{startDate}}</b></p>
+                    <p>{{note}}</p>
+                    <p>Vui lòng chấp nhận hoặc từ chối trước <b>{{expiresAt}}</b>.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem đề nghị</a></p>
+                    """),
+            layout("en", "Job offer", """
+                    <p>Hello {{fullName}},</p>
+                    <p><b>{{companyName}}</b> has sent you a job offer for <b>{{position}}</b> (post {{postTitle}}).</p>
+                    <p>Salary: <b>{{salary}}</b> · Expected start date: <b>{{startDate}}</b></p>
+                    <p>{{note}}</p>
+                    <p>Please accept or decline before <b>{{expiresAt}}</b>.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View offer</a></p>
+                    """),
+            List.of("platformName", "fullName", "companyName", "postTitle", "position", "salary", "startDate", "note",
+                    "expiresAt", "applicationUrl", "supportEmail")),
+    OFFER_ACCEPTED(
+            "{{candidateName}} đã chấp nhận đề nghị {{postTitle}}",
+            "{{candidateName}} accepted the offer for {{postTitle}}",
+            layout("vi", "Ứng viên chấp nhận đề nghị", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> đã chấp nhận đề nghị làm việc vị trí <b>{{position}}</b> (tin {{postTitle}}). Hồ sơ đã chuyển sang Trúng tuyển.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ</a></p>
+                    """),
+            layout("en", "Offer accepted", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> accepted the job offer for <b>{{position}}</b> (post {{postTitle}}). The application is now Hired.</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "position", "applicationUrl",
+                    "supportEmail")),
+    OFFER_DECLINED(
+            "{{candidateName}} đã từ chối đề nghị {{postTitle}}",
+            "{{candidateName}} declined the offer for {{postTitle}}",
+            layout("vi", "Ứng viên từ chối đề nghị", """
+                    <p>Xin chào {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> đã từ chối đề nghị làm việc vị trí <b>{{position}}</b> (tin {{postTitle}}).</p>
+                    <p>{{declineReason}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">Xem hồ sơ</a></p>
+                    """),
+            layout("en", "Offer declined", """
+                    <p>Hello {{employerName}},</p>
+                    <p><b>{{candidateName}}</b> declined the job offer for <b>{{position}}</b> (post {{postTitle}}).</p>
+                    <p>{{declineReason}}</p>
+                    <p><a class="button" href="{{applicationUrl}}" target="_blank">View application</a></p>
+                    """),
+            List.of("platformName", "employerName", "candidateName", "postTitle", "position", "declineReason",
+                    "applicationUrl", "supportEmail")),
     INTERVIEW_INVITED(
             "Lời mời phỏng vấn {{postTitle}}",
             "Interview invitation for {{postTitle}}",

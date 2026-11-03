@@ -18,13 +18,14 @@ public enum ApplicationStatus {
 
     /**
      * Trạng thái NTD được chuyển tay. Không có INTERVIEW: đơn chỉ vào INTERVIEW khi NTD tạo lịch phỏng vấn.
+     * Không có HIRED: đơn chỉ vào HIRED khi ứng viên chấp nhận đề nghị.
      */
     public Set<ApplicationStatus> employerTargets() {
         return switch (this) {
             case APPLIED -> EnumSet.of(REVIEWING, REJECTED);
             case REVIEWING -> EnumSet.of(REJECTED);
             case INTERVIEW -> EnumSet.of(OFFER, REJECTED);
-            case OFFER -> EnumSet.of(HIRED, REJECTED);
+            case OFFER -> EnumSet.of(REJECTED);
             default -> EnumSet.noneOf(ApplicationStatus.class);
         };
     }
