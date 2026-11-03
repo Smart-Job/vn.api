@@ -8,11 +8,14 @@ import org.backend.post.dto.response.EmployerSalaryResponse;
 
 import java.util.List;
 
-/** Bản rút gọn của một tin tuyển dụng gửi cho model: không có mô tả dài để prompt nhỏ và nhanh. */
+/**
+ * Bản rút gọn của một tin tuyển dụng gửi cho model: không có mô tả dài để prompt nhỏ và nhanh.
+ * Không có matchScore: điểm chỉ để BE xếp thứ tự, model không được nêu điểm hay phần trăm với người dùng.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AgentJobSummary(Long id, String title, String company, String province, String workType, String jobType,
                               Salary salary, Integer minExperience, Integer maxExperience, String experienceLevel,
-                              List<String> skills, Integer matchScore, List<String> matchedSkills) {
+                              List<String> skills, List<String> matchedSkills) {
 
     public static AgentJobSummary from(HomeJobResponse card) {
         EmployerPostResponse job = card.job();
@@ -24,7 +27,7 @@ public record AgentJobSummary(Long id, String title, String company, String prov
                 job.getMinExperience(), job.getMaxExperience(),
                 job.getExperienceLevel() == null ? null : job.getExperienceLevel().getName(),
                 job.getSkills() == null ? List.of() : job.getSkills().stream().map(LookupValueResponse::getName).toList(),
-                card.matchScore(), card.matchedSkills() == null || card.matchedSkills().isEmpty() ? null : card.matchedSkills());
+                card.matchedSkills() == null || card.matchedSkills().isEmpty() ? null : card.matchedSkills());
     }
 
     /** mode: NEGOTIABLE (thỏa thuận), RANGE (min–max) hoặc FIXED (amount); số tiền đầy đủ, vd 15000000 VND/MONTH. */

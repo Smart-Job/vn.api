@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -119,7 +120,10 @@ class SearchJobsToolTest {
         tool.execute(Map.of("min_salary", 10_000_000), context);
 
         assertEquals(List.of(3L, 4L, 2L, 1L), context.jobs().stream().map(card -> card.job().getId()).toList());
-        assertEquals(List.of(100, 100, 70, 40), context.jobs().stream().map(card -> card.matchScore()).toList());
+        SearchJobsTool.Criteria criteria = new SearchJobsTool.Criteria(Set.of(), null, 10_000_000, null, null);
+        assertEquals(List.of(100, 100, 70, 40), context.jobs().stream().map(card -> criteria.score(card.job())).toList());
+        // Điểm chỉ để xếp thứ tự: không lên thẻ cho FE, không gửi cho model.
+        assertTrue(context.jobs().stream().allMatch(card -> card.matchScore() == null));
     }
 
     @Test

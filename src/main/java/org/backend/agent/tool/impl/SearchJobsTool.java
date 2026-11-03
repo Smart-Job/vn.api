@@ -50,32 +50,32 @@ public class SearchJobsTool implements AgentTool {
     private static final List<String> SORTS = List.of(PublicPostSort.NEWEST.name(), PublicPostSort.EXPIRING_SOON.name());
 
     private static final FunctionDeclaration DECLARATION = new FunctionDeclaration(NAME,
-            "Tìm tin tuyển dụng đang mở theo tiêu chí người dùng nêu. Chỉ điền các tiêu chí người dùng thật sự yêu cầu.",
+            "Search open job posts by the criteria the user states. Fill in only criteria the user actually asked for.",
             Map.of("type", "object", "properties", Map.ofEntries(
-                    Map.entry("skills", texts("Kỹ năng/công nghệ, tin có ít nhất một kỹ năng là khớp, vd: Java, ReactJS, Kế toán")),
-                    Map.entry("positions", texts("Vị trí/chức danh, vd: Backend Developer")),
+                    Map.entry("skills", texts("Skills/technologies; a post matches if it has at least one, e.g. Java, ReactJS, Kế toán")),
+                    Map.entry("positions", texts("Positions/job titles, e.g. Backend Developer")),
                     Map.entry("keyword", Map.of("type", "string",
-                            "description", "Từ khóa trong tiêu đề hoặc tên công ty; chỉ dùng khi không diễn đạt được bằng các tiêu chí khác")),
-                    Map.entry("provinces", texts("Tỉnh/thành phố, vd: Hà Nội, Hồ Chí Minh")),
+                            "description", "Keyword in the post title or company name; use only when no other criterion can express it")),
+                    Map.entry("provinces", texts("Provinces/cities, e.g. Hà Nội, Hồ Chí Minh")),
                     Map.entry("experience_level", Map.of("type", "string",
-                            "description", "Cấp bậc, vd: Intern, Fresher, Junior, Senior, Trưởng nhóm")),
+                            "description", "Seniority level, e.g. Intern, Fresher, Junior, Senior, Team Lead")),
                     Map.entry("work_types", Map.of("type", "array", "items", Map.of("type", "string", "enum", WORK_TYPES),
-                            "description", "Hình thức làm việc")),
+                            "description", "Work arrangement")),
                     Map.entry("job_types", Map.of("type", "array", "items", Map.of("type", "string", "enum", JOB_TYPES),
-                            "description", "Loại công việc")),
-                    Map.entry("benefits", texts("Phúc lợi mong muốn, vd: Bảo hiểm sức khỏe, Thưởng tháng 13")),
+                            "description", "Employment type")),
+                    Map.entry("benefits", texts("Wanted benefits, e.g. Bảo hiểm sức khỏe, Thưởng tháng 13")),
                     Map.entry("min_salary", Map.of("type", "integer",
-                            "description", "Lương tối thiểu mong muốn, VND/tháng, số đầy đủ, vd 20 triệu = 20000000")),
+                            "description", "Minimum wanted salary in VND per month, full number, e.g. 20 triệu = 20000000")),
                     Map.entry("max_salary", Map.of("type", "integer",
-                            "description", "Lương tối đa, VND/tháng, số đầy đủ; chỉ điền khi người dùng nêu mức trần")),
+                            "description", "Maximum salary in VND per month, full number; only when the user states an upper limit")),
                     Map.entry("experience_years", Map.of("type", "integer",
-                            "description", "Số năm kinh nghiệm của người dùng")),
+                            "description", "The user's years of experience")),
                     Map.entry("posted_within_days", Map.of("type", "integer",
-                            "description", "Chỉ lấy tin đăng trong N ngày gần đây, vd 'tuần này' = 7")),
+                            "description", "Only posts published in the last N days, e.g. 'this week' = 7")),
                     Map.entry("featured_only", Map.of("type", "boolean",
-                            "description", "Chỉ lấy tin nổi bật")),
+                            "description", "Only featured posts")),
                     Map.entry("sort", Map.of("type", "string", "enum", SORTS,
-                            "description", "NEWEST: mới đăng trước; EXPIRING_SOON: sắp hết hạn trước. Bỏ trống để dùng thứ tự mặc định")))));
+                            "description", "NEWEST: newest first; EXPIRING_SOON: closing soonest first. Leave empty for best match first")))));
 
     private final EmployerPostService employerPostService;
     private final AgentLookupResolver lookupResolver;
@@ -153,14 +153,14 @@ public class SearchJobsTool implements AgentTool {
 
         Set<String> wantedCodes = skills.stream().map(LookupValue::getCode).collect(Collectors.toSet());
         Criteria criteria = new Criteria(wantedCodes, keyword, minSalary, maxSalary, experienceYears);
-        List<HomeJobResponse> scored = pool.stream()
-                .map(job -> new HomeJobResponse(job, false, false, criteria.score(job), sharedSkills(job, wantedCodes)))
-                .toList();
+        // Điểm chỉ để xếp thứ tự, không đưa vào thẻ (matchScore của thẻ là điểm theo CV) và không gửi cho model.
         // Sắp xếp ổn định: cùng điểm thì giữ thứ tự của API tìm kiếm. Người dùng chọn sort thì giữ nguyên thứ tự đó.
-        List<HomeJobResponse> matches = sort != null || !criteria.ranks() ? scored : scored.stream()
-                .sorted(Comparator.comparingInt((HomeJobResponse card) -> card.matchScore()).reversed())
+        List<EmployerPostResponse> matches = sort != null || !criteria.ranks() ? pool : pool.stream()
+                .sorted(Comparator.comparingInt(criteria::score).reversed())
                 .toList();
-        List<HomeJobResponse> cards = matches.stream().limit(RESULT_LIMIT).toList();
+        List<HomeJobResponse> cards = matches.stream().limit(RESULT_LIMIT)
+                .map(job -> new HomeJobResponse(job, false, false, null, sharedSkills(job, wantedCodes)))
+                .toList();
         context.addJobs(cards);
 
         Map<String, Object> result = new LinkedHashMap<>();

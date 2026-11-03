@@ -24,8 +24,8 @@ public class MatchJobsForResumeTool implements AgentTool {
     private static final int RESULT_LIMIT = AgentContext.MAX_JOBS;
 
     private static final FunctionDeclaration DECLARATION = new FunctionDeclaration(NAME,
-            "Tìm các việc phù hợp nhất với CV người dùng đã đính kèm, xếp theo điểm phù hợp (kỹ năng, vị trí, "
-                    + "địa điểm, kinh nghiệm). Dùng khi người dùng muốn tìm việc theo CV mà không nêu thêm tiêu chí khác.",
+            "Find the open jobs that best fit the CV the user attached, best fit first (skills, position, "
+                    + "location, experience). Use when the user wants jobs matching their CV without stating other criteria.",
             null);
 
     private final HomeService homeService;
@@ -46,8 +46,8 @@ public class MatchJobsForResumeTool implements AgentTool {
         // Không personalized nghĩa là không việc nào đủ điểm; danh sách chung không phải "phù hợp với CV".
         if (!result.personalized()) {
             return Map.of("total", 0, "jobs", List.of(),
-                    "note", "Không có việc đang mở nào đủ phù hợp với CV này. Có thể thử " + SearchJobsTool.NAME
-                            + " với một phần kỹ năng/vị trí trong CV.");
+                    "note", "No open job fits this CV well enough. Try " + SearchJobsTool.NAME
+                            + " with some of the CV's skills or positions.");
         }
         context.addJobs(result.jobs());
         return Map.of("total", result.jobs().size(), "jobs", result.jobs().stream().map(AgentJobSummary::from).toList());

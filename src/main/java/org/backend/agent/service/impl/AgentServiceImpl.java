@@ -181,15 +181,15 @@ public class AgentServiceImpl implements AgentService {
         if (context.resume() == null) {
             return message;
         }
-        return message + "\n\n[CV người dùng đính kèm]\n" + json(context.resume());
+        return message + "\n\n[Attached CV]\n" + json(context.resume());
     }
 
     private String answerPrompt(String message, AgentContext context) {
-        StringBuilder prompt = new StringBuilder("Câu hỏi của người dùng:\n").append(message);
+        StringBuilder prompt = new StringBuilder("User question:\n").append(message);
         if (context.resume() != null) {
-            prompt.append("\n\nCV người dùng đính kèm:\n").append(json(context.resume()));
+            prompt.append("\n\nAttached CV:\n").append(json(context.resume()));
         }
-        prompt.append("\n\nKết quả tra cứu việc làm (JSON):\n")
+        prompt.append("\n\nJob search results (JSON):\n")
                 .append(json(context.jobs().stream().map(AgentJobSummary::from).toList()));
         return prompt.toString();
     }
