@@ -137,11 +137,15 @@ Response là CV sau khi lưu; `lastSavedAt` được cập nhật.
 
 | Response | Trường chính | Khi nào dùng |
 | --- | --- | --- |
-| `ResumeSummaryResponse` | `id`, `title`, `primary`, `templateCode`, `lastSavedAt` | Trang danh sách CV. |
-| `ResumeDetailResponse` | `id`, `title`, `primary`, `createdAt`, `lastSavedAt`, `version` | Sau tạo, mở, sửa tên, đặt chính, nhân bản, lưu. |
+| `ResumeSummaryResponse` | `id`, `title`, `primary`, `templateCode`, `resumeSource`, `avatarFileId`, `avatarUrl`, `lastSavedAt` | Trang danh sách CV; cũng dùng trong danh sách CV đủ điều kiện ứng tuyển. |
+| `ResumeDetailResponse` | `id`, `title`, `primary`, `resumeSource`, `avatarFileId`, `avatarUrl`, `createdAt`, `lastSavedAt`, `version`, `sourceFile` | Sau tạo, mở, sửa tên, đặt chính, nhân bản, lưu. |
 | `ResumeContentResponse` (trường `version` ở trên) | `templateRevisionId`, `html`, `templateHtml`, `sectionDefinitions`, `profile` và các mảng nội dung | Mở editor; cũng là DTO của CV đã nộp trong đơn ứng tuyển. |
 
 `lastSavedAt` là thời điểm CV được sửa gần nhất, kể cả đổi tên hoặc đặt CV chính. `templateHtml` trong `ResumeContentResponse` chỉ có giá trị khi CV chưa có `html` riêng (CV vừa tạo, chưa lưu lần nào). `sectionDefinitions` chỉ là metadata suy ra từ các marker `data-section-code` đã biết, nếu HTML có marker; danh sách này không dùng để chấp nhận hoặc từ chối dữ liệu lưu.
+
+`resumeSource` có hai giá trị: `BUILDER` cho CV tạo bằng `POST /resumes` (kể cả CV nhân bản), `UPLOADED` cho CV tạo từ `POST /resumes/import`. Giá trị được giữ khi sửa nội dung/đổi tên; CV import cũ được nhận diện từ `source_file_id` trong migration. `avatarFileId` và `avatarUrl` là ảnh đại diện của CV hiện tại, hoặc `null` nếu chưa gắn ảnh. Trong chi tiết, hai trường này cũng nằm ở `version.profile.avatarFileId` và `version.avatarUrl` để editor tiếp tục dùng như trước. URL ảnh riêng tư cần quyền của chủ CV khi tải.
+
+`resumeSource` của CV cho biết cách CV được tạo. Trường cùng tên trong đơn ứng tuyển cho biết dạng CV đã nộp; hiện CV import sau khi lưu editor vẫn được nộp theo luồng `BUILDER` của đơn.
 
 ### Các mảng nội dung trong `UpdateResumeRequest`
 
@@ -199,6 +203,9 @@ file=<BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf>
     "id": 5,
     "title": "BUI-DUY-TUNG-TopCV.vn-301026.231511",
     "primary": false,
+    "resumeSource": "UPLOADED",
+    "avatarFileId": null,
+    "avatarUrl": null,
     "createdAt": "2026-10-31T02:03:05Z",
     "lastSavedAt": "2026-10-31T02:03:05Z",
     "version": {
@@ -225,6 +232,8 @@ file=<BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf>
 ```
 
 `sourceFile` có ở mọi `ResumeDetailResponse` (tạo, xem, lưu, đổi tên…) của CV import; CV tạo bằng `POST /resumes` hoặc nhân bản có `sourceFile = null`. File gốc chỉ chủ sở hữu tải được; người khác (kể cả admin) nhận `404`.
+
+CV import không tự tách ảnh đại diện từ PDF/DOCX, nên avatar ban đầu là `null`. Muốn thêm ảnh, FE upload `type=resume-avatar` rồi gửi id qua `profile.avatarFileId` khi lưu CV.
 
 Nội dung đã được chuẩn hóa theo đúng luật lưu: cắt độ dài, ngày về `YYYY`/`YYYY-MM`/`YYYY-MM-DD`, bỏ email/điện thoại/URL sai, GPA chỉ giữ thang 4 hoặc 10, giới hạn số dòng mỗi mục, `sectionItems` chỉ có các mã `GENERIC`, `avatarFileId` luôn `null`. Dòng thiếu tên chính (tên công ty, tên trường, tên dự án…) bị bỏ. CV không ghi họ tên/email thì lấy từ tài khoản. Kinh nghiệm không ghi chức danh được lưu với `position = null`; `PUT` vẫn bắt buộc `position` nên FE cần bắt người dùng điền trước khi lưu. `description` là văn bản thường, mỗi ý một dòng bắt đầu bằng `- `, giữ đủ các ý của CV. `position`/`role` lấy đúng chữ trong CV (ví dụ “Thành viên”), AI không tự đặt chức danh. Ghi chú học vấn không có trường riêng (ví dụ ngày chốt GPA) nằm trong `educations[].description`. `skills` chỉ gồm tên kỹ năng ngắn (tối đa khoảng 4 từ): kỹ năng chuyên môn giữ đúng chữ CV, danh sách như “Docker, Redis” tách thành từng kỹ năng; kỹ năng mềm viết thành câu được rút về tên, ví dụ “Khả năng thuyết trình tốt, có thể giao tiếp trước đám đông” thành “Thuyết trình” và “Giao tiếp trước đám đông”.
 

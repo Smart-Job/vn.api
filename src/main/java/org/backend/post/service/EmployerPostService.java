@@ -33,6 +33,9 @@ public interface EmployerPostService {
 
     EmployerPostResponse getPublicPost(Long id);
 
+    /** Open jobs ranked by their similarity to a public post. */
+    List<EmployerPostResponse> findSimilarPublicPosts(Long id, int limit);
+
     /** Maps posts the caller already checked as public, e.g. home-screen rankings. */
     List<EmployerPostResponse> toPublicResponses(List<EmployerPost> posts);
 

@@ -18,6 +18,7 @@ import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.*;
 import org.backend.resume.entity.*;
 import org.backend.resume.enums.ResumeSectionCode;
+import org.backend.resume.enums.ResumeSource;
 import org.backend.resume.repository.*;
 import org.backend.resume.service.ResumeService;
 import org.backend.resume.service.parse.ResumeDraft;
@@ -101,7 +102,8 @@ public class ResumeServiceImpl implements ResumeService {
         ResumeProfileDto profile = draft.getProfile();
         boolean first = resumeRepository.countByUser_Id(user.getId()) == 0;
         Resume resume = resumeRepository.save(Resume.builder().user(user)
-                .title(title).primary(first).templateRevision(revision).sourceFileId(source.getId())
+                .title(title).primary(first).templateRevision(revision).resumeSource(ResumeSource.UPLOADED)
+                .sourceFileId(source.getId())
                 .fullName(profile.getFullName() == null ? user.getFullName() : profile.getFullName())
                 .headline(profile.getHeadline())
                 .email(profile.getEmail() == null ? user.getEmail() : profile.getEmail())

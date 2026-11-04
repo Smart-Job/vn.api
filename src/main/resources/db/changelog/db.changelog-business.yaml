@@ -75,3 +75,7 @@ databaseChangeLog:
       file: db/changelog/changes/0039-resume-import-source.yaml
   - include:
       file: db/changelog/changes/0040-create-application-offers.yaml
+  - include:
+      file: db/changelog/changes/0041-resume-source.yaml
+  - include:
+      file: db/changelog/changes/0042-user-profile.yaml

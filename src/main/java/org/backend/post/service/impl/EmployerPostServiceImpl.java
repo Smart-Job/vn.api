@@ -38,6 +38,7 @@ import org.backend.post.enums.EmployerSalaryTarget;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.enums.SalaryMode;
 import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.repository.SimilarPostRepository;
 import org.backend.post.service.EmployerPostService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
@@ -78,6 +79,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final org.backend.payment.service.PostStatsService postStatsService;
     private final org.backend.payment.config.PaymentProperties paymentProperties;
     private final JobCategoryCatalog jobCategoryCatalog;
+    private final SimilarPostRepository similarPostRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -202,6 +204,27 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                 .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
                 .map(this::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EmployerPostResponse> findSimilarPublicPosts(Long id, int limit) {
+        EmployerPost source = employerPostRepository.findById(id)
+                .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+        int size = Math.min(Math.max(limit, 1), 12);
+        List<Long> ids = similarPostRepository.findSimilarPostIds(source.getId(), size);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+
+        // Recheck visibility at response time; publication/moderation may change after the ranking query.
+        var openIds = employerPostRepository.findAll(
+                        org.backend.post.service.PostPublicationPolicy.openSpecification(Instant.now())
+                                .and((root, query, cb) -> root.get("id").in(ids)))
+                .stream().collect(Collectors.toMap(EmployerPost::getId, post -> post));
+        return ids.stream().filter(candidateId -> !source.getId().equals(candidateId))
+                .map(openIds::get).filter(Objects::nonNull).map(this::toResponse).toList();
     }
 
     @Override

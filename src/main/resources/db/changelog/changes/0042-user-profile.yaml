@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0042-user-profile
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: phone
+                  type: VARCHAR(20)
+              - column:
+                  name: date_of_birth
+                  type: DATE
+              - column:
+                  name: avatar_file_id
+                  type: BIGINT
+        - addForeignKeyConstraint:
+            baseTableName: users
+            baseColumnNames: avatar_file_id
+            referencedTableName: common_files
+            referencedColumnNames: id
+            constraintName: fk_users_avatar_file

@@ -8,6 +8,7 @@ import org.backend.user.enums.UserRole;
 import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -33,6 +34,15 @@ public class User extends SoftDeleteEntity {
 
     @Column(nullable = false, length = 100)
     private String fullName;
+
+    @Column(length = 20)
+    private String phone;
+
+    @Column(name = "date_of_birth")
+    private LocalDate dateOfBirth;
+
+    @Column(name = "avatar_file_id")
+    private Long avatarFileId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)

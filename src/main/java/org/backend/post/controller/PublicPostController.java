@@ -60,4 +60,15 @@ public class PublicPostController {
         postStatsService.recordView(id);
         return ResponseEntity.ok(ApiResponse.success(post, "PUBLIC_POST_DETAIL_SUCCESS"));
     }
+
+    @Operation(summary = "Find similar jobs", description = "Open jobs related to the given public post, most similar first. Default 6, maximum 12.")
+    @GetMapping("/{id}/similar")
+    public ResponseEntity<ApiResponse<List<EmployerPostResponse>>> getSimilarPosts(
+            @PathVariable Long id,
+            @RequestParam(required = false) Integer limit) {
+        int size = limit == null ? 6 : Math.min(Math.max(limit, 1), 12);
+        return ResponseEntity.ok(ApiResponse.success(
+                employerPostService.findSimilarPublicPosts(id, size),
+                "PUBLIC_POST_LIST_SUCCESS"));
+    }
 }

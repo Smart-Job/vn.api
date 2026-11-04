@@ -92,6 +92,7 @@ Không cần đăng nhập. Code nằm ở `PublicPostController` và `EmployerP
 | --- | --- | --- |
 | `POST` | `/posts/search` | Tìm các tin **đang nhận đơn** |
 | `GET` | `/posts/{id}` | Xem chi tiết tin. Tin `DRAFT` trả 404; tin `CLOSED`/`EXPIRED` vẫn xem được |
+| `GET` | `/posts/{id}/similar?limit=6` | Gợi ý việc tương tự cho trang chi tiết tin; mặc định 6, tối đa 12 |
 
 Tin **đang nhận đơn** (`EmployerPost.isOpenForApplications`) phải thỏa đủ: `status = ACTIVE`; `activeDate` trống hoặc đã tới; `expireDate` trống hoặc chưa qua; công ty `VERIFIED`. Hệ thống không dựa vào scheduler: tin quá hạn mà vẫn `ACTIVE` vẫn bị coi là đã đóng.
 
@@ -148,7 +149,15 @@ Response: `data` là `Page<EmployerPostResponse>`, cùng định dạng với `/
 
 Response: `data` là một `EmployerPostResponse`, cùng cấu trúc như trên.
 
+`data.company` là thông tin tóm tắt (`id`, `name`, `tradeName`, `logoUrl`, `verificationStatus`). FE dùng `company.id` gọi `GET /companies/{id}` và `GET /companies/{id}/posts` để hiển thị [trang công ty](company-page-api.md).
+
 > Lưu ý: dùng lại `EmployerPostResponse` nên response công khai có cả `employerId`, `receiveNotifyNewApplication`, `showContactInformation`. Xem mục 10.
+
+### `GET /posts/{id}/similar`
+
+API công khai cho khối **Việc làm tương tự** ở cuối trang chi tiết. FE truyền `id` của tin đang xem, có thể thêm `limit` (1–12; mặc định 6). `data` là mảng `EmployerPostResponse`, cùng cấu trúc thẻ việc từ `/posts/search`; không có phân trang. Ví dụ: `GET /api/v1/posts/42/similar?limit=6`.
+
+Tin đang xem phải truy cập công khai được như `GET /posts/{id}`, nếu không API trả 404 `EMPLOYER_POST_NOT_FOUND`. Kết quả loại chính tin đó, chỉ chứa tin đang nhận đơn của công ty đã xác minh và không bị Admin ẩn. Thứ tự ưu tiên vị trí công việc, kỹ năng chung, cấp kinh nghiệm, tỉnh/thành và hình thức làm việc. Khi điểm tương đồng bằng nhau, ưu tiên gói hiển thị và tin mới hơn. Danh sách rỗng khi không còn tin nào khác. FE có thể ẩn khối khi `data` rỗng.
 
 ---
 

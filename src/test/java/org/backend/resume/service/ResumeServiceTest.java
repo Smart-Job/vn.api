@@ -3,6 +3,7 @@ package org.backend.resume.service;
 import org.backend.common.exception.BadRequestException;
 import org.backend.file.dto.response.FileResponse;
 import org.backend.file.entity.CommonFile;
+import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
 import org.backend.file.service.CommonFileService;
 import org.backend.resume.dto.ResumeChildrenDto;
@@ -12,6 +13,7 @@ import org.backend.resume.dto.request.ResumeFilterRequest;
 import org.backend.resume.entity.Resume;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
+import org.backend.resume.enums.ResumeSource;
 import org.backend.resume.repository.*;
 import org.backend.resume.service.impl.ResumeServiceImpl;
 import org.backend.resume.service.parse.ResumeDraft;
@@ -54,7 +56,8 @@ class ResumeServiceTest {
     void searchUsesCurrentUserAndRequestFilters() {
         ResumeTemplate template = ResumeTemplate.builder().code("basic").build();
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().template(template).build();
-        Resume resume = Resume.builder().id(9L).title("CV Backend").templateRevision(revision).build();
+        Resume resume = Resume.builder().id(9L).title("CV Backend").templateRevision(revision)
+                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).avatarFileId(80L).build();
         ResumeFilterRequest filter = new ResumeFilterRequest();
         filter.setKeyword(" Backend ");
         filter.setPrimary(true);
@@ -70,22 +73,28 @@ class ResumeServiceTest {
         assertEquals(3, result.getTotalItems());
         assertEquals(1, result.getPage());
         assertEquals("CV Backend", result.getItems().getFirst().getTitle());
+        assertEquals(ResumeSource.UPLOADED, result.getItems().getFirst().getResumeSource());
+        assertEquals(80L, result.getItems().getFirst().getAvatarFileId());
     }
 
     @Test
     void updateOverwritesResumeInPlace() {
         ResumeTemplate template = ResumeTemplate.builder().code("basic").active(true).build();
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).template(template).build();
-        Resume resume = Resume.builder().id(9L).user(user).templateRevision(revision).build();
+        Resume resume = Resume.builder().id(9L).user(user).templateRevision(revision)
+                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).build();
         when(users.getCurrentUserLogin()).thenReturn(user);
         when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(resume));
         when(revisions.findById(3L)).thenReturn(Optional.of(revision));
         when(children.loadAll(9L)).thenReturn(emptyChildren());
+        when(fileRepository.findById(80L)).thenReturn(Optional.of(
+                CommonFile.builder().id(80L).type(FileType.RESUME_AVATAR).ownerUserId(7L).build()));
+        when(fileRepository.findById(55L)).thenReturn(Optional.of(CommonFile.builder().id(55L).build()));
 
         String html = "<main><h1>CV tùy chỉnh</h1></main>";
         String summary = "  <p onclick=\"edit()\">Tóm tắt</p>\n";
         UpdateResumeRequest request = new UpdateResumeRequest(3L, html,
-                new ResumeProfileDto("A", null, null, null, null, null, null, null, null, summary),
+                new ResumeProfileDto("A", null, 80L, null, null, null, null, null, null, summary),
                 null, null, null, List.of(new ResumeSkillDto(null, "Java")),
                 null, null, null, List.of(new ResumeSectionGroupDto("ACTIVITY", List.of(
                         new ResumeSectionItemDto(null, "Tình nguyện", null, null, null, null, null)))));
@@ -96,6 +105,9 @@ class ResumeServiceTest {
         assertEquals(summary, resume.getSummary());
         assertNotNull(resume.getLastModifiedAt());
         assertEquals(html, response.getVersion().getHtml());
+        assertEquals(ResumeSource.UPLOADED, response.getResumeSource());
+        assertEquals(80L, response.getAvatarFileId());
+        assertEquals(80L, response.getVersion().getProfile().getAvatarFileId());
         InOrder order = inOrder(children);
         order.verify(children).deleteAll(9L);
         order.verify(children).saveAll(eq(9L), same(request));
@@ -147,11 +159,13 @@ class ResumeServiceTest {
         var response = service.createFromDraft("BUI-DUY-TUNG-TopCV", draft, upload);
 
         verify(resumes).save(argThat(resume -> resume.getHtml() == null && resume.getSourceFileId() == 55L
+                && resume.getResumeSource() == ResumeSource.UPLOADED
                 && "Bui Duy Tung".equals(resume.getFullName()) && "tung@example.com".equals(resume.getEmail())
                 && "0362605011".equals(resume.getPhone()) && "2004-02-11".equals(String.valueOf(resume.getDateOfBirth()))
                 && "BUI-DUY-TUNG-TopCV".equals(resume.getTitle()) && resume.isPrimary()));
         verify(children).saveAll(eq(12L), any(ResumeChildrenDto.class));
         assertEquals(55L, response.getSourceFile().getId());
+        assertEquals(ResumeSource.UPLOADED, response.getResumeSource());
         assertNull(response.getVersion().getHtml());
     }
 
@@ -160,7 +174,8 @@ class ResumeServiceTest {
         String html = "<div class='cv-page' data-cv-format='1'><section data-section-code='PERSONAL'>A</section></div>";
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();
         Resume source = Resume.builder().id(9L).user(user).title("CV A")
-                .templateRevision(revision).html(html).fullName("A").build();
+                .templateRevision(revision).html(html).fullName("A").avatarFileId(80L)
+                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).build();
         ResumeChildrenDto data = new ResumeChildrenDto(
                 List.of(new ResumeLinkDto(1L, "Portfolio", "https://example.com")),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
@@ -178,6 +193,9 @@ class ResumeServiceTest {
         var response = service.duplicate(9L, null);
 
         assertEquals(html, response.getVersion().getHtml());
+        assertEquals(ResumeSource.BUILDER, response.getResumeSource());
+        assertNull(response.getSourceFile());
+        assertEquals(80L, response.getAvatarFileId());
         assertEquals("Portfolio", response.getVersion().getLinks().getFirst().getLabel());
         verify(children).saveAll(10L, data);
     }

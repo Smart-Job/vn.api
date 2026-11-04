@@ -2,6 +2,8 @@ package org.backend.resume.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -15,6 +17,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.backend.common.entity.SoftDeleteEntity;
+import org.backend.resume.enums.ResumeSource;
 import org.backend.user.entity.User;
 
 import java.time.LocalDate;
@@ -41,6 +44,11 @@ public class Resume extends SoftDeleteEntity {
 
     @Column(name = "is_primary", nullable = false)
     private boolean primary;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "resume_source", nullable = false, length = 16)
+    private ResumeSource resumeSource = ResumeSource.BUILDER;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "template_revision_id", nullable = false)

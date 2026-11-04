@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0041-resume-source
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resumes ADD COLUMN resume_source VARCHAR(16) NOT NULL DEFAULT 'BUILDER';
+              UPDATE resumes SET resume_source = 'UPLOADED' WHERE source_file_id IS NOT NULL;
+              ALTER TABLE resumes ADD CONSTRAINT ck_resumes_source CHECK (
+                (resume_source = 'BUILDER' AND source_file_id IS NULL)
+                OR (resume_source = 'UPLOADED' AND source_file_id IS NOT NULL)
+              );

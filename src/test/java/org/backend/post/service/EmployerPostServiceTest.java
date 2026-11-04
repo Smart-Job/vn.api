@@ -19,6 +19,7 @@ import org.backend.post.dto.request.EmployerPostRequest;
 import org.backend.post.dto.request.EmployerSalaryRequest;
 import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.entity.EmployerPost;
+import org.backend.post.repository.SimilarPostRepository;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.enums.SalaryMode;
 import org.backend.post.repository.EmployerPostRepository;
@@ -31,10 +32,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -55,6 +59,7 @@ class EmployerPostServiceTest {
     private final WardRepository wards = mock(WardRepository.class);
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private final org.backend.payment.service.PostPublishingService publishing = mock(org.backend.payment.service.PostPublishingService.class);
+    private final SimilarPostRepository similarPosts = mock(SimilarPostRepository.class);
     private EmployerPostService service;
 
     private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
@@ -66,7 +71,8 @@ class EmployerPostServiceTest {
         service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 mock(ApplicationRepository.class), publishing, mock(org.backend.payment.service.PostStatsService.class),
-                new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class));
+                new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class),
+                similarPosts);
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)
@@ -145,6 +151,32 @@ class EmployerPostServiceTest {
         assertSame(own, post.getLocation());
         assertEquals("Địa chỉ tin", own.getDetailAddress());
         verify(addressRepository, never()).save(any(Address.class));
+    }
+
+    @Test
+    void similarJobsPreserveRankingAndDropPostsNoLongerOpen() {
+        EmployerPost source = EmployerPost.builder().id(20L).company(company).status(PostStatus.ACTIVE).build();
+        EmployerPost first = EmployerPost.builder().id(21L).company(company).status(PostStatus.ACTIVE).build();
+        EmployerPost second = EmployerPost.builder().id(22L).company(company).status(PostStatus.ACTIVE).build();
+        when(posts.findById(20L)).thenReturn(Optional.of(source));
+        when(publication.isContentCurrent(source)).thenReturn(true);
+        when(similarPosts.findSimilarPostIds(20L, 6)).thenReturn(List.of(22L, 20L, 23L, 21L));
+        when(posts.findAll(any(org.springframework.data.jpa.domain.Specification.class)))
+                .thenReturn(List.of(first, source, second));
+
+        assertEquals(List.of(22L, 21L), service.findSimilarPublicPosts(20L, 6)
+                .stream().map(org.backend.post.dto.response.EmployerPostResponse::getId).toList());
+    }
+
+    @Test
+    void hiddenSourceCannotExposeSimilarJobs() {
+        EmployerPost source = EmployerPost.builder().id(20L).company(company).status(PostStatus.ACTIVE).build();
+        when(posts.findById(20L)).thenReturn(Optional.of(source));
+        when(publication.isContentCurrent(source)).thenReturn(false);
+
+        assertThrows(org.backend.common.exception.ResourceNotFoundException.class,
+                () -> service.findSimilarPublicPosts(20L, 6));
+        verify(similarPosts, never()).findSimilarPostIds(anyLong(), anyInt());
     }
 
     private EmployerPost ownedPost(Address location) {

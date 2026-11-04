@@ -2,9 +2,11 @@ package org.backend.auth.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.backend.file.service.FileUrlResolver;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -15,6 +17,10 @@ public class CurrentUserResponse {
     private Long id;
     private String email;
     private String fullName;
+    private String phone;
+    private LocalDate dateOfBirth;
+    private Long avatarFileId;
+    private String avatarUrl;
     private UserRole role;
     private Set<String> roleNames;
     private Set<String> permissions;
@@ -39,6 +45,10 @@ public class CurrentUserResponse {
                 .id(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
+                .phone(user.getPhone())
+                .dateOfBirth(user.getDateOfBirth())
+                .avatarFileId(user.getAvatarFileId())
+                .avatarUrl(FileUrlResolver.forFileId(user.getAvatarFileId()))
                 .role(user.getRole())
                 .roleNames(roleNames)
                 .permissions(permissions)
