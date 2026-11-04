@@ -43,6 +43,9 @@ public interface InterviewRepository extends JpaRepository<Interview, Long>, Jpa
 
     long countByApplication_IdAndStatus(Long applicationId, InterviewStatus status);
 
+    long countByEmployer_IdAndScheduledAtAfterAndStatusIn(Long employerId, Instant after,
+                                                          Collection<InterviewStatus> statuses);
+
     /** IR-58: đơn đã có buổi tạo sau buổi này. */
     boolean existsByApplication_IdAndIdGreaterThan(Long applicationId, Long id);
 
