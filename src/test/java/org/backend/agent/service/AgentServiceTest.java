@@ -29,6 +29,10 @@ import org.backend.home.service.JobMatchScorer;
 import org.backend.post.dto.response.EmployerPostResponse;
 import org.backend.resume.entity.Resume;
 import org.backend.resume.repository.ResumeRepository;
+import org.backend.resume.service.ResumeService;
+import org.backend.agent.dto.AgentAction;
+import org.backend.agent.enums.AgentActionType;
+import org.backend.agent.llm.dto.GenerateContentRequest.FunctionCallingMode;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +65,7 @@ class AgentServiceTest {
 
     private final LlmClient llmClient = mock(LlmClient.class);
     private final ResumeRepository resumeRepository = mock(ResumeRepository.class);
+    private final ResumeService resumeService = mock(ResumeService.class);
     private final CandidateProfileResolver profileResolver = mock(CandidateProfileResolver.class);
     private final UserService userService = mock(UserService.class);
     private final ConversationService conversationService = mock(ConversationService.class);
@@ -320,6 +325,75 @@ class AgentServiceTest {
                 response.jobs().stream().map(job -> job.job().getId()).toList());
     }
 
+    @Test
+    void askingForTemplateReturnsActionAndStopsCallingModel() {
+        AgentService service = service(tool("request_resume_template", (args, context) -> {
+            context.action(AgentAction.selectResumeTemplate());
+            context.resumeStatus("Template picker is being shown.");
+            return Map.of();
+        }));
+        when(llmClient.generate(any())).thenReturn(call("c1", "request_resume_template", Map.of(), null));
+
+        AgentChatResponse response = service.chat(request("Tạo CV giúp tôi, tôi là dev Java", null));
+
+        assertEquals(AgentActionType.SELECT_RESUME_TEMPLATE, response.action().type());
+        verify(llmClient, times(1)).generate(any());
+        verify(resumeService, never()).ensureCanCreate(any());
+        assertTrue(captureAnswer().userPrompt().contains("CV creation status:\nTemplate picker is being shown."));
+    }
+
+    @Test
+    void chosenTemplateForcesCreateResumeOnly() {
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()) ,
+                new FakeTool("create_resume", (args, context) -> {
+                    context.action(AgentAction.resumeCreated(12L, "CV Java"));
+                    context.resumeStatus("Created.");
+                    return Map.of();
+                }) {
+                    @Override
+                    public boolean isAvailable(AgentContext context) {
+                        return context.creatingResume();
+                    }
+                });
+        when(llmClient.generate(any())).thenReturn(call("c1", "create_resume", Map.of(), null));
+        AgentChatRequest chosen = request("Tôi chọn mẫu này", null);
+        chosen.setTemplateRevisionId(5L);
+
+        AgentChatResponse response = service.chat(chosen);
+
+        verify(resumeService).ensureCanCreate(5L);
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient, times(1)).generate(captor.capture());
+        assertEquals(FunctionCallingMode.ANY, captor.getValue().toolConfig().functionCallingConfig().mode());
+        assertEquals(AgentActionType.RESUME_CREATED, response.action().type());
+        assertEquals(12L, response.action().resumeId());
+    }
+
+    @Test
+    void chosenTemplateWithoutToolCallNeverClaimsCreated() {
+        AgentService service = service(new FakeTool("create_resume", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("Đã nhận"));
+        AgentChatRequest chosen = request("Tôi chọn mẫu này", null);
+        chosen.setTemplateRevisionId(5L);
+
+        AgentChatResponse response = service.chat(chosen);
+
+        assertNull(response.action());
+        assertTrue(captureAnswer().userPrompt().contains("Not created"));
+    }
+
+    @Test
+    void invalidTemplateFailsBeforeCallingModel() {
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        org.mockito.Mockito.doThrow(new org.backend.common.exception.BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND))
+                .when(resumeService).ensureCanCreate(5L);
+        AgentChatRequest chosen = request("Tôi chọn mẫu này", null);
+        chosen.setTemplateRevisionId(5L);
+
+        assertThrows(org.backend.common.exception.BadRequestException.class, () -> service.chat(chosen));
+        verify(llmClient, never()).generate(any());
+    }
+
     private ChatTextRequest captureAnswer() {
         ArgumentCaptor<ChatTextRequest> captor = ArgumentCaptor.forClass(ChatTextRequest.class);
         verify(llmClient).chatText(captor.capture());
@@ -333,7 +407,7 @@ class AgentServiceTest {
         }
         AgentToolRegistry registry = new AgentToolRegistry(
                 new StaticListableBeanFactory(beans).getBeanProvider(AgentTool.class));
-        return new AgentServiceImpl(llmClient, registry, properties, new ObjectMapper(), resumeRepository,
+        return new AgentServiceImpl(llmClient, registry, properties, new ObjectMapper(), resumeRepository, resumeService,
                 profileResolver, userService, conversationService, eventPublisher);
     }
 

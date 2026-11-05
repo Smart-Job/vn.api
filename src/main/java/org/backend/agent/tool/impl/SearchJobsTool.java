@@ -86,6 +86,11 @@ public class SearchJobsTool implements AgentTool {
     }
 
     @Override
+    public boolean isAvailable(AgentContext context) {
+        return !context.creatingResume();
+    }
+
+    @Override
     public Object execute(Map<String, Object> args, AgentContext context) {
         List<String> unresolved = new ArrayList<>();
         Map<String, Object> applied = new LinkedHashMap<>();

@@ -99,11 +99,33 @@ public class ResumeServiceImpl implements ResumeService {
         requireCapacity(user.getId());
         ResumeTemplateRevision revision = selectableRevision(null);
         CommonFile source = fileService.uploadFile(sourceFile, FileType.RESUME_SOURCE.getType());
+        return saveDraft(user, title, draft, revision, ResumeSource.UPLOADED, source.getId());
+    }
+
+    /** Checked before the Gemini call of the assistant so a full account or a bad template does not spend one. */
+    @Override
+    @Transactional(readOnly = true)
+    public void ensureCanCreate(Long templateRevisionId) {
+        requireCapacity(currentUserId());
+        selectableRevision(templateRevisionId);
+    }
+
+    /** A resume the assistant built from what the user described in chat: same save rules, no source file. */
+    @Override
+    @Transactional
+    public ResumeDetailResponse createFromDescription(String title, ResumeDraft draft, Long templateRevisionId) {
+        User user = lockCurrentUser();
+        requireCapacity(user.getId());
+        return saveDraft(user, title, draft, selectableRevision(templateRevisionId), ResumeSource.BUILDER, null);
+    }
+
+    private ResumeDetailResponse saveDraft(User user, String title, ResumeDraft draft, ResumeTemplateRevision revision,
+                                           ResumeSource source, Long sourceFileId) {
         ResumeProfileDto profile = draft.getProfile();
         boolean first = resumeRepository.countByUser_Id(user.getId()) == 0;
         Resume resume = resumeRepository.save(Resume.builder().user(user)
-                .title(title).primary(first).templateRevision(revision).resumeSource(ResumeSource.UPLOADED)
-                .sourceFileId(source.getId())
+                .title(title).primary(first).templateRevision(revision).resumeSource(source)
+                .sourceFileId(sourceFileId)
                 .fullName(profile.getFullName() == null ? user.getFullName() : profile.getFullName())
                 .headline(profile.getHeadline())
                 .email(profile.getEmail() == null ? user.getEmail() : profile.getEmail())

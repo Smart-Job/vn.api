@@ -37,7 +37,7 @@ public class MatchJobsForResumeTool implements AgentTool {
 
     @Override
     public boolean isAvailable(AgentContext context) {
-        return context.resume() != null;
+        return context.resume() != null && !context.creatingResume();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package org.backend.agent.tool;
 
+import org.backend.agent.dto.AgentAction;
 import org.backend.agent.dto.AgentResumeSummary;
 import org.backend.home.dto.response.HomeJobResponse;
 
@@ -17,14 +18,48 @@ public class AgentContext {
     public static final int MAX_JOBS = 10;
 
     private final AgentResumeSummary resume;
+    private final Long templateRevisionId;
     private final Map<Long, HomeJobResponse> jobs = new LinkedHashMap<>();
+    private AgentAction action;
+    private String resumeStatus;
 
     public AgentContext(AgentResumeSummary resume) {
+        this(resume, null);
+    }
+
+    public AgentContext(AgentResumeSummary resume, Long templateRevisionId) {
         this.resume = resume;
+        this.templateRevisionId = templateRevisionId;
     }
 
     public AgentResumeSummary resume() {
         return resume;
+    }
+
+    public Long templateRevisionId() {
+        return templateRevisionId;
+    }
+
+    /** Người dùng vừa chọn template: lượt này chỉ được tạo CV. */
+    public boolean creatingResume() {
+        return templateRevisionId != null;
+    }
+
+    public AgentAction action() {
+        return action;
+    }
+
+    public void action(AgentAction action) {
+        this.action = action;
+    }
+
+    /** Kết quả xử lý yêu cầu tạo CV, để bước trả lời nói đúng việc đã xảy ra; null nếu không liên quan. */
+    public String resumeStatus() {
+        return resumeStatus;
+    }
+
+    public void resumeStatus(String resumeStatus) {
+        this.resumeStatus = resumeStatus;
     }
 
     public void addJobs(List<HomeJobResponse> found) {

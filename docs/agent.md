@@ -41,6 +41,7 @@ Có token thì mỗi lượt hỏi đáp được lưu vào đoạn chat: không
 | `message` | Có | 1–2000 ký tự | Câu hỏi hiện tại |
 | `resumeId` | Không | CV của chính người gọi, cần token | `null`/bỏ trống = không đính kèm CV |
 | `conversationId` | Không | Đoạn chat của chính người gọi, cần token | Bỏ trống = bắt đầu đoạn chat mới. Có giá trị thì BE lấy 10 tin gần nhất từ DB và **bỏ qua `history`** |
+| `templateRevisionId` | Không | Template đang hoạt động, cần token | Gửi một lần sau khi người dùng chọn mẫu: lượt đó tạo CV. Xem `docs/agent-cv-fe-integration.md` |
 | `history` | Không | Tối đa 50 tin; `role` là `user` hoặc `assistant`; `content` 1–4000 ký tự | Chỉ dành cho khách (không lưu đoạn chat). Cũ → mới, BE dùng 10 tin gần nhất |
 
 ### Response
@@ -236,14 +237,24 @@ Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (
 
 Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId)` — cùng cách chấm điểm của khối Featured jobs (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10, bỏ việc dưới 30 điểm). Nếu không có việc đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
 
-### 6.3. Thêm tool mới
+### 6.3. `request_resume_template` và `create_resume` (tạo CV qua chat)
+
+Tài liệu cho FE: `docs/agent-cv-fe-integration.md`. Tạo CV là thao tác ghi nên chia hai lượt, người dùng chọn template chính là bước xác nhận:
+
+1. `request_resume_template` (không tham số, có khi chưa chọn template): chỉ kiểm tra đăng nhập và số CV, rồi đặt `action = SELECT_RESUME_TEMPLATE`. Không tạo gì.
+2. Request có `templateRevisionId`: `AgentServiceImpl` kiểm tra trước bằng `ResumeService.ensureCanCreate` (lỗi trả thẳng 400/401, không tốn lượt LLM), chỉ khai báo `create_resume` (các tool khác `isAvailable = false`) và gọi model với mode `ANY` để bắt buộc gọi hàm.
+3. `create_resume`: model điền nội dung từ lịch sử chat, tham số đi qua `ResumeDraftMapper` như CV đọc từ file (giá trị sai luật bị cắt hoặc bỏ), rồi `ResumeService.createFromDescription` lưu với `resumeSource = BUILDER`. Chỉ có tên/liên hệ thì không tạo. Model không chọn được template: id lấy từ request.
+
+Tool ghi kết quả vào `context.resumeStatus(...)`; có giá trị này thì vòng gọi tool dừng, và bước trả lời nhận thêm mục `CV creation status` để không tự nhận đã tạo CV khi chưa tạo. `action` không lưu vào DB.
+
+### 6.4. Thêm tool mới
 
 1. Tạo class trong `agent.tool.impl`, implement `AgentTool`, đánh dấu `@Component`:
    - `declaration()`: tên (snake_case, duy nhất), mô tả để model biết khi nào dùng, `parameters` theo JSON Schema (`type`, `properties`, `enum`, `description`); không có tham số thì để `null`.
    - `execute(args, context)`: đọc tham số qua `ToolArgs` (sai kiểu coi như không có), gọi service có sẵn, trả `Map`/record (BE tự chuyển sang JSON; list được bọc vào `"result"`). Việc tìm được đưa vào `context.addJobs(...)` nếu muốn FE hiển thị.
    - `isAvailable(context)` nếu tool chỉ dùng được trong một số trường hợp.
 2. Cập nhật `app.agent.tool-system-instruction` (trong `AgentProperties`) để model biết khi nào gọi tool mới.
-3. Tool **chỉ đọc**. Tool ghi dữ liệu (ứng tuyển, rút đơn…) cần thêm bước xác nhận của người dùng trước khi chạy — chưa có trong bản này.
+3. Tool ghi dữ liệu (như `create_resume`) phải có bước xác nhận của người dùng trước khi chạy, xem mục 6.3. Các tool khác chỉ đọc.
 
 ---
 

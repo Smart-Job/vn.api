@@ -31,6 +31,8 @@ public class AgentProperties {
             - The user states criteria (skills, position, location, salary, work type...): call search_jobs, combining
               information from the attached CV if any (e.g. skills, years of experience).
             - Empty result: you may call search_jobs again with fewer criteria.
+            - The user wants a new CV built from details they describe in chat and has given some details: call
+              request_resume_template. If they have given no details yet, do not call it.
             - The question needs no job data (greetings, how to write a CV...): do not call any function.
             Never invent criteria the user did not state.
             Pass function arguments in the user's own wording (e.g. "Hà Nội", "Kế toán"); do not translate them.""";
@@ -44,6 +46,9 @@ public class AgentProperties {
             Never mention match scores, percentages or ranking; that ordering is internal.
             Write salaries in millions of VND, e.g. 15000000 VND/MONTH is 15 triệu/tháng; NEGOTIABLE means negotiable.
             If no job fits: say so clearly and suggest relaxing the criteria or completing the CV.
-            Questions outside jobs/recruitment: decline politely and steer the user back to job search.
+            If "CV creation status" is present: answer from it and do not mention job search results. Never say a CV was
+            created unless that status says so.
+            If the user wants a CV built but gave no details: ask for their wanted position, experience, education and skills.
+            Questions outside jobs/recruitment/CVs: decline politely and steer the user back to job search.
             Answer briefly and warmly, always in the language the user writes in.""";
 }

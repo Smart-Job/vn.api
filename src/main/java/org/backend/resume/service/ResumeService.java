@@ -12,6 +12,8 @@ public interface ResumeService {
     ResumeDetailResponse create(CreateResumeRequest request);
     void ensureCapacity();
     ResumeDetailResponse createFromDraft(String title, ResumeDraft draft, MultipartFile sourceFile);
+    void ensureCanCreate(Long templateRevisionId);
+    ResumeDetailResponse createFromDescription(String title, ResumeDraft draft, Long templateRevisionId);
     ResumeDetailResponse get(Long id);
     ResumeDetailResponse update(Long id, UpdateResumeRequest request);
     ResumeDetailResponse rename(Long id, RenameResumeRequest request);

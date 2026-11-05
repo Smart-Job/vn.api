@@ -35,6 +35,7 @@ import org.backend.common.exception.ServiceUnavailableException;
 import org.backend.home.service.CandidateProfileResolver;
 import org.backend.resume.entity.Resume;
 import org.backend.resume.repository.ResumeRepository;
+import org.backend.resume.service.ResumeService;
 import org.backend.user.service.UserService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,7 @@ public class AgentServiceImpl implements AgentService {
     private final AgentProperties properties;
     private final ObjectMapper objectMapper;
     private final ResumeRepository resumeRepository;
+    private final ResumeService resumeService;
     private final CandidateProfileResolver candidateProfileResolver;
     private final UserService userService;
     private final ConversationService conversationService;
@@ -76,10 +78,17 @@ public class AgentServiceImpl implements AgentService {
         List<ChatMessage> history = conversationId == null
                 ? recentHistory(request.getHistory())
                 : conversationService.recentHistory(conversationId, properties.getMaxHistoryMessages());
-        AgentContext context = new AgentContext(attachedResume(request.getResumeId()));
+        AgentResumeSummary resume = attachedResume(request.getResumeId());
+        if (request.getTemplateRevisionId() != null) {
+            resumeService.ensureCanCreate(request.getTemplateRevisionId());
+        }
+        AgentContext context = new AgentContext(resume, request.getTemplateRevisionId());
         String reply;
         try {
             runTools(request.getMessage(), history, context);
+            if (context.creatingResume() && context.resumeStatus() == null) {
+                context.resumeStatus("Not created: the CV could not be built. Ask the user to try again.");
+            }
             reply = llmClient.chatText(new ChatTextRequest(answerPrompt(request.getMessage(), context),
                     properties.getAnswerSystemPrompt(), properties.getAnswerMaxTokens(), history));
         } catch (LlmException exception) {
@@ -96,7 +105,7 @@ public class AgentServiceImpl implements AgentService {
             eventPublisher.publishEvent(new ConversationExchangedEvent(conversationId, request.getMessage(),
                     request.getResumeId(), reply, context.jobs(), answeredAt));
         }
-        return new AgentChatResponse(reply, conversationId, request.getResumeId(), context.jobs());
+        return new AgentChatResponse(reply, conversationId, request.getResumeId(), context.jobs(), context.action());
     }
 
     /**
@@ -124,7 +133,7 @@ public class AgentServiceImpl implements AgentService {
         List<LlmContent> contents = new ArrayList<>(history.stream().map(ChatMessage::toLlmContent).toList());
         contents.add(LlmContent.userText(toolPrompt(message, context)));
         for (int step = 0; step < properties.getMaxSteps(); step++) {
-            LlmContent reply = llmClient.generate(toolRequest(contents, declarations)).firstCandidate().content();
+            LlmContent reply = llmClient.generate(toolRequest(contents, declarations, context)).firstCandidate().content();
             List<FunctionCall> calls = reply.functionCalls();
             if (calls.isEmpty()) {
                 return;
@@ -132,18 +141,20 @@ public class AgentServiceImpl implements AgentService {
             // Gửi lại nguyên lượt model (kèm thoughtSignature), không dựng lại từ functionCall.
             contents.add(reply);
             contents.add(LlmContent.functionResponses(calls.stream().map(call -> execute(call, context)).toList()));
-            if (context.hasJobs()) {
+            if (context.hasJobs() || context.resumeStatus() != null) {
                 return;
             }
         }
     }
 
-    private GenerateContentRequest toolRequest(List<LlmContent> contents, List<FunctionDeclaration> declarations) {
+    /** Người dùng đã chọn template thì bắt buộc gọi hàm: để AUTO model có thể chỉ đáp "đã nhận" mà không tạo CV. */
+    private GenerateContentRequest toolRequest(List<LlmContent> contents, List<FunctionDeclaration> declarations,
+                                               AgentContext context) {
         GenerateContentRequest.GenerateContentRequestBuilder builder = GenerateContentRequest.builder()
                 .systemInstruction(LlmContent.systemText(properties.getToolSystemInstruction()))
                 .contents(List.copyOf(contents))
                 .tools(List.of(new Tool(declarations)))
-                .toolConfig(ToolConfig.of(FunctionCallingMode.AUTO));
+                .toolConfig(ToolConfig.of(context.creatingResume() ? FunctionCallingMode.ANY : FunctionCallingMode.AUTO));
         if (StringUtils.hasText(properties.getThinkingLevel())) {
             builder.generationConfig(GenerationConfig.builder()
                     .thinkingConfig(new ThinkingConfig(properties.getThinkingLevel(), null)).build());
@@ -191,6 +202,9 @@ public class AgentServiceImpl implements AgentService {
         }
         prompt.append("\n\nJob search results (JSON):\n")
                 .append(json(context.jobs().stream().map(AgentJobSummary::from).toList()));
+        if (context.resumeStatus() != null) {
+            prompt.append("\n\nCV creation status:\n").append(context.resumeStatus());
+        }
         return prompt.toString();
     }
 

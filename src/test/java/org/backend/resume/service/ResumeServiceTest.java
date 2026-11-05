@@ -170,6 +170,33 @@ class ResumeServiceTest {
     }
 
     @Test
+    void createFromDescriptionUsesChosenTemplateWithoutSourceFile() {
+        User owner = User.builder().id(7L).fullName("Bui Duy Tung").email("tung@example.com").build();
+        ResumeTemplate template = ResumeTemplate.builder().code("modern").active(true).build();
+        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).template(template).build();
+        ResumeDraft draft = ResumeDraft.builder()
+                .profile(new ResumeProfileDto(null, "Tester", null, null, null, null, null, null, null, null))
+                .build();
+        when(users.getCurrentUserLogin()).thenReturn(owner);
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
+        when(revisions.findById(3L)).thenReturn(Optional.of(revision));
+        when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
+            Resume saved = invocation.getArgument(0);
+            saved.setId(12L);
+            return saved;
+        });
+        when(children.loadAll(12L)).thenReturn(emptyChildren());
+
+        var response = service.createFromDescription("CV Tester", draft, 3L);
+
+        verify(resumes).save(argThat(resume -> resume.getSourceFileId() == null
+                && resume.getResumeSource() == ResumeSource.BUILDER && resume.getTemplateRevision() == revision
+                && "Bui Duy Tung".equals(resume.getFullName()) && "CV Tester".equals(resume.getTitle())));
+        verify(children).saveAll(eq(12L), any(ResumeChildrenDto.class));
+        assertEquals(ResumeSource.BUILDER, response.getResumeSource());
+    }
+
+    @Test
     void duplicateCopiesHtmlAndStructuredRowsTogether() {
         String html = "<div class='cv-page' data-cv-format='1'><section data-section-code='PERSONAL'>A</section></div>";
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();

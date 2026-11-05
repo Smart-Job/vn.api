@@ -24,6 +24,12 @@ public class AgentChatRequest {
     private Long resumeId;
 
     /**
+     * revisionId của template người dùng vừa chọn sau action SELECT_RESUME_TEMPLATE, cần đăng nhập.
+     * Có giá trị này thì lượt chat chỉ làm một việc: tạo CV từ thông tin trong đoạn chat.
+     */
+    private Long templateRevisionId;
+
+    /**
      * Đoạn chat đang tiếp tục (conversationId của lần trả lời trước); BE tự lấy lịch sử từ DB, cần đăng nhập.
      * Để trống khi bắt đầu đoạn chat mới.
      */
