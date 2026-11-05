@@ -1,9 +1,11 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+# Tag cố định: "3.9" trôi theo bản mới và từng kéo về JDK không biên dịch được --release 21.
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 ENV MAVEN_OPTS="-XX:TieredStopAtLevel=1"
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
-RUN mvn -DskipTests package
+# In ra JDK đang dùng để log build cho biết ngay nếu sai phiên bản.
+RUN java -version && mvn -v && mvn -DskipTests package
 
 FROM eclipse-temurin:21.0.12_8-jre
 WORKDIR /app
