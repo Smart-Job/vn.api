@@ -26,6 +26,9 @@ import org.backend.post.entity.EmployerPost;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.resume.entity.Resume;
+import org.backend.resume.entity.ResumeTemplate;
+import org.backend.resume.entity.ResumeTemplateRevision;
+import org.backend.resume.enums.ResumeSource;
 import org.backend.resume.repository.ResumeRepository;
 import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
@@ -38,11 +41,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -132,14 +138,49 @@ class ApplicationServiceTest {
     }
 
     @Test
-    void submitRejectsResumeThatWasNeverSaved() {
+    void eligibilityIncludesUnsavedImportedResume() {
         givenOpenPost();
-        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(Resume.builder().id(3L).build()));
+        candidate.setPhone("0912345678");
+        Resume resume = Resume.builder().id(3L).title("Imported CV").resumeSource(ResumeSource.UPLOADED)
+                .templateRevision(ResumeTemplateRevision.builder()
+                        .template(ResumeTemplate.builder().code("basic").build()).build())
+                .build();
+        when(resumes.findByUser_IdOrderByLastModifiedAtDesc(7L)).thenReturn(List.of(resume));
 
-        BadRequestException exception = assertThrows(BadRequestException.class, () -> service.submit(1L, request));
+        var eligibility = service.checkEligibility(1L);
 
-        assertEquals(ErrorMessage.APPLICATION_RESUME_NOT_READY, exception.getErrorMessage());
-        verify(applications, never()).saveAndFlush(any());
+        assertTrue(eligibility.isCanApply());
+        assertNull(eligibility.getReason());
+        assertEquals(3L, eligibility.getResumes().getFirst().getId());
+        assertEquals("0912345678", eligibility.getPhone());
+    }
+
+    @Test
+    void noResumeRemainsTheOnlyResumeRelatedEligibilityBlock() {
+        givenOpenPost();
+        when(resumes.findByUser_IdOrderByLastModifiedAtDesc(7L)).thenReturn(List.of());
+
+        var eligibility = service.checkEligibility(1L);
+
+        assertFalse(eligibility.isCanApply());
+        assertEquals(org.backend.application.enums.ApplyIneligibleReason.NO_READY_RESUME, eligibility.getReason());
+        assertTrue(eligibility.getResumes().isEmpty());
+    }
+
+    @Test
+    void submitAcceptsResumeThatWasNeverSavedInEditor() {
+        givenOpenPost();
+        Resume resume = Resume.builder().id(3L).build();
+        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(resume));
+        when(resumeService.snapshot(resume)).thenReturn("{\"templateRevisionId\":3,\"html\":null}");
+        when(applications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.submit(1L, request);
+
+        assertEquals(3L, response.getResumeId());
+        ArgumentCaptor<Application> saved = ArgumentCaptor.forClass(Application.class);
+        verify(applications).saveAndFlush(saved.capture());
+        assertEquals("{\"templateRevisionId\":3,\"html\":null}", saved.getValue().getResumeSnapshot());
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.backend.common.constant.AppConstant;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.i18n.ErrorMessageLanguage;
+import org.backend.common.i18n.LanguageContextFilter;
 import org.backend.common.response.ApiResponse;
 import org.backend.user.entity.User;
 import org.backend.user.entity.UserSetting;
@@ -129,7 +130,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         userSettingRepository.findByUserId(userId)
                 .map(UserSetting::getLanguage)
-                .ifPresent(language -> LocaleContextHolder.setLocale(language.toLocale()));
+                .ifPresent(language -> {
+                    request.setAttribute(LanguageContextFilter.REQUEST_LOCALE_ATTRIBUTE, language.toLocale());
+                    LocaleContextHolder.setLocale(language.toLocale());
+                });
     }
 
     private String getToken(HttpServletRequest request) {

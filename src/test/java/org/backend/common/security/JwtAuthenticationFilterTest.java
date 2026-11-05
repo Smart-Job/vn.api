@@ -12,8 +12,11 @@ import org.backend.auth.service.GoogleIdentityService;
 import org.backend.auth.service.impl.AuthServiceImpl;
 import org.backend.common.exception.UnauthorizedException;
 import org.backend.common.i18n.ErrorMessageLanguage;
+import org.backend.common.i18n.LanguageContextFilter;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.user.entity.User;
+import org.backend.user.entity.UserSetting;
+import org.backend.user.enums.Language;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
 import org.backend.user.repository.UserSettingRepository;
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -85,6 +89,22 @@ class JwtAuthenticationFilterTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+        LocaleContextHolder.resetLocaleContext();
+    }
+
+    @Test
+    void accountLanguageIsAvailableToMvcWhenRequestHasNoHeader() throws Exception {
+        when(settings.findByUserId(admin.getId())).thenReturn(Optional.of(
+                UserSetting.builder().language(Language.EN).build()));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/notifications/unread-count");
+        request.setServletPath("/api/v1/notifications/unread-count");
+        request.addHeader("Authorization", "Bearer " + jwt.generateAccessToken(admin));
+
+        filter.doFilter(request, new MockHttpServletResponse(), (servletRequest, servletResponse) -> {
+            assertEquals(Language.EN.toLocale(), servletRequest.getAttribute(
+                    LanguageContextFilter.REQUEST_LOCALE_ATTRIBUTE));
+            assertEquals(Language.EN.toLocale(), LocaleContextHolder.getLocale());
+        });
     }
 
     @Test

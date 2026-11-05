@@ -20,8 +20,8 @@ import org.backend.notification.inapp.enums.NotificationType;
 import java.time.Instant;
 
 /**
- * Một thông báo trong hộp thư của người dùng. Tiêu đề / nội dung đã dựng sẵn theo ngôn ngữ người nhận lúc tạo,
- * giống email.
+ * Một thông báo trong hộp thư của người dùng. title/content là bản tiếng Việt; titleEn/contentEn
+ * là bản tiếng Anh. Các dòng cũ chỉ có title/content và được trả về nguyên bản.
  */
 @Getter
 @Setter
@@ -56,6 +56,12 @@ public class Notification extends AbstractAuditingEntity {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
+
+    @Column(name = "title_en")
+    private String titleEn;
+
+    @Column(name = "content_en", columnDefinition = "TEXT")
+    private String contentEn;
 
     /** Trang FE mở khi bấm vào thông báo, cùng đường dẫn với email. */
     @Column(length = 500)

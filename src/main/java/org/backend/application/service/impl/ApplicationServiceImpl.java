@@ -75,8 +75,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         User candidate = userService.getCurrentUserLogin();
         EmployerPost post = publicPost(postId);
         Application latest = latestApplication(postId, candidate.getId());
-        List<Resume> resumes = resumeRepository.findByUser_IdOrderByLastModifiedAtDesc(candidate.getId()).stream()
-                .filter(resume -> resume.getHtml() != null).toList();
+        List<Resume> resumes = resumeRepository.findByUser_IdOrderByLastModifiedAtDesc(candidate.getId());
         ApplyIneligibleReason reason = ineligibleReason(post, latest, Instant.now());
         if (reason == null && resumes.isEmpty()) reason = ApplyIneligibleReason.NO_READY_RESUME;
         Resume prefill = resumes.stream().filter(Resume::isPrimary).findFirst()
@@ -88,7 +87,8 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .resumes(resumes.stream().map(ResumeSummaryResponse::from).toList())
                 .fullName(prefill == null || prefill.getFullName() == null ? candidate.getFullName() : prefill.getFullName())
                 .email(prefill == null || prefill.getEmail() == null ? candidate.getEmail() : prefill.getEmail())
-                .phone(prefill == null ? null : prefill.getPhone())
+                .phone(prefill == null || prefill.getPhone() == null || prefill.getPhone().isBlank()
+                        ? candidate.getPhone() : prefill.getPhone())
                 .build();
     }
 
@@ -110,7 +110,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 default -> new ConflictException(ErrorMessage.APPLICATION_ALREADY_EXISTS);
             };
         }
-        Resume resume = readyResume(request.getResumeId(), candidate.getId());
+        Resume resume = ownedResume(request.getResumeId(), candidate.getId());
         Application application = Application.builder()
                 .post(post).candidate(candidate)
                 .resumeId(resume.getId())
@@ -154,7 +154,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (application.getStatus() != ApplicationStatus.APPLIED || application.getEmployerViewedAt() != null) {
             throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_CHANGE_NOT_ALLOWED);
         }
-        Resume resume = readyResume(request.getResumeId(), application.getCandidate().getId());
+        Resume resume = ownedResume(request.getResumeId(), application.getCandidate().getId());
         application.setResumeId(resume.getId());
         application.setResumeSnapshot(resumeService.snapshot(resume));
         saveHistory(application, ApplicationHistoryAction.RESUME_CHANGED, application.getStatus(),
@@ -258,11 +258,9 @@ public class ApplicationServiceImpl implements ApplicationService {
         return rejected.getStatusChangedAt().plus(properties.getReapplyCooldownDays(), ChronoUnit.DAYS);
     }
 
-    private Resume readyResume(Long resumeId, Long candidateId) {
-        Resume resume = resumeRepository.findByIdAndUser_Id(resumeId, candidateId)
+    private Resume ownedResume(Long resumeId, Long candidateId) {
+        return resumeRepository.findByIdAndUser_Id(resumeId, candidateId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.APPLICATION_RESUME_NOT_FOUND));
-        if (resume.getHtml() == null) throw new BadRequestException(ErrorMessage.APPLICATION_RESUME_NOT_READY);
-        return resume;
     }
 
     private void saveHistory(Application application, ApplicationHistoryAction action, ApplicationStatus from,

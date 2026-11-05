@@ -178,3 +178,9 @@ Công ty không tồn tại, bị xóa hoặc chưa xác minh trả 404 (`PUBLIC
 4. Trang công ty dùng hai API `/companies/{id}` và `/companies/{id}/posts`; `company` lồng trong bài đăng vẫn là bản tóm tắt.
 
 Các API chi tiết còn có trong [hồ sơ cá nhân](user-profile-api.md), [trang công ty](company-page-api.md) và [API bài đăng/ứng tuyển](application-api.md).
+
+## 6. Cập nhật ứng tuyển ngày 05/11/2026
+
+`GET /api/v1/posts/{postId}/apply-eligibility` hiện trả **mọi CV chưa xóa** của ứng viên trong `data.resumes`, kể cả CV mới tạo hoặc import có `html = null`. `canApply` chỉ bị chặn vì CV khi tài khoản **không có CV nào**; `reason` vẫn là `NO_READY_RESUME` để FE không phải đổi nhánh xử lý. Các lý do khác như tin đã đóng, đã ứng tuyển hoặc thời gian chờ nộp lại vẫn được áp dụng.
+
+`POST /api/v1/posts/{postId}/applications` và thao tác đổi CV đã nộp cũng chấp nhận CV chưa lưu HTML. BE lưu snapshot profile/các mục CV và revision template; file gốc PDF/DOCX không được đính kèm vào đơn. FE nên cho xem trước nội dung CV trước khi gửi. `phone` trong eligibility sẽ lấy từ tài khoản nếu CV được chọn chưa có số điện thoại; request nộp đơn vẫn yêu cầu số điện thoại hợp lệ.

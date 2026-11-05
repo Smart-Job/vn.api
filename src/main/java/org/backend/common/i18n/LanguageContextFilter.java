@@ -21,6 +21,7 @@ import java.util.Locale;
 public class LanguageContextFilter extends OncePerRequestFilter {
 
     private static final String ACCEPT_LANGUAGE = "Accept-Language";
+    public static final String REQUEST_LOCALE_ATTRIBUTE = LanguageContextFilter.class.getName() + ".locale";
 
     @Override
     protected void doFilterInternal(
@@ -28,6 +29,7 @@ public class LanguageContextFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain) throws ServletException, IOException {
         Locale locale = resolveLocale(request.getHeader(ACCEPT_LANGUAGE));
+        request.setAttribute(REQUEST_LOCALE_ATTRIBUTE, locale);
         LocaleContextHolder.setLocale(locale);
         try {
             filterChain.doFilter(request, response);

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0043-notification-localizations
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: notifications
+            columns:
+              - column:
+                  name: title_en
+                  type: varchar(255)
+              - column:
+                  name: content_en
+                  type: text

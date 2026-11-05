@@ -211,7 +211,7 @@ API chỉ trả enum `status`, không trả nhãn; FE tự map enum sang chữ (
 | BR-02 | Tin **đang nhận đơn**: tồn tại, chưa xóa, `status = ACTIVE`, (`expireDate` null hoặc > now), (`activeDate` null hoặc ≤ now), công ty `VERIFIED` | `400 APPLICATION_POST_NOT_OPEN` (tin không tồn tại → 404) |
 | BR-03 | Không dựa vào scheduler: tin quá `expireDate` mà vẫn `ACTIVE` được coi là không nhận đơn | như BR-02 |
 | BR-04 | `resumeId` thuộc ứng viên và chưa bị xóa | `404 APPLICATION_RESUME_NOT_FOUND` |
-| BR-05 | CV đã lưu nội dung: `resume.html` khác null (CV mới tạo có `html = null`) | `400 APPLICATION_RESUME_NOT_READY` |
+| BR-05 | Có CV thuộc ứng viên, chưa bị xóa; `html` có thể `null` với CV mới tạo/import | Không có CV: eligibility trả `NO_READY_RESUME`; ID CV không hợp lệ: `404 APPLICATION_RESUME_NOT_FOUND` |
 | BR-07 | Đơn lưu `resume_snapshot` = JSON toàn bộ nội dung CV tại lúc nộp; nộp xong sửa CV gốc không ảnh hưởng đơn | — |
 | BR-08 | Thông tin liên hệ: `fullName` bắt buộc ≤ 100; `email` bắt buộc, đúng định dạng, ≤ 100; `phone` bắt buộc, `^(0\|\+84)[0-9]{9,10}$` | `400 COMMON_VALIDATION_FAILED` |
 | BR-09 | `coverLetter` tuỳ chọn, text thuần, ≤ 3000 ký tự; FE hiển thị dạng text (không render HTML) | 400 validation |
@@ -476,9 +476,12 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
   "reapplyAvailableAt": "2026-10-23T03:00:00Z",
   "resumes": [
     { "id": 12, "title": "CV Backend Java", "primary": true,
-      "lastModifiedAt": "2026-10-08T10:00:00Z", "ready": true }
+      "templateCode": "basic", "resumeSource": "UPLOADED",
+      "lastSavedAt": "2026-10-08T10:00:00Z" }
   ],
-  "prefill": { "fullName": "Nguyễn Văn A", "email": "a@example.com", "phone": "0912345678" }
+  "fullName": "Nguyễn Văn A",
+  "email": "a@example.com",
+  "phone": "0912345678"
 }
 ```
 
@@ -490,10 +493,10 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
 | `ALREADY_APPLIED` | Có đơn đang hiệu lực | "Đã ứng tuyển · <ngày>" + link đơn |
 | `ALREADY_HIRED` | Đơn gần nhất `HIRED` | "Bạn đã trúng tuyển vị trí này" |
 | `REAPPLY_COOLDOWN` | Đơn gần nhất `REJECTED`, chưa hết thời gian chờ | "Bạn có thể ứng tuyển lại từ <ngày>" |
-| `NO_READY_RESUME` | Không có CV nào `ready` | CTA "Tạo CV" |
+| `NO_READY_RESUME` | Không có CV nào | CTA "Tạo CV" |
 | `null` | `canApply = true` | Nút Ứng tuyển |
 
-`prefill` lấy từ nội dung hiện tại của CV chính (nếu có), thiếu trường nào thì lấy từ tài khoản (`fullName`, `email`).
+`fullName`, `email`, `phone` lấy từ nội dung hiện tại của CV chính (nếu có); trường nào thiếu thì lấy từ tài khoản. `phone` có thể là `null` nếu cả CV và tài khoản đều chưa có.
 
 #### `POST /api/v1/posts/{postId}/applications`
 
@@ -508,7 +511,7 @@ Dùng để FE quyết định hiển thị nút Ứng tuyển và điền sẵn
 }
 ```
 
-Response: `CandidateApplicationDetailResponse`. Lỗi: `APPLICATION_POST_NOT_OPEN`, `APPLICATION_RESUME_NOT_FOUND`, `APPLICATION_RESUME_NOT_READY`, `APPLICATION_ALREADY_EXISTS`, `APPLICATION_ALREADY_HIRED`, `APPLICATION_REAPPLY_TOO_SOON`, validation.
+Response: `CandidateApplicationDetailResponse`. Lỗi: `APPLICATION_POST_NOT_OPEN`, `APPLICATION_RESUME_NOT_FOUND`, `APPLICATION_ALREADY_EXISTS`, `APPLICATION_ALREADY_HIRED`, `APPLICATION_REAPPLY_TOO_SOON`, validation.
 
 #### `POST /api/v1/applications/search`
 
@@ -643,7 +646,6 @@ Thêm vào `ErrorMessage` và `messages-vi/en.properties`. `BaseException` đã 
 | `APPLICATION_ALREADY_HIRED` | 400 | BR-14 | Bạn đã trúng tuyển vị trí này |
 | `APPLICATION_REAPPLY_TOO_SOON` | 400 | BR-14 | Bạn có thể ứng tuyển lại từ ngày {0} |
 | `APPLICATION_RESUME_NOT_FOUND` | 404 | BR-04 | Không tìm thấy CV |
-| `APPLICATION_RESUME_NOT_READY` | 400 | BR-05 | CV chưa có nội dung, vui lòng hoàn thiện và lưu CV |
 | `APPLICATION_RESUME_CHANGE_NOT_ALLOWED` | 400 | BR-15 | Không thể đổi CV vì nhà tuyển dụng đã xem hồ sơ |
 | `APPLICATION_WITHDRAW_NOT_ALLOWED` | 400 | BR-19 | Đơn đã kết thúc, không thể rút |
 | `APPLICATION_INVALID_STATUS_TRANSITION` | 400 | 5.3 | Không thể chuyển từ {0} sang {1} |
@@ -737,9 +739,9 @@ Request đầu tạo đơn; request sau vấp unique index → `409 APPLICATION_
 
 Không chặn: đơn chụp nội dung CV tại thời điểm bấm nộp, kể cả khi tab khác vừa lưu sau lúc xem trước.
 
-### KB-05 — CV chưa có nội dung
+### KB-05 — CV chưa lưu HTML
 
-CV mới tạo (`html = null`) → eligibility đánh dấu `ready = false`; nộp → `400 APPLICATION_RESUME_NOT_READY`.
+CV mới tạo/import (`html = null`) vẫn xuất hiện trong danh sách `resumes` của eligibility và có thể được nộp. Đơn chụp profile, các mục CV và revision template; khi xem đơn, BE trả `templateHtml` để render. `NO_READY_RESUME` chỉ còn nghĩa là ứng viên không có CV nào, giữ mã response cũ để FE tương thích.
 
 ### KB-06 — Sửa CV sau khi nộp
 
@@ -821,9 +823,9 @@ Tin của công ty không còn nhận đơn mới; NTD vẫn xử lý các đơn
 | T-05 | Integration (DB thật) | Nộp song song 2 thread | Đúng 1 đơn |
 | T-06 | Service | Tin quá `expireDate`, tin `CLOSED`, công ty chưa `VERIFIED`, `activeDate` tương lai | `APPLICATION_POST_NOT_OPEN` |
 | T-07 | Service | CV của người khác / CV đã xóa | `APPLICATION_RESUME_NOT_FOUND` |
-| T-08 | Service | CV `html = null` | `APPLICATION_RESUME_NOT_READY` |
+| T-08 | Service | CV `html = null` | Có thể nộp và xem snapshot qua `templateHtml` |
 | T-10 | Service | Nộp lại sau `WITHDRAWN` / `REJECTED` < 14 ngày / ≥ 14 ngày / `HIRED` | Được / `REAPPLY_TOO_SOON` / Được / `ALREADY_HIRED` |
-| T-11 | Integration | Sửa hoặc xóa CV gốc rồi NTD mở CV đã nộp | Trả đúng HTML + dữ liệu lúc nộp |
+| T-11 | Integration | Sửa hoặc xóa CV gốc rồi NTD mở CV đã nộp | Trả đúng HTML hoặc `templateHtml` cùng dữ liệu lúc nộp |
 | T-12 | Service | NTD mở chi tiết lần đầu / lần 2 | Lần đầu set cờ + `REVIEWING` + 1 event; lần 2 không đổi |
 | T-13 | Service | Đổi CV khi đã xem / chưa xem / cùng CV | `CHANGE_NOT_ALLOWED` / thành công / thành công, snapshot mới |
 | T-14 | Service | Từ chối thiếu lý do / code sai / `OTHER` không note | 3 mã lỗi tương ứng |

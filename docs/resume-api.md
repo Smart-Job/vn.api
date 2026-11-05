@@ -64,7 +64,7 @@ Toàn bộ nhóm này yêu cầu role `JOB_SEEKER`; `id` trên URL là ID CV c�
 | `POST` | `/resumes/{id}/duplicate` | `DuplicateResumeRequest` hoặc không có body | `ResumeDetailResponse` | Nhân bản nội dung hiện tại thành một CV khác; tính vào giới hạn 20 CV. |
 | `DELETE` | `/resumes/{id}` | Không có | Không có `data` | Xóa mềm CV. Nếu xóa CV chính, chọn CV còn lại làm CV chính. |
 | `PUT` | `/resumes/{id}` | `UpdateResumeRequest` | `ResumeDetailResponse` | Ghi đè toàn bộ nội dung và HTML CV. |
-| `POST` | `/resumes/import` | `multipart/form-data`, part `file` | `ResumeDetailResponse` | Tạo CV mới từ file CV có sẵn (PDF/DOCX) do AI đọc, lưu kèm file gốc. CV có `html = null` nên phải mở editor và lưu trước khi ứng tuyển. Xem mục “Tạo CV từ file có sẵn”. |
+| `POST` | `/resumes/import` | `multipart/form-data`, part `file` | `ResumeDetailResponse` | Tạo CV mới từ file CV có sẵn (PDF/DOCX) do AI đọc, lưu kèm file gốc. CV có `html = null` cho đến khi editor lưu, nhưng vẫn có thể chọn để ứng tuyển. Xem mục “Tạo CV từ file có sẵn”. |
 
 ### Body của nhóm CV
 
@@ -145,7 +145,7 @@ Response là CV sau khi lưu; `lastSavedAt` được cập nhật.
 
 `resumeSource` có hai giá trị: `BUILDER` cho CV tạo bằng `POST /resumes` (kể cả CV nhân bản), `UPLOADED` cho CV tạo từ `POST /resumes/import`. Giá trị được giữ khi sửa nội dung/đổi tên; CV import cũ được nhận diện từ `source_file_id` trong migration. `avatarFileId` và `avatarUrl` là ảnh đại diện của CV hiện tại, hoặc `null` nếu chưa gắn ảnh. Trong chi tiết, hai trường này cũng nằm ở `version.profile.avatarFileId` và `version.avatarUrl` để editor tiếp tục dùng như trước. URL ảnh riêng tư cần quyền của chủ CV khi tải.
 
-`resumeSource` của CV cho biết cách CV được tạo. Trường cùng tên trong đơn ứng tuyển cho biết dạng CV đã nộp; hiện CV import sau khi lưu editor vẫn được nộp theo luồng `BUILDER` của đơn.
+`resumeSource` của CV cho biết cách CV được tạo. Trường cùng tên trong đơn ứng tuyển cho biết dạng CV đã nộp; CV import dù chưa lưu trong editor vẫn được nộp theo luồng `BUILDER` của đơn.
 
 ### Các mảng nội dung trong `UpdateResumeRequest`
 
@@ -188,7 +188,7 @@ Luồng FE:
 3. Người dùng sửa, FE dựng `html` rồi lưu bằng `PUT /resumes/{id}` như bình thường.
 4. `sourceFile` là file gốc người dùng đã upload, dùng để xem/tải lại qua `GET /files/{sourceFile.id}/download`. Đây là file để đối chiếu, không phải CV: sau khi sửa trong editor, nội dung CV có thể khác file này.
 
-CV import **chưa nộp đơn được** cho đến khi lưu lần đầu bằng `PUT` (ứng tuyển trả `APPLICATION_RESUME_NOT_READY` khi `html` còn `null`). Đây là chủ ý, để người dùng xem lại kết quả AI trước khi gửi nhà tuyển dụng.
+CV import có thể dùng để ứng tuyển ngay cả khi `html` còn `null`. Đơn lưu snapshot của dữ liệu đã AI tách và revision template; khi xem CV đã nộp, backend trả `templateHtml` cùng profile/các mục để render. File PDF/DOCX gốc chỉ dùng để người dùng đối chiếu, không được gửi trực tiếp cho nhà tuyển dụng. FE vẫn nên cho người dùng xem lại nội dung trước khi nộp.
 
 ```http
 POST /api/v1/resumes/import

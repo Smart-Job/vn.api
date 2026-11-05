@@ -89,8 +89,8 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     /**
-     * html stays null: the editor renders the template from this content, and applying is refused until the
-     * user has reviewed and saved it (APPLICATION_RESUME_NOT_READY).
+     * html stays null until the editor saves a rendered version. Application snapshots can render the
+     * immutable template revision together with the parsed profile and sections in the meantime.
      */
     @Override
     @Transactional

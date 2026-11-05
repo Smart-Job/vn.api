@@ -14,10 +14,9 @@ import org.backend.notification.inapp.realtime.NotificationStreamMessage;
 import org.backend.notification.inapp.realtime.NotificationStreamRegistry;
 import org.backend.notification.inapp.repository.NotificationRepository;
 import org.backend.notification.inapp.service.NotificationService;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.Language;
-import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
+import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -27,7 +26,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -39,7 +37,6 @@ public class NotificationServiceImpl implements NotificationService {
     private static final long RECONNECT_MILLIS = 3000;
 
     private final NotificationRepository notificationRepository;
-    private final UserSettingRepository userSettingRepository;
     private final UserService userService;
     private final NotificationStreamRegistry registry;
     private final NotificationRealtimePublisher publisher;
@@ -47,35 +44,48 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notify(Long recipientId, NotificationType type, Long targetId, String link, Supplier<Object[]> args) {
-        Locale previous = LocaleContextHolder.getLocale();
-        LocaleContextHolder.setLocale(userSettingRepository.findByUserId(recipientId)
-                .map(UserSetting::getLanguage).orElse(Language.VI).toLocale());
+        LocaleContext previous = LocaleContextHolder.getLocaleContext();
         Notification notification;
         try {
-            Object[] values = Arrays.stream(args.get()).map(value -> value == null ? "" : value).toArray();
-            String title = ErrorMessageLanguage.resolve(type.titleKey(), values);
+            RenderedText vietnamese = render(type, args, Language.VI);
+            RenderedText english = render(type, args, Language.EN);
             notification = notificationRepository.save(Notification.builder()
                     .recipientId(recipientId)
                     .type(type)
                     .targetType(type.getTargetType())
                     .targetId(targetId)
-                    .title(title.length() > TITLE_MAX_LENGTH ? title.substring(0, TITLE_MAX_LENGTH) : title)
-                    .content(ErrorMessageLanguage.resolve(type.contentKey(), values))
+                    .title(vietnamese.title())
+                    .content(vietnamese.content())
+                    .titleEn(english.title())
+                    .contentEn(english.content())
                     .link(link)
                     .build());
         } finally {
-            LocaleContextHolder.setLocale(previous);
+            LocaleContextHolder.setLocaleContext(previous);
         }
+        NotificationResponse vietnameseResponse = NotificationResponse.from(notification, Language.VI.toLocale());
         publisher.publishAfterCommit(recipientId, NotificationStreamMessage.EVENT_NOTIFICATION, Map.of(
-                "notification", NotificationResponse.from(notification),
+                "notification", vietnameseResponse,
+                "notificationVi", vietnameseResponse,
+                "notificationEn", NotificationResponse.from(notification, Language.EN.toLocale()),
                 "unreadCount", notificationRepository.countByRecipientIdAndReadAtIsNull(recipientId)));
     }
+
+    private RenderedText render(NotificationType type, Supplier<Object[]> args, Language language) {
+        LocaleContextHolder.setLocale(language.toLocale());
+        Object[] values = Arrays.stream(args.get()).map(value -> value == null ? "" : value).toArray();
+        String title = ErrorMessageLanguage.resolve(type.titleKey(), values);
+        return new RenderedText(title.length() > TITLE_MAX_LENGTH ? title.substring(0, TITLE_MAX_LENGTH) : title,
+                ErrorMessageLanguage.resolve(type.contentKey(), values));
+    }
+
+    private record RenderedText(String title, String content) {}
 
     @Override
     @Transactional(readOnly = true)
     public SseEmitter stream() {
         Long userId = currentUserId();
-        SseEmitter emitter = registry.register(userId);
+        SseEmitter emitter = registry.register(userId, LocaleContextHolder.getLocale());
         try {
             emitter.send(SseEmitter.event()
                     .name(NotificationStreamMessage.EVENT_CONNECTED)

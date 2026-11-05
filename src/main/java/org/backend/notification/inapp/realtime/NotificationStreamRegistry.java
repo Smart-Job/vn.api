@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -22,19 +23,19 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @RequiredArgsConstructor
 public class NotificationStreamRegistry {
 
-    private final Map<Long, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
+    private final Map<Long, List<Stream>> emitters = new ConcurrentHashMap<>();
     private final NotificationProperties properties;
 
-    public SseEmitter register(Long userId) {
+    public SseEmitter register(Long userId, Locale locale) {
         SseEmitter emitter = new SseEmitter(properties.getStreamTimeout().toMillis());
         emitter.onCompletion(() -> remove(userId, emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> remove(userId, emitter));
         emitters.compute(userId, (id, list) -> {
-            List<SseEmitter> streams = list == null ? new CopyOnWriteArrayList<>() : list;
-            streams.add(emitter);
+            List<Stream> streams = list == null ? new CopyOnWriteArrayList<>() : list;
+            streams.add(new Stream(emitter, locale));
             while (streams.size() > Math.max(1, properties.getMaxStreamsPerUser())) {
-                streams.remove(0).complete();
+                streams.remove(0).emitter().complete();
             }
             return streams;
         });
@@ -47,34 +48,48 @@ public class NotificationStreamRegistry {
 
     /** Gửi cho mọi tab của người nhận đang nối vào instance này; không có thì bỏ qua (vẫn còn trong hộp thư). */
     public void send(NotificationStreamMessage message) {
-        List<SseEmitter> streams = emitters.get(message.userId());
+        List<Stream> streams = emitters.get(message.userId());
         if (streams == null) return;
-        for (SseEmitter emitter : streams) {
+        for (Stream stream : streams) {
             try {
-                emitter.send(SseEmitter.event().name(message.event()).data(message.data()));
+                stream.emitter().send(SseEmitter.event().name(message.event())
+                        .data(dataForLocale(message, stream.locale())));
             } catch (IOException | IllegalStateException exception) {
                 log.debug("Drop notification stream of user {}: {}", message.userId(), exception.getMessage());
-                remove(message.userId(), emitter);
+                remove(message.userId(), stream.emitter());
             }
         }
+    }
+
+    static Object dataForLocale(NotificationStreamMessage message, Locale locale) {
+        if (!NotificationStreamMessage.EVENT_NOTIFICATION.equals(message.event())
+                || !(message.data() instanceof Map<?, ?> data)
+                || !data.containsKey("notificationVi")) {
+            return message.data();
+        }
+        Object notification = Locale.ENGLISH.getLanguage().equals(locale.getLanguage())
+                ? data.get("notificationEn") : data.get("notificationVi");
+        return Map.of("notification", notification, "unreadCount", data.get("unreadCount"));
     }
 
     @Scheduled(fixedDelayString = "${app.notification.heartbeat-interval:25s}",
             initialDelayString = "${app.notification.heartbeat-interval:25s}")
     void heartbeat() {
-        emitters.forEach((userId, streams) -> streams.forEach(emitter -> {
+        emitters.forEach((userId, streams) -> streams.forEach(stream -> {
             try {
-                emitter.send(SseEmitter.event().comment("ping"));
+                stream.emitter().send(SseEmitter.event().comment("ping"));
             } catch (IOException | IllegalStateException exception) {
-                remove(userId, emitter);
+                remove(userId, stream.emitter());
             }
         }));
     }
 
     private void remove(Long userId, SseEmitter emitter) {
         emitters.computeIfPresent(userId, (id, list) -> {
-            list.remove(emitter);
+            list.removeIf(stream -> stream.emitter() == emitter);
             return list.isEmpty() ? null : list;
         });
     }
+
+    private record Stream(SseEmitter emitter, Locale locale) {}
 }

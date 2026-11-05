@@ -228,11 +228,12 @@ Response — đang trong thời gian chờ nộp lại:
 | `ALREADY_APPLIED` | Đang có đơn chưa kết thúc | "Đã ứng tuyển" + link tới `existingApplicationId` |
 | `ALREADY_HIRED` | Đơn gần nhất đã `HIRED` | "Bạn đã trúng tuyển vị trí này" |
 | `REAPPLY_COOLDOWN` | Bị từ chối, chưa đủ 14 ngày | "Bạn có thể ứng tuyển lại từ `reapplyAvailableAt`" |
-| `NO_READY_RESUME` | Không có CV nào đã lưu nội dung | Nút "Tạo CV" |
+| `NO_READY_RESUME` | Tài khoản chưa có CV nào (giữ mã cũ để tương thích FE) | Nút "Tạo CV" |
 | `null` | `canApply = true` | Hiện nút Ứng tuyển |
 
-- `resumes` chỉ gồm các CV **đã lưu nội dung** (có HTML).
+- `resumes` gồm **mọi CV chưa xóa của ứng viên**, kể cả CV mới tạo/import có `html = null`.
 - `fullName`, `email`, `phone` lấy từ nội dung hiện tại của CV chính. Nếu thiếu thì lấy từ tài khoản (riêng `phone` có thể `null`).
+- CV chưa lưu HTML vẫn được chọn để ứng tuyển. Đơn chụp profile/các mục CV và ID revision template tại thời điểm nộp; khi xem đơn, backend trả `templateHtml` để render bản CV đó. File PDF/DOCX gốc của CV import không được đính kèm vào đơn.
 
 ### 5.2. `POST /posts/{postId}/applications`
 
@@ -270,7 +271,6 @@ Lỗi:
 | 400 | `APPLICATION_ALREADY_HIRED` | Đã trúng tuyển tin này |
 | 400 | `APPLICATION_REAPPLY_TOO_SOON` | "Bạn có thể ứng tuyển lại từ ngày 23/10/2026" |
 | 404 | `APPLICATION_RESUME_NOT_FOUND` | CV không thuộc người gọi hoặc đã bị xóa |
-| 400 | `APPLICATION_RESUME_NOT_READY` | CV chưa lưu nội dung lần nào |
 | 400 | `APPLICATION_VALID_*` | Lỗi validate từng trường |
 | 403 | `COMMON_FORBIDDEN` | Tài khoản không phải `JOB_SEEKER` |
 
@@ -423,7 +423,7 @@ Lỗi:
 | HTTP | Mã | Khi nào |
 | --- | --- | --- |
 | 400 | `APPLICATION_RESUME_CHANGE_NOT_ALLOWED` | Đơn không còn `APPLIED`, hoặc NTD đã xem |
-| 404 / 400 | `APPLICATION_RESUME_NOT_FOUND` / `_NOT_READY` | Như 5.2 |
+| 404 | `APPLICATION_RESUME_NOT_FOUND` | CV không thuộc ứng viên hoặc đã bị xóa |
 | 409 | `APPLICATION_MODIFIED` | `version` cũ |
 
 Thao tác này không gửi email, vì NTD chưa xem đơn.

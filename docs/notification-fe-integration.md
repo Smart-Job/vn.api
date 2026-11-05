@@ -1,6 +1,6 @@
 # Thông báo realtime (in-app) — tích hợp FE
 
-Cập nhật 2026-10-29. Áp dụng cho cả web ứng viên và web nhà tuyển dụng (cùng API, phân biệt theo token).
+Cập nhật 2026-11-05. Áp dụng cho cả web ứng viên và web nhà tuyển dụng (cùng API, phân biệt theo token).
 
 ## 1. Cách hệ thống chạy
 
@@ -13,7 +13,7 @@ Nghiệp vụ (nộp hồ sơ, đổi trạng thái, mời PV, gói VIP...)
 
 - Mỗi thông báo **luôn được lưu** vào hộp thư (`notifications`), kể cả khi người nhận offline. Online thì nhận thêm event SSE ngay lập tức.
 - Event SSE chỉ được gửi **sau khi commit**, nên `id` nhận được luôn tra được bằng API danh sách.
-- Tiêu đề / nội dung đã được dựng sẵn theo ngôn ngữ người nhận (cài đặt `language` của user) lúc tạo, giống email.
+- Thông báo mới lưu cả bản tiếng Việt và tiếng Anh. API danh sách trả `title` / `content` theo `Accept-Language: vi|en`; khi không có header thì dùng cài đặt `language` của user. Các thông báo cũ chỉ có bản dịch đã lưu lúc tạo nên giữ nguyên nội dung cũ.
 - Tham khảo từ Flexin: `PushLog` + `InAppNotificationPublisher` (publish after commit) + `InAppNotifyListener` (mỗi pod chỉ gửi cho client nối vào chính nó). SmartHire dùng **SSE** thay vì Socket.IO vì chỉ cần server → trình duyệt, không thêm port / thư viện; khi chạy nhiều instance bật `APP_NOTIFICATION_REDIS_FANOUT=true` để đi qua Redis pub/sub giống Flexin.
 
 ## 2. Kết nối realtime
@@ -47,7 +47,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source';
 const ctrl = new AbortController();
 fetchEventSource(`${API}/api/v1/notifications/stream`, {
   signal: ctrl.signal,
-  headers: { Authorization: `Bearer ${getAccessToken()}` },
+  headers: { Authorization: `Bearer ${getAccessToken()}`, 'Accept-Language': selectedLanguage },
   openWhenHidden: true,
   async onopen(res) {
     if (res.status === 401) { await refreshToken(); throw new Error('retry'); }
@@ -75,6 +75,8 @@ es.addEventListener('unread-count', (e) => setUnread(JSON.parse(e.data).unreadCo
 es.onerror = () => { /* EventSource tự nối lại; nếu 401 thì es.close(), refresh token, tạo EventSource mới */ };
 ```
 
+EventSource gốc không đặt được header `Accept-Language`; luồng dùng ngôn ngữ trình duyệt. Nếu cần chọn ngôn ngữ độc lập với trình duyệt, dùng `fetch-event-source` như trên. Sau khi đổi ngôn ngữ, mở lại luồng SSE để event mới dùng ngôn ngữ vừa chọn.
+
 ## 3. Hộp thư
 
 | Method | Path | Mô tả |
@@ -84,6 +86,8 @@ es.onerror = () => { /* EventSource tự nối lại; nếu 401 thì es.close(),
 | PUT | `/api/v1/notifications/{id}/read` | Đánh dấu đã đọc (404 nếu không phải của mình) |
 | PUT | `/api/v1/notifications/read-all` | Đọc hết |
 | DELETE | `/api/v1/notifications/{id}` | Xóa một thông báo |
+
+`message` của các response trên cũng dùng cùng ngôn ngữ request. FE nên gửi `Accept-Language: vi|en` theo ngôn ngữ đang chọn.
 
 `NotificationResponse`:
 

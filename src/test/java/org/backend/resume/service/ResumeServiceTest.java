@@ -222,6 +222,24 @@ class ResumeServiceTest {
     }
 
     @Test
+    void snapshotOfUnsavedResumeRendersTemplateAndFrozenProfile() {
+        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L)
+                .templateHtml("<div class='cv-page'>Template</div>").build();
+        Resume resume = Resume.builder().id(9L).templateRevision(revision)
+                .fullName("Original Name").build();
+        when(children.loadAll(9L)).thenReturn(emptyChildren());
+        when(revisions.findById(3L)).thenReturn(Optional.of(revision));
+
+        String snapshot = service.snapshot(resume);
+        resume.setFullName("Edited Later");
+        var content = service.renderSnapshot(snapshot);
+
+        assertNull(content.getHtml());
+        assertEquals(revision.getTemplateHtml(), content.getTemplateHtml());
+        assertEquals("Original Name", content.getProfile().getFullName());
+    }
+
+    @Test
     void readsSnapshotsWrittenByMigrationAndIgnoresUnknownFields() {
         String snapshot = """
                 {"schemaVersion": 1, "versionNo": 3, "templateRevisionId": 3, "html": "<div></div>",
