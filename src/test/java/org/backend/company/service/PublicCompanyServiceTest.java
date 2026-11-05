@@ -8,6 +8,7 @@ import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
+import org.backend.company.repository.PublicCompanyQueryRepository;
 import org.backend.company.service.impl.PublicCompanyServiceImpl;
 import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.repository.EmployerPostRepository;
@@ -19,6 +20,9 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,7 +38,10 @@ class PublicCompanyServiceTest {
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final EmployerPostRepository posts = mock(EmployerPostRepository.class);
     private final EmployerPostService postService = mock(EmployerPostService.class);
-    private final PublicCompanyServiceImpl service = new PublicCompanyServiceImpl(companies, posts, postService);
+    private final PublicCompanyQueryRepository companyQueries = mock(PublicCompanyQueryRepository.class);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-11-05T00:00:00Z"), ZoneOffset.UTC);
+    private final PublicCompanyServiceImpl service = new PublicCompanyServiceImpl(companies, posts, postService,
+            companyQueries, clock);
 
     @Test
     void companyPageIncludesPublicProfileAndOpenPostCount() {
@@ -90,5 +97,16 @@ class PublicCompanyServiceTest {
         assertEquals(2, filter.getValue().getPage());
         assertEquals(12, filter.getValue().getSize());
         assertEquals(PublicPostFilterRequest.PublicPostSort.NEWEST, filter.getValue().getSort());
+    }
+
+    @Test
+    void featuredAndSearchUseBoundedSizesAndSameRankingTime() {
+        service.featured(500);
+        verify(companyQueries).featured(20, clock.instant());
+
+        service.search(" Flex ", -2, 500);
+        verify(companyQueries).search(org.mockito.ArgumentMatchers.eq(" Flex "),
+                org.mockito.ArgumentMatchers.argThat(page -> page.getPageNumber() == 0 && page.getPageSize() == 100),
+                org.mockito.ArgumentMatchers.eq(clock.instant()));
     }
 }

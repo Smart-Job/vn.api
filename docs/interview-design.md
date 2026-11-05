@@ -312,7 +312,7 @@ Bốn luật:
 | IR-01 | Đơn thuộc tin của NTD | 404 `APPLICATION_NOT_FOUND` |
 | IR-02 | Đơn ở `APPLIED`, `REVIEWING` hoặc `INTERVIEW` | 400 `INTERVIEW_APPLICATION_NOT_ELIGIBLE` |
 | IR-03 | Đơn chưa có buổi đang mở. Bảo đảm bằng partial unique index | 409 `INTERVIEW_ALREADY_OPEN` |
-| IR-04 | `scheduledAt` cách hiện tại ít nhất `min-lead-minutes` (mặc định 15) và không quá `max-schedule-days` (mặc định 60) | 400 `INTERVIEW_TIME_INVALID` |
+| IR-04 | `scheduledAt` cách hiện tại ít nhất `min-lead-minutes` (mặc định 10) và không quá `max-schedule-days` (mặc định 60) | 400 `INTERVIEW_TIME_INVALID` |
 | IR-05 | `durationMinutes` trong `[15, 240]` | 400 validation |
 | IR-06 | `ONSITE`: `address` bắt buộc (`AddressRequest` như tin tuyển dụng, kiểm tra tỉnh / phường qua `AddressService`); đổi địa chỉ thì sửa luôn dòng `addresses` đang gắn với buổi, chuyển `ONLINE` thì bỏ liên kết | 400 `INTERVIEW_LOCATION_REQUIRED` |
 | IR-07 | `ONLINE`: VideoSDK phải được cấu hình (`api-key`, `secret`); không nhập URL — phòng tạo khi `join` lần đầu | 503 `INTERVIEW_VIDEO_UNAVAILABLE` |
@@ -581,7 +581,7 @@ app:
     verify-signature: ${VIDEOSDK_VERIFY_SIGNATURE:true}
     timeout: ${VIDEOSDK_TIMEOUT:5s}
   interview:
-    min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:15}
+    min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:10}
     max-schedule-days: ${APP_INTERVIEW_MAX_SCHEDULE_DAYS:60}
     join-early-minutes: ${APP_INTERVIEW_JOIN_EARLY_MINUTES:10}
     join-late-minutes: ${APP_INTERVIEW_JOIN_LATE_MINUTES:30}

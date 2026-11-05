@@ -1,6 +1,5 @@
 package org.backend.resume.dto.response;
 
-import org.backend.file.service.FileUrlResolver;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
 import java.time.Instant;
@@ -44,7 +43,7 @@ public class ResumeTemplateSummaryResponse implements java.io.Serializable {
                 template.isActive(), revision == null ? null : revision.getId(),
                 revision == null ? null : revision.getRevisionNo(),
                 revision == null ? null : revision.getThumbnailFileId(),
-                revision == null ? null : FileUrlResolver.forFileId(revision.getThumbnailFileId()),
+                revision == null ? null : ResumeTemplatePreviewUrl.resolve(template.getCode(), revision.getRevisionNo(), revision.getThumbnailFileId()),
                 template.getCreatedAt());
     }
 }

@@ -239,7 +239,7 @@ Collection `D:\Do_an_tot_nghiep\Bruno`:
 | `Employer - Applications` | `Send Offer` (mới), `Get Application`, `Update Status`, `Reject Application` (cập nhật docs) | `Send Offer` tự tính `startDate` (+`offerStartDays`, mặc định 30 ngày) và `expiresAt` (+`offerExpiresDays`, mặc định 3 ngày) |
 | `Job Seeker - Applications` | `Accept Offer`, `Decline Offer` (mới), `Get My Application`, `Withdraw Application` (cập nhật docs) | `offerVersion` được `Get My Application` / `Get Application` / `Send Offer` tự lưu |
 
-Chạy local nhanh: khởi động API với `APP_INTERVIEW_MIN_LEAD_MINUTES=1` và đặt biến `interviewLeadMinutes = 2` để không phải chờ 15 phút trước khi `Complete Interview`.
+Chạy local nhanh: khởi động API với `APP_INTERVIEW_MIN_LEAD_MINUTES=1` và đặt biến `interviewLeadMinutes = 2` để không phải chờ 10 phút trước khi `Complete Interview`.
 
 Kịch bản 1 — chấp nhận offer (NTD đăng nhập):
 

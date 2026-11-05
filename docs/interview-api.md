@@ -206,9 +206,9 @@ API chỉ trả enum, FE tự map nhãn.
 
 | Nút | API | `SCHEDULED` | `CONFIRMED` | `RESCHEDULE_REQUESTED` | Điều kiện thêm |
 | --- | --- | --- | --- | --- | --- |
-| Sửa / Dời lịch | `PUT /employer/interviews/{id}` | ✓ | ✓ | ✓ | Giờ mới (nếu đổi) cách `now` ≥ 15 phút, ≤ 60 ngày |
+| Sửa / Dời lịch | `PUT /employer/interviews/{id}` | ✓ | ✓ | ✓ | Giờ mới (nếu đổi) cách `now` ≥ 10 phút, ≤ 60 ngày |
 | Hủy buổi | `POST .../cancel` | ✓ | ✓ | ✓ | — |
-| Chọn giờ đề xuất | `POST .../reschedule-request/accept` | | | ✓ | Giờ chọn cách `now` ≥ 15 phút |
+| Chọn giờ đề xuất | `POST .../reschedule-request/accept` | | | ✓ | Giờ chọn cách `now` ≥ 10 phút |
 | Giữ giờ cũ | `POST .../reschedule-request/reject` | | | ✓ | `now < scheduledAt` |
 | Vào phòng | `POST .../join` | ✓ | ✓ | | `type = ONLINE` và `canJoin = true` |
 | Hoàn thành | `POST .../complete` | ✓ | ✓ | | `now ≥ scheduledAt` |
@@ -550,7 +550,7 @@ Mời phỏng vấn từ màn chi tiết đơn ứng tuyển.
 | Trường | Kiểu | Bắt buộc | Ràng buộc | Lỗi |
 | --- | --- | --- | --- | --- |
 | `type` | `ONSITE` \| `ONLINE` | ✓ | `ONLINE` cần server đã cấu hình VideoSDK | `INTERVIEW_VALID_TYPE_REQUIRED`, 503 `INTERVIEW_VIDEO_UNAVAILABLE` |
-| `scheduledAt` | ISO | ✓ | `now + 15 phút ≤ scheduledAt ≤ now + 60 ngày` | `INTERVIEW_VALID_SCHEDULED_AT_REQUIRED`, `INTERVIEW_TIME_INVALID` |
+| `scheduledAt` | ISO | ✓ | `now + 10 phút ≤ scheduledAt ≤ now + 60 ngày` | `INTERVIEW_VALID_SCHEDULED_AT_REQUIRED`, `INTERVIEW_TIME_INVALID` |
 | `durationMinutes` | int | ✓ | 15–240 | `INTERVIEW_VALID_DURATION_REQUIRED`, `INTERVIEW_VALID_DURATION_RANGE` |
 | `roundTitle` | string | | ≤ 100 | `INTERVIEW_VALID_ROUND_TITLE_MAX_100` |
 | `address` | object | khi `ONSITE` | `{ provinceCode, wardCode, detailAddress (≤ 255), longitude?, latitude? }` như địa chỉ tin tuyển dụng; lấy danh sách tỉnh / phường ở API địa chỉ. `id` (nếu gửi) bị bỏ qua. Gửi khi `ONLINE` sẽ bị bỏ qua | `INTERVIEW_LOCATION_REQUIRED`, `ADDRESS_PROVINCE_INVALID`, `ADDRESS_WARD_INVALID`, `ADDRESS_WARD_NOT_IN_PROVINCE`, `COMPANY_VALID_ADDRESS_*` |
@@ -664,7 +664,7 @@ Trả NTD-detail đầy đủ (lịch sử đề xuất, số liệu phòng, nh�
 
 | Thay đổi | Kiểm tra | Kết quả | Email cho UV |
 | --- | --- | --- | --- |
-| Đổi `scheduledAt` | Giờ mới hợp lệ (15 phút – 60 ngày), trùng lịch | **Dời lịch** | `INTERVIEW_RESCHEDULED` |
+| Đổi `scheduledAt` | Giờ mới hợp lệ (10 phút – 60 ngày), trùng lịch | **Dời lịch** | `INTERVIEW_RESCHEDULED` |
 | Đổi `durationMinutes` | Trùng lịch | **Dời lịch** | `INTERVIEW_RESCHEDULED` |
 | Đổi `type` | `ONSITE` cần `address`; `ONLINE` cần VideoSDK | **Dời lịch** | `INTERVIEW_RESCHEDULED` |
 | Chỉ đổi `roundTitle` / `address` / `contactInfo` / `noteForCandidate` | `ONSITE` cần `address` | Giữ nguyên trạng thái | `INTERVIEW_UPDATED` |
@@ -696,7 +696,7 @@ Lỗi trùng lịch giống 6.1 (chỉ khi đổi giờ / thời lượng).
 
 | Trường | Ràng buộc |
 | --- | --- |
-| `selectedTime` | Bắt buộc; phải là **một trong** `pendingRescheduleRequest.proposedTimes` (so đến giây) và vẫn cách `now` ≥ 15 phút → không thì 400 `INTERVIEW_TIME_INVALID` |
+| `selectedTime` | Bắt buộc; phải là **một trong** `pendingRescheduleRequest.proposedTimes` (so đến giây) và vẫn cách `now` ≥ 10 phút → không thì 400 `INTERVIEW_TIME_INVALID` |
 | `confirmConflict` | Như 6.1 (chỉ kiểm tra lịch NTD) |
 
 Điều kiện: buổi `RESCHEDULE_REQUESTED` (không thì 400 `INTERVIEW_RESCHEDULE_NOT_PENDING`).
@@ -886,7 +886,7 @@ Không có body.
 
 | Trường | Ràng buộc | Lỗi |
 | --- | --- | --- |
-| `proposedTimes` | 1–3 giờ bắt đầu, khác nhau, khác giờ hiện tại của buổi, mỗi giờ cách `now` 15 phút – 60 ngày | `INTERVIEW_VALID_PROPOSED_TIMES_RANGE`, `INTERVIEW_TIME_INVALID` |
+| `proposedTimes` | 1–3 giờ bắt đầu, khác nhau, khác giờ hiện tại của buổi, mỗi giờ cách `now` 10 phút – 60 ngày | `INTERVIEW_VALID_PROPOSED_TIMES_RANGE`, `INTERVIEW_TIME_INVALID` |
 | `reason` | Bắt buộc, ≤ 500 | `INTERVIEW_VALID_REASON_REQUIRED`, `INTERVIEW_VALID_REASON_MAX_500` |
 | `confirmConflict` | Gửi `true` để vẫn đề xuất dù trùng lịch khác của chính UV | |
 
@@ -903,7 +903,7 @@ Thời lượng giữ nguyên `durationMinutes` của buổi.
 
 Kết quả: buổi `RESCHEDULE_REQUESTED`, `pendingRescheduleRequest` có giá trị, `rescheduleRequestsLeft` giảm 1. NTD nhận `INTERVIEW_RESCHEDULE_REQUESTED`. Giờ cũ vẫn giữ cho tới khi NTD xử lý; trong lúc chờ **không vào phòng được**.
 
-UI gợi ý: tối đa 3 ô chọn ngày-giờ (min = now + 15 phút), textarea lý do, dòng "Bạn còn {rescheduleRequestsLeft} lượt đề xuất".
+UI gợi ý: tối đa 3 ô chọn ngày-giờ (min = now + 10 phút), textarea lý do, dòng "Bạn còn {rescheduleRequestsLeft} lượt đề xuất".
 
 ### 7.6. `POST /interviews/{id}/reschedule-request/withdraw` — Rút đề xuất
 
@@ -1291,7 +1291,7 @@ Route phải yêu cầu đăng nhập rồi quay lại đúng trang. Đổi doma
 
 | Biến BE | Mặc định | Ảnh hưởng |
 | --- | --- | --- |
-| `APP_INTERVIEW_MIN_LEAD_MINUTES` | 15 | Giờ phỏng vấn / giờ đề xuất sớm nhất = now + N phút |
+| `APP_INTERVIEW_MIN_LEAD_MINUTES` | 10 | Giờ phỏng vấn / giờ đề xuất sớm nhất = now + N phút |
 | `APP_INTERVIEW_MAX_SCHEDULE_DAYS` | 60 | Giờ muộn nhất = now + N ngày |
 | `APP_INTERVIEW_JOIN_EARLY_MINUTES` | 10 | `joinOpensAt` = `scheduledAt` − N phút |
 | `APP_INTERVIEW_JOIN_LATE_MINUTES` | 30 | `joinClosesAt` = `endsAt` + N phút |
@@ -1302,7 +1302,7 @@ Route phải yêu cầu đăng nhập rồi quay lại đúng trang. Đổi doma
 | `VIDEOSDK_WEBHOOK_URL`, `VIDEOSDK_WEBHOOK_SECRET` | rỗng | Rỗng → không có `callEvents` (số liệu vẫn có nhờ đối soát) |
 | `VIDEOSDK_VERIFY_SIGNATURE` | `true` | |
 
-FE dùng `joinOpensAt` / `joinClosesAt` / `rescheduleRequestsLeft` trong response thay vì hard-code các con số trên. Riêng khoảng chọn giờ (15 phút – 60 ngày) FE cần biết trước để giới hạn picker — nếu BE đổi cấu hình thì báo FE.
+FE dùng `joinOpensAt` / `joinClosesAt` / `rescheduleRequestsLeft` trong response thay vì hard-code các con số trên. Riêng khoảng chọn giờ (10 phút – 60 ngày) FE cần biết trước để giới hạn picker — nếu BE đổi cấu hình thì báo FE.
 
 Cấu hình demo: `APP_INTERVIEW_MIN_LEAD_MINUTES=1`, `APP_INTERVIEW_JOIN_EARLY_MINUTES=60`, `APP_INTERVIEW_REMINDER_MINUTES_BEFORE=10`, `APP_INTERVIEW_SCHEDULER_INTERVAL=30s`.
 

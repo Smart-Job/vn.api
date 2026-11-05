@@ -16,10 +16,12 @@ Postman: folder **Public - Home** trong `postman/smart-job-api.postman_collectio
 | Top categories | `GET /home` | `data.topCategories[]` (6 ngành nhiều việc nhất) |
 | Bấm 1 ngành | `POST /posts/search` | `categoryCode` |
 | Featured jobs (+ % match theo CV) | `GET /home/featured-jobs?limit=6` | `data.jobs[]` |
+| Công ty nổi bật | `GET /companies/featured?limit=8` | `data[]`, theo gói và số tin đang mở |
+| Tìm công ty | `GET /companies/search?keyword=...&page=0&size=20` | `data.content[]` |
 | "View all" của Featured jobs | `POST /posts/search` | — |
 | "No account yet? Sign up free" | Không cần API (tĩnh) | — |
 
-FE nên gọi song song `GET /home` và `GET /home/featured-jobs` khi vào trang.
+FE nên gọi song song `GET /home`, `GET /home/featured-jobs` và `GET /companies/featured` khi vào trang.
 
 ---
 

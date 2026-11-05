@@ -26,6 +26,8 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 
 `ResumeTemplateSummaryResponse` (dùng cho API search) có cùng các trường nhưng **không có `templateHtml`**; lấy HTML qua API chi tiết.
 
+`thumbnailUrl` ưu tiên ảnh admin upload qua `thumbnailFileId`. Với revision 1 hoặc 2 của bốn template CV dựng sẵn mới, nếu chưa upload thumbnail thì API trả URL PNG dựng sẵn tại `/resume-template-previews/{code}.png`.
+
 `ResumeSectionResponse` gồm `code`, `name`, `nameEn`, `kind` (`SYSTEM`/`GENERIC`), `required`, `maxItems`. Các mã hiện tại: `PERSONAL`, `SUMMARY`, `EXPERIENCE`, `EDUCATION`, `SKILL`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `ACTIVITY`, `AWARD`, `INTEREST`, `REFERENCE`, `ADDITIONAL_INFO`. Chỉ `PERSONAL` có `required = true`. Năm mã cuối là `GENERIC` và dùng `sectionItems` trong request lưu CV.
 
 ## 2. Quản trị template

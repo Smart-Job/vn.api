@@ -156,7 +156,7 @@ app:
       timeout: ${HOME_AI_TIMEOUT:25s}
       thinking-level: ${HOME_AI_THINKING_LEVEL:low}
   interview:
-    min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:15}
+    min-lead-minutes: ${APP_INTERVIEW_MIN_LEAD_MINUTES:10}
     max-schedule-days: ${APP_INTERVIEW_MAX_SCHEDULE_DAYS:60}
     join-early-minutes: ${APP_INTERVIEW_JOIN_EARLY_MINUTES:10}
     join-late-minutes: ${APP_INTERVIEW_JOIN_LATE_MINUTES:30}

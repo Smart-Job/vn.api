@@ -1801,6 +1801,40 @@
       "name": "Public - Home",
       "item": [
         {
+          "name": "Get Featured Companies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/featured?limit=8",
+              "host": ["{{baseUrl}}"],
+              "path": ["companies", "featured"],
+              "query": [{"key": "limit", "value": "8"}]
+            },
+            "description": "Verified companies with open jobs, ordered by current subscription priority then open post count.",
+            "auth": {"type": "noauth"}
+          }
+        },
+        {
+          "name": "Search Companies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/companies/search?keyword=&page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["companies", "search"],
+              "query": [
+                {"key": "keyword", "value": ""},
+                {"key": "page", "value": "0"},
+                {"key": "size", "value": "20"}
+              ]
+            },
+            "description": "Search verified companies by name or trade name. Empty keyword lists all public companies.",
+            "auth": {"type": "noauth"}
+          }
+        },
+        {
           "name": "Get Home Summary",
           "request": {
             "method": "GET",

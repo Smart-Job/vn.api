@@ -162,7 +162,9 @@ class EmployerInterviewServiceTest {
                 .thenReturn(Optional.of(InterviewFixtures.application(ApplicationStatus.REVIEWING)));
         Instant later = Instant.now().plus(2, ChronoUnit.DAYS);
 
-        assertError(ErrorMessage.INTERVIEW_TIME_INVALID, () -> service.create(15L, onsite(Instant.now().plusSeconds(60))));
+        assertError(ErrorMessage.INTERVIEW_TIME_INVALID, () -> service.create(15L, onsite(Instant.now().plus(9, ChronoUnit.MINUTES))));
+        assertEquals(InterviewStatus.SCHEDULED,
+                service.create(15L, onsite(Instant.now().plus(11, ChronoUnit.MINUTES))).getStatus());
         assertError(ErrorMessage.INTERVIEW_TIME_INVALID, () -> service.create(15L, onsite(Instant.now().plus(61, ChronoUnit.DAYS))));
         InterviewRequest noLocation = onsite(later);
         noLocation.setAddress(null);

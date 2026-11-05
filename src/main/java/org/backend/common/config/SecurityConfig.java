@@ -60,6 +60,8 @@ public class SecurityConfig {
                                 "/api/v1/lookups/**",
                                 "/api/v1/posts/*",
                                 "/api/v1/posts/*/similar",
+                                "/api/v1/companies/featured",
+                                "/api/v1/companies/search",
                                 "/api/v1/companies/*",
                                 "/api/v1/companies/*/posts",
                                 "/api/v1/home",
@@ -69,6 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/files/*/download",
                                 "/api/v1/webhooks/vnpay/ipn",
                                 "/api/v1/payments/vnpay/return",
+                                "/resume-template-previews/**",
                                 "/resume-test/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",

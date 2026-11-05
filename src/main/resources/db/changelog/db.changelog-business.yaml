@@ -79,3 +79,9 @@ databaseChangeLog:
       file: db/changelog/changes/0041-resume-source.yaml
   - include:
       file: db/changelog/changes/0042-user-profile.yaml
+  - include:
+      file: db/changelog/changes/0044-resume-template-refresh.yaml
+  - include:
+      file: db/changelog/changes/0045-reference-resume-templates.yaml
+  - include:
+      file: db/changelog/changes/0046-distinct-resume-layouts.yaml

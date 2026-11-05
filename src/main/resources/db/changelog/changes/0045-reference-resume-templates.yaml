@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0045-reference-resume-templates
+      author: smart-job
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/0045-reference-resume-templates.sql
+            splitStatements: false

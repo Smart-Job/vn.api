@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0046-distinct-resume-layouts
+      author: smart-job
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/0046-distinct-resume-layouts.sql
+            splitStatements: false

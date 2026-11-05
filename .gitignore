@@ -76,6 +76,7 @@ application-*.local.yml
 *.temp
 tmp/
 temp/
+/tmp-cv-previews/
 
 ### OS ###
 .DS_Store

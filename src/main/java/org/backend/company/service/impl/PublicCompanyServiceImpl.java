@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.company.dto.response.PublicCompanyResponse;
+import org.backend.company.dto.response.PublicCompanyCardResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
+import org.backend.company.repository.PublicCompanyQueryRepository;
 import org.backend.company.service.PublicCompanyService;
 import org.backend.post.dto.request.PublicPostFilterRequest;
 import org.backend.post.dto.response.EmployerPostResponse;
@@ -15,11 +17,14 @@ import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.service.EmployerPostService;
 import org.backend.post.service.PostPublicationPolicy;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.Clock;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +32,23 @@ public class PublicCompanyServiceImpl implements PublicCompanyService {
     private final CompanyRepository companies;
     private final EmployerPostRepository posts;
     private final EmployerPostService postService;
+    private final PublicCompanyQueryRepository companyQueries;
+    private final Clock clock;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PublicCompanyCardResponse> featured(Integer limit) {
+        int safeLimit = limit == null ? 8 : Math.min(Math.max(limit, 1), 20);
+        return companyQueries.featured(safeLimit, clock.instant());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PublicCompanyCardResponse> search(String keyword, Integer page, Integer size) {
+        int safePage = page == null || page < 0 ? 0 : page;
+        int safeSize = size == null || size < 1 ? 20 : Math.min(size, 100);
+        return companyQueries.search(keyword, PageRequest.of(safePage, safeSize), clock.instant());
+    }
 
     @Override
     @Transactional(readOnly = true)

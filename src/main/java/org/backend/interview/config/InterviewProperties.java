@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit;
 @ConfigurationProperties(prefix = "app.interview")
 public class InterviewProperties {
 
-    private int minLeadMinutes = 15;
+    private int minLeadMinutes = 10;
 
     private int maxScheduleDays = 60;
 

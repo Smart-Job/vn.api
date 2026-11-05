@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.company.dto.response.PublicCompanyResponse;
+import org.backend.company.dto.response.PublicCompanyCardResponse;
 import org.backend.company.service.PublicCompanyService;
 import org.backend.post.dto.response.EmployerPostResponse;
 import org.springframework.data.domain.Page;
@@ -15,12 +16,31 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/companies")
 @Tag(name = "[Public] [Company] APIs", description = "Public company pages")
 public class PublicCompanyController {
     private final PublicCompanyService publicCompanyService;
+
+    @Operation(summary = "Featured hiring companies", description = "Verified companies with open jobs, ordered by current plan priority then open job count. Default 8, maximum 20.")
+    @GetMapping("/featured")
+    public ResponseEntity<ApiResponse<List<PublicCompanyCardResponse>>> featured(
+            @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok(ApiResponse.success(publicCompanyService.featured(limit), "PUBLIC_COMPANY_LIST_SUCCESS"));
+    }
+
+    @Operation(summary = "Search companies", description = "Verified companies matching registered or trade name, ordered by current plan priority then open job count. Default page 0, size 20, maximum size 100.")
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<Page<PublicCompanyCardResponse>>> search(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResponseEntity.ok(ApiResponse.success(publicCompanyService.search(keyword, page, size),
+                "PUBLIC_COMPANY_LIST_SUCCESS"));
+    }
 
     @Operation(summary = "Get public company page", description = "Verified company profile and number of open jobs")
     @GetMapping("/{id}")
