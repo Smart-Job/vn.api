@@ -14,6 +14,7 @@ public class AgentProperties {
     /** Số lượt gọi model tối đa ở bước chọn hàm, chặn vòng lặp gọi hàm không dừng. */
     private int maxSteps = 4;
 
+
     /** minimal / low / medium / high cho bước chọn hàm; để trống thì dùng mặc định của model. */
     private String thinkingLevel = "low";
 

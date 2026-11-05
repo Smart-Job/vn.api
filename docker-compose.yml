@@ -1,0 +1,64 @@
+# BACKEND Smart Job. Một dịch vụ duy nhất: Spring Boot chạy từ image smart-job-api.
+#
+# Thay cho lệnh:
+#   docker run -d --name smart-job-api --network host --restart unless-stopped -m 1g \
+#     -e JAVA_TOOL_OPTIONS="-Xmx512m -XX:+UseSerialGC" -e CACHE_REDIS_PASSWORD="..." \
+#     -v /home/phh/Docker/BE/uploads:/var/smart-job/uploads smart-job-api:latest
+#
+# PostgreSQL, Redis, Core AI KHÔNG nằm trong tệp này — chúng chạy sẵn ở nơi khác.
+#
+# CẤU HÌNH: tệp .env đặt CẠNH tệp này (không có trong git). Tạo từ mẫu đủ biến:
+#   cp .env.example .env    # rồi điền DB, JWT, Redis, mail, VNPay, LLM_API_KEY...
+# Tệp này vừa được COPY vào image lúc build (Dockerfile), vừa nạp vào container
+# lúc chạy qua env_file — sửa .env rồi `docker compose up -d` là có hiệu lực,
+# không cần build lại. Biến ở `environment:` đè lên giá trị cùng tên trong .env.
+#
+# Cách dùng:
+#   docker compose up -d            # dùng image có sẵn (đã docker load)
+#   docker compose up -d --build    # dựng lại image từ mã nguồn rồi chạy
+#
+# Không khai `version:`: Compose v2 bỏ khoá đó và sẽ cảnh báo nếu còn.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: smart-job-api:latest
+    container_name: smart-job-api
+    restart: unless-stopped
+
+    # Dùng thẳng mạng của máy host: app nghe cổng SERVER_PORT trên host, nên
+    # KHÔNG khai `ports:` (Compose bỏ qua ports khi network_mode là host).
+    network_mode: host
+
+    # Toàn bộ cấu hình app: DB, JWT, Redis (CACHE_REDIS_*), mail, VNPay, LLM...
+    # Thiếu tệp thì `docker compose up` báo lỗi ngay. Cổng app nghe là SERVER_PORT trong đây.
+    env_file: .env
+
+    environment:
+      # Heap nhỏ hơn hẳn mem_limit: phần còn lại cho metaspace, thread stack,
+      # bộ đệm của JVM. SerialGC tốn ít bộ nhớ nhất, hợp máy 1 container nhỏ.
+      JAVA_TOOL_OPTIONS: "-Xmx512m -XX:+UseSerialGC"
+      # Mật khẩu Redis ghi thẳng ở đây; đè lên giá trị cùng tên nếu .env có.
+      CACHE_REDIS_PASSWORD: "123"
+
+    volumes:
+      # File người dùng tải lên (CV, logo, video). Đường dẫn tuyệt đối, cố định trên
+      # server, để giữ file cũ dù tệp này chạy từ thư mục deploy nào.
+      - /home/phh/Docker/BE/uploads:/var/smart-job/uploads
+
+    mem_limit: 1g
+
+    healthcheck:
+      # Không dùng curl/wget: image eclipse-temurin không chắc có sẵn. bash có sẵn
+      # (Ubuntu) nên gọi HTTP qua /dev/tcp. 127.0.0.1 chứ không phải localhost,
+      # tránh phân giải ra ::1. $$ để Compose không thay biến, shell trong
+      # container mới đọc SERVER_PORT (từ env_file; không có thì 8080 như app).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$${SERVER_PORT:-8080} && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Spring Boot + Liquibase trên máy yếu khởi động lâu; trong khoảng này
+      # healthcheck lỗi không bị tính.
+      start_period: 120s
