@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0050-uploaded-resume-without-template
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE resumes ALTER COLUMN template_revision_id DROP NOT NULL;
+              UPDATE resumes SET template_revision_id = NULL WHERE resume_source = 'UPLOADED';
+            splitStatements: true

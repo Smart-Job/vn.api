@@ -88,18 +88,14 @@ public class ResumeServiceImpl implements ResumeService {
         requireCapacity(currentUserId());
     }
 
-    /**
-     * html stays null until the editor saves a rendered version. Application snapshots can render the
-     * immutable template revision together with the parsed profile and sections in the meantime.
-     */
+    /** The original file is the displayable CV; parsed fields only support search and matching. */
     @Override
     @Transactional
     public ResumeDetailResponse createFromDraft(String title, ResumeDraft draft, MultipartFile sourceFile) {
         User user = lockCurrentUser();
         requireCapacity(user.getId());
-        ResumeTemplateRevision revision = selectableRevision(null);
         CommonFile source = fileService.uploadFile(sourceFile, FileType.RESUME_SOURCE.getType());
-        return saveDraft(user, title, draft, revision, ResumeSource.UPLOADED, source.getId());
+        return saveDraft(user, title, draft, null, ResumeSource.UPLOADED, source.getId());
     }
 
     /** Checked before the Gemini call of the assistant so a full account or a bad template does not spend one. */
@@ -147,6 +143,9 @@ public class ResumeServiceImpl implements ResumeService {
     @Transactional
     public ResumeDetailResponse update(Long id, UpdateResumeRequest request) {
         Resume resume = ownedForUpdate(id);
+        if (resume.getResumeSource() == ResumeSource.UPLOADED) {
+            throw new BadRequestException(ErrorMessage.RESUME_UPLOADED_READ_ONLY);
+        }
         writeContent(resume, request);
         return detail(resume);
     }
@@ -189,9 +188,12 @@ public class ResumeServiceImpl implements ResumeService {
     @Transactional
     public ResumeDetailResponse duplicate(Long id, DuplicateResumeRequest request) {
         User user = lockCurrentUser();
-        requireCapacity(user.getId());
         Resume source = resumeRepository.findByIdAndUser_Id(id, user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_NOT_FOUND));
+        if (source.getResumeSource() == ResumeSource.UPLOADED) {
+            throw new BadRequestException(ErrorMessage.RESUME_UPLOADED_READ_ONLY);
+        }
+        requireCapacity(user.getId());
         String title = request == null || request.getTitle() == null || request.getTitle().isBlank()
                 ? source.getTitle() + " (bản sao)" : request.getTitle().trim();
         if (title.length() > 150) throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
@@ -217,7 +219,7 @@ public class ResumeServiceImpl implements ResumeService {
     @Override
     public ResumeContentResponse renderSnapshot(String snapshot) {
         ResumeSnapshot data = readSnapshot(snapshot);
-        ResumeTemplateRevision revision = data.getHtml() != null ? null
+        ResumeTemplateRevision revision = data.getResumeSource() == ResumeSource.UPLOADED || data.getHtml() != null ? null
                 : revisionRepository.findById(data.getTemplateRevisionId())
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
         CommonFile source = sourceFile(data);
@@ -320,6 +322,10 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     private ResumeContentResponse content(ResumeSnapshot snapshot, ResumeTemplateRevision revision) {
+        if (snapshot.getResumeSource() == ResumeSource.UPLOADED) {
+            return ResumeContentResponse.from(snapshot, null, List.of()).toBuilder()
+                    .templateRevisionId(null).html(null).build();
+        }
         String html = snapshot.getHtml() == null ? revision.getTemplateHtml() : snapshot.getHtml();
         List<ResumeSectionResponse> sections = ResumeHtmlInspector.sectionCodes(html).stream()
                 .map(ResumeSectionCode::find).flatMap(java.util.Optional::stream)

@@ -50,8 +50,8 @@ public class Resume extends SoftDeleteEntity {
     @Column(name = "resume_source", nullable = false, length = 16)
     private ResumeSource resumeSource = ResumeSource.BUILDER;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "template_revision_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_revision_id")
     private ResumeTemplateRevision templateRevision;
 
     @Column(columnDefinition = "TEXT")

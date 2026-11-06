@@ -741,7 +741,7 @@ Không chặn: đơn chụp nội dung CV tại thời điểm bấm nộp, kể
 
 ### KB-05 — CV chưa lưu HTML
 
-CV mới tạo/import (`html = null`) vẫn xuất hiện trong danh sách `resumes` của eligibility và có thể được nộp. Đơn chụp profile, các mục CV và revision template; khi xem đơn, BE trả `templateHtml` để render. `NO_READY_RESUME` chỉ còn nghĩa là ứng viên không có CV nào, giữ mã response cũ để FE tương thích.
+CV mới tạo/import (`html = null`) vẫn xuất hiện trong danh sách `resumes` của eligibility và có thể được nộp. Với CV builder, đơn chụp profile, các mục và revision template; khi xem đơn, BE trả `templateHtml` nếu chưa có HTML riêng. Với CV upload, BE trả file gốc qua `sourceFile` và không trả HTML. `NO_READY_RESUME` chỉ còn nghĩa là ứng viên không có CV nào, giữ mã response cũ để FE tương thích.
 
 ### KB-06 — Sửa CV sau khi nộp
 

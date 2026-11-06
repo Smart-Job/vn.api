@@ -42,8 +42,9 @@ public class ResumeSnapshot {
     public static ResumeSnapshot of(Resume resume, ResumeChildrenDto children) {
         return ResumeSnapshot.builder()
                 .schemaVersion(SCHEMA_VERSION)
-                .templateRevisionId(resume.getTemplateRevision().getId())
-                .html(resume.getHtml())
+                .templateRevisionId(resume.getResumeSource() == ResumeSource.UPLOADED
+                        || resume.getTemplateRevision() == null ? null : resume.getTemplateRevision().getId())
+                .html(resume.getResumeSource() == ResumeSource.UPLOADED ? null : resume.getHtml())
                 .resumeSource(resume.getResumeSource())
                 .sourceFileId(resume.getSourceFileId())
                 .profile(new ResumeProfileDto(resume.getFullName(), resume.getHeadline(),

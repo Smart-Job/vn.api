@@ -7,7 +7,7 @@
 1. Lấy chi tiết đơn như hiện tại: `GET /api/v1/employer/applications/{applicationId}`.
 2. Lấy đúng CV đã nộp: `GET /api/v1/employer/applications/{applicationId}/resume`. Đọc `data.resumeSource` và `data.sourceFile` trong wrapper `ApiResponse`.
 3. Nếu `resumeSource === "UPLOADED"` và `sourceFile?.filePath` có giá trị, tải tệp gốc qua `sourceFile.filePath` bằng HTTP client có Bearer token. Dùng khung xem PDF hiện có; với DOCX, dùng khung xem hỗ trợ DOCX hoặc cho tải xuống.
-4. Các trường hợp còn lại tiếp tục dựng CV từ `html`/`templateHtml` và dữ liệu các mục như hiện tại. Đơn đã nộp trước thay đổi này không có thông tin tệp gốc nên đi theo nhánh HTML.
+4. Với `resumeSource === "BUILDER"`, tiếp tục dựng CV từ `html`/`templateHtml` và dữ liệu các mục. Nếu CV upload thiếu tệp, báo không mở được CV.
 
 Ví dụ phần dữ liệu của `GET .../resume` khi đơn dùng CV tải lên:
 
@@ -22,7 +22,7 @@ Ví dụ phần dữ liệu của `GET .../resume` khi đơn dùng CV tải lên
       "filePath": "https://api.example.com/api/v1/employer/applications/31/resume/source-file",
       "key": "resume-source/CV-Nguyen-Van-A.pdf"
     },
-    "html": "<div class=\"cv-page\">...</div>",
+    "html": null,
     "templateHtml": null
   }
 }
@@ -54,8 +54,8 @@ Không đặt `sourceFile.filePath` trực tiếp vào `iframe src` nếu trình
 
 | Trường hợp | Cách xử lý ở FE |
 | --- | --- |
-| `resumeSource` vắng mặt/`BUILDER`, hoặc `sourceFile` là `null` | Dựng CV từ HTML như trước. |
-| Tải `source-file` trả `404` | Tệp không còn hoặc đơn không thuộc nhà tuyển dụng này; không thử URL tệp chung. Nếu đã lấy được nội dung CV, cho xem bản HTML và báo không mở được tệp gốc. |
+| `resumeSource` vắng mặt/`BUILDER` | Dựng CV từ HTML như trước. |
+| `resumeSource = UPLOADED` nhưng `sourceFile` là `null`, hoặc tải `source-file` trả `404` | Báo không mở được tệp CV; không thử URL tệp chung. |
 | Trả `401` | Chạy luồng làm mới phiên/đăng nhập của app. |
 
 Tệp CV nguồn hiện chỉ chủ tệp tải được qua `/api/v1/files/{id}/download`. Nhà tuyển dụng phải dùng endpoint theo đơn. Trước khi ứng viên nộp CV tải lên, màn nộp đơn cần nói rõ: **“Tệp CV gốc sẽ được chia sẻ với nhà tuyển dụng của tin này khi bạn nộp đơn.”**

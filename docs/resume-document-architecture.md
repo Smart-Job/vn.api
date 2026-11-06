@@ -2,7 +2,7 @@
 
 ## Quyết định chính
 
-- FE builder của admin tạo HTML template. FE editor của ứng viên tạo HTML hoàn chỉnh của CV. BE lưu nguyên chuỗi HTML FE gửi, không lọc hay dựng lại.
+- FE builder của admin tạo HTML template. FE editor của ứng viên tạo HTML hoàn chỉnh cho CV `BUILDER`. CV `UPLOADED` hiển thị từ file gốc và không dùng HTML.
 - FE gửi **cả HTML và dữ liệu theo trường** trong cùng request lưu. BE lưu dữ liệu theo trường để dùng cho các tính năng sau này; HTML là snapshot để xem/in và mở lại editor.
 - Admin tạo và publish template/revision. Đầu mục CV là danh sách **cố định trong `ResumeSectionCode`**, không có entity hay API admin tạo/sửa/tắt đầu mục.
 - Ứng viên có tối đa 10 CV chưa xóa. CV chỉ giữ nội dung hiện tại: mỗi lần lưu ghi đè, không giữ lịch sử và không có số version. Khi ứng tuyển, đơn chụp lại toàn bộ nội dung CV vào cột `applications.resume_snapshot` (JSONB) để nội dung đã nộp không đổi khi CV được sửa.
@@ -47,7 +47,7 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 1. Admin publish template. BE kiểm tra cấu trúc tối thiểu, mã đầu mục thuộc enum và thumbnail; lưu nguyên `templateHtml`.
 2. Ứng viên tạo CV với revision đang publish. BE tạo CV có `html = null`, profile mặc định từ tài khoản và trả `templateHtml` để FE mở editor.
 3. FE lưu `html` cùng profile và danh sách dữ liệu. BE kiểm tra quyền sở hữu, template revision, marker đầu mục, giới hạn dữ liệu và avatar; ghi đè nội dung, xóa rồi tạo lại các dòng con trong một transaction.
-4. Khi mở CV, FE dùng HTML của CV làm bố cục và dữ liệu theo trường làm nội dung chuẩn. Với CV chưa lưu lần nào, FE dùng `templateHtml`.
+4. Khi mở CV `BUILDER`, FE dùng HTML của CV làm bố cục và dữ liệu theo trường làm nội dung chuẩn. Với CV builder chưa lưu lần nào, FE dùng `templateHtml`. Với CV `UPLOADED`, FE mở `sourceFile` và không mở editor.
 5. Nhân bản tạo CV khác bằng cách sao chép HTML, profile và các dòng dữ liệu của CV hiện tại.
 6. Khi ứng tuyển, đơn lưu `resume_snapshot`; HR xem đúng nội dung đã nộp kể cả khi CV gốc bị sửa hoặc xóa.
 

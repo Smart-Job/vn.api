@@ -15,12 +15,13 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
 
     @Query("""
             SELECT r FROM Resume r
-            JOIN r.templateRevision revision
-            JOIN revision.template template
+            LEFT JOIN r.templateRevision revision
+            LEFT JOIN revision.template template
             WHERE r.user.id = :userId
               AND (:keyword IS NULL OR LOWER(r.title) LIKE CONCAT('%', CAST(:keyword AS String), '%'))
               AND (:primary IS NULL OR r.primary = :primary)
-              AND (:templateCode IS NULL OR template.code = :templateCode)
+              AND (:templateCode IS NULL OR (r.resumeSource = org.backend.resume.enums.ResumeSource.BUILDER
+                   AND template.code = :templateCode))
             """)
     Page<Resume> searchOwned(@Param("userId") Long userId,
                              @Param("keyword") String keyword,

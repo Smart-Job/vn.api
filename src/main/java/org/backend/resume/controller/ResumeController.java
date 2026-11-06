@@ -29,7 +29,7 @@ public class ResumeController {
         return ResponseEntity.ok(ApiResponse.success(service.search(request), "RESUME_LIST_SUCCESS"));
     }
 
-    /** Creates a resume from an uploaded CV (PDF/DOCX) read by AI, keeping the file; html stays null until saved. */
+    /** Keeps the uploaded CV as its displayable file; AI-extracted fields support search and matching. */
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ResumeDetailResponse>> importFile(@RequestPart("file") MultipartFile file) {
         return ResponseEntity.ok(ApiResponse.success(importService.importFile(file), "RESUME_IMPORT_SUCCESS"));

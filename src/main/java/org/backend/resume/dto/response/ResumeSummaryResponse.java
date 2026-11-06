@@ -23,7 +23,8 @@ public class ResumeSummaryResponse {
     public static ResumeSummaryResponse from(Resume resume) {
         return ResumeSummaryResponse.builder()
                 .id(resume.getId()).title(resume.getTitle()).primary(resume.isPrimary())
-                .templateCode(resume.getTemplateRevision().getTemplate().getCode())
+                .templateCode(resume.getResumeSource() == ResumeSource.UPLOADED ? null
+                        : resume.getTemplateRevision().getTemplate().getCode())
                 .resumeSource(resume.getResumeSource())
                 .avatarFileId(resume.getAvatarFileId())
                 .avatarUrl(FileUrlResolver.forFileId(resume.getAvatarFileId()))

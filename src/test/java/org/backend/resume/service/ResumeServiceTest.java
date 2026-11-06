@@ -54,18 +54,15 @@ class ResumeServiceTest {
 
     @Test
     void searchUsesCurrentUserAndRequestFilters() {
-        ResumeTemplate template = ResumeTemplate.builder().code("basic").build();
-        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().template(template).build();
-        Resume resume = Resume.builder().id(9L).title("CV Backend").templateRevision(revision)
+        Resume resume = Resume.builder().id(9L).title("CV Backend")
                 .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).avatarFileId(80L).build();
         ResumeFilterRequest filter = new ResumeFilterRequest();
         filter.setKeyword(" Backend ");
         filter.setPrimary(true);
-        filter.setTemplateCode(" BASIC ");
         filter.setPage(1);
         filter.setSize(2);
         when(users.getCurrentUserLogin()).thenReturn(user);
-        when(resumes.searchOwned(eq(7L), eq("backend"), eq(true), eq("basic"), any(Pageable.class)))
+        when(resumes.searchOwned(eq(7L), eq("backend"), eq(true), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(resume), PageRequest.of(1, 2), 3));
 
         var result = service.search(filter);
@@ -74,6 +71,7 @@ class ResumeServiceTest {
         assertEquals(1, result.getPage());
         assertEquals("CV Backend", result.getItems().getFirst().getTitle());
         assertEquals(ResumeSource.UPLOADED, result.getItems().getFirst().getResumeSource());
+        assertNull(result.getItems().getFirst().getTemplateCode());
         assertEquals(80L, result.getItems().getFirst().getAvatarFileId());
     }
 
@@ -82,14 +80,13 @@ class ResumeServiceTest {
         ResumeTemplate template = ResumeTemplate.builder().code("basic").active(true).build();
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).template(template).build();
         Resume resume = Resume.builder().id(9L).user(user).templateRevision(revision)
-                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).build();
+                .resumeSource(ResumeSource.BUILDER).build();
         when(users.getCurrentUserLogin()).thenReturn(user);
         when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(resume));
         when(revisions.findById(3L)).thenReturn(Optional.of(revision));
         when(children.loadAll(9L)).thenReturn(emptyChildren());
         when(fileRepository.findById(80L)).thenReturn(Optional.of(
                 CommonFile.builder().id(80L).type(FileType.RESUME_AVATAR).ownerUserId(7L).build()));
-        when(fileRepository.findById(55L)).thenReturn(Optional.of(CommonFile.builder().id(55L).build()));
 
         String html = "<main><h1>CV tùy chỉnh</h1></main>";
         String summary = "  <p onclick=\"edit()\">Tóm tắt</p>\n";
@@ -105,13 +102,28 @@ class ResumeServiceTest {
         assertEquals(summary, resume.getSummary());
         assertNotNull(resume.getLastModifiedAt());
         assertEquals(html, response.getVersion().getHtml());
-        assertEquals(ResumeSource.UPLOADED, response.getResumeSource());
+        assertEquals(ResumeSource.BUILDER, response.getResumeSource());
         assertEquals(80L, response.getAvatarFileId());
         assertEquals(80L, response.getVersion().getProfile().getAvatarFileId());
         InOrder order = inOrder(children);
         order.verify(children).deleteAll(9L);
         order.verify(children).saveAll(eq(9L), same(request));
         verify(resumes, never()).save(any());
+    }
+
+    @Test
+    void uploadedResumeCannotBeEdited() {
+        Resume resume = Resume.builder().id(9L).user(user).resumeSource(ResumeSource.UPLOADED)
+                .sourceFileId(55L).build();
+        when(users.getCurrentUserLogin()).thenReturn(user);
+        when(resumes.findOwnedForUpdate(9L, 7L)).thenReturn(Optional.of(resume));
+
+        BadRequestException error = assertThrows(BadRequestException.class,
+                () -> service.update(9L, new UpdateResumeRequest()));
+
+        assertEquals(org.backend.common.exception.ErrorMessage.RESUME_UPLOADED_READ_ONLY,
+                error.getErrorMessage());
+        verifyNoInteractions(revisions, children);
     }
 
     @Test
@@ -134,8 +146,6 @@ class ResumeServiceTest {
     @Test
     void createFromDraftSavesContentWithoutHtmlAndKeepsTheSourceFile() {
         User owner = User.builder().id(7L).fullName("Bui Duy Tung").email("tung@example.com").build();
-        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();
-        ResumeTemplate basic = ResumeTemplate.builder().code("basic").active(true).currentRevision(revision).build();
         MockMultipartFile upload = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF".getBytes());
         CommonFile stored = CommonFile.builder().id(55L).fileName("cv.pdf").build();
         ResumeDraft draft = ResumeDraft.builder()
@@ -145,7 +155,6 @@ class ResumeServiceTest {
                 .build();
         when(users.getCurrentUserLogin()).thenReturn(owner);
         when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
-        when(templates.findFirstByActiveTrueAndCurrentRevisionIsNotNullOrderByIdAsc()).thenReturn(Optional.of(basic));
         when(files.uploadFile(upload, "resume-source")).thenReturn(stored);
         when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
             Resume saved = invocation.getArgument(0);
@@ -164,25 +173,24 @@ class ResumeServiceTest {
                 && "0362605011".equals(resume.getPhone()) && "2004-02-11".equals(String.valueOf(resume.getDateOfBirth()))
                 && "BUI-DUY-TUNG-TopCV".equals(resume.getTitle()) && resume.isPrimary()));
         verify(children).saveAll(eq(12L), any(ResumeChildrenDto.class));
+        verify(resumes).save(argThat(resume -> resume.getTemplateRevision() == null));
+        verifyNoInteractions(templates, revisions);
         assertEquals(55L, response.getSourceFile().getId());
         assertEquals(ResumeSource.UPLOADED, response.getResumeSource());
         assertNull(response.getVersion().getHtml());
+        assertNull(response.getVersion().getTemplateHtml());
+        assertNull(response.getVersion().getTemplateRevisionId());
+        assertTrue(response.getVersion().getSectionDefinitions().isEmpty());
     }
 
     @Test
-    void createFromDraftUsesActiveTemplateAfterBasicIsDisabled() {
+    void createFromDraftWorksWithoutAnActiveTemplate() {
         User owner = User.builder().id(7L).fullName("Candidate").build();
-        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(14L)
-                .templateHtml("<div class='cv-page'></div>").build();
-        ResumeTemplate active = ResumeTemplate.builder().code("heritage-brown").active(true)
-                .currentRevision(revision).build();
         ResumeDraft draft = ResumeDraft.builder().profile(new ResumeProfileDto(
                 "Candidate", null, null, null, null, null, null, null, null, null)).build();
         MockMultipartFile upload = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF".getBytes());
         when(users.getCurrentUserLogin()).thenReturn(owner);
         when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
-        when(templates.findFirstByActiveTrueAndCurrentRevisionIsNotNullOrderByIdAsc())
-                .thenReturn(Optional.of(active));
         when(files.uploadFile(upload, "resume-source")).thenReturn(CommonFile.builder().id(55L).build());
         when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
             Resume saved = invocation.getArgument(0);
@@ -193,8 +201,9 @@ class ResumeServiceTest {
 
         var response = service.createFromDraft("Imported CV", draft, upload);
 
-        assertEquals(14L, response.getVersion().getTemplateRevisionId());
-        verify(resumes).save(argThat(resume -> resume.getTemplateRevision() == revision));
+        assertNull(response.getVersion().getTemplateRevisionId());
+        verify(resumes).save(argThat(resume -> resume.getTemplateRevision() == null));
+        verifyNoInteractions(templates, revisions);
     }
 
     @Test
@@ -230,7 +239,7 @@ class ResumeServiceTest {
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L).build();
         Resume source = Resume.builder().id(9L).user(user).title("CV A")
                 .templateRevision(revision).html(html).fullName("A").avatarFileId(80L)
-                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L).build();
+                .resumeSource(ResumeSource.BUILDER).build();
         ResumeChildrenDto data = new ResumeChildrenDto(
                 List.of(new ResumeLinkDto(1L, "Portfolio", "https://example.com")),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
@@ -253,6 +262,22 @@ class ResumeServiceTest {
         assertEquals(80L, response.getAvatarFileId());
         assertEquals("Portfolio", response.getVersion().getLinks().getFirst().getLabel());
         verify(children).saveAll(10L, data);
+    }
+
+    @Test
+    void uploadedResumeCannotBeDuplicatedIntoAnEditableBuilder() {
+        Resume source = Resume.builder().id(9L).user(user).resumeSource(ResumeSource.UPLOADED)
+                .sourceFileId(55L).build();
+        when(users.getCurrentUserLogin()).thenReturn(user);
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
+        when(resumes.findByIdAndUser_Id(9L, 7L)).thenReturn(Optional.of(source));
+
+        BadRequestException error = assertThrows(BadRequestException.class,
+                () -> service.duplicate(9L, null));
+
+        assertEquals(org.backend.common.exception.ErrorMessage.RESUME_UPLOADED_READ_ONLY,
+                error.getErrorMessage());
+        verify(resumes, never()).save(any());
     }
 
     @Test
@@ -294,7 +319,12 @@ class ResumeServiceTest {
         var content = service.renderSnapshot(snapshot);
         assertEquals(ResumeSource.UPLOADED, content.getResumeSource());
         assertEquals(55L, content.getSourceFile().getId());
+        assertNull(content.getHtml());
+        assertNull(content.getTemplateHtml());
+        assertNull(content.getTemplateRevisionId());
+        assertTrue(content.getSectionDefinitions().isEmpty());
         assertEquals(source, service.sourceFile(snapshot));
+        verifyNoInteractions(revisions);
     }
 
     @Test

@@ -88,7 +88,7 @@ Authorization: Bearer <accessToken>
 
 Khi nhận `RESUME_CREATED`, hiện nút dẫn tới `/cv/edit/{resumeId}`, tên CV là `action.resumeTitle`.
 
-CV này giống CV tạo từ `POST /resumes/import`: có đủ dữ liệu có cấu trúc nhưng `version.html` là `null` cho đến khi màn soạn CV lưu lần đầu. Khác ở chỗ `resumeSource` là `BUILDER` và không có `sourceFile`.
+CV này có dữ liệu có cấu trúc và `version.html = null` cho đến khi màn soạn CV lưu lần đầu. Nó có `resumeSource = BUILDER` và `version.templateHtml` để mở editor. CV từ `POST /resumes/import` có `resumeSource = UPLOADED`, xem file gốc qua `sourceFile` và không mở editor.
 
 ---
 
