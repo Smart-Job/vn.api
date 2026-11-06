@@ -74,7 +74,7 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 
 - HTML không rỗng, tối đa 1 MB UTF-8, có root/marker theo contract. BE lưu nguyên chuỗi qua kiểm tra. FE hiển thị bản xem trong iframe sandbox không `allow-scripts`, với CSP hạn chế tài nguyên ngoài.
 - Dữ liệu dòng con có giới hạn theo enum; ngày kết thúc không trước ngày bắt đầu; GPA dùng thang 4 hoặc 10; URL chỉ `http`/`https`.
-- Avatar là `RESUME_AVATAR` riêng tư và phải thuộc ứng viên. FE nhúng ảnh đã thu nhỏ vào HTML snapshot nếu cần giữ hình khi file gốc thay đổi.
+- Avatar là `RESUME_AVATAR` có thể tải bằng file API nhưng phải thuộc ứng viên khi gắn vào CV. FE nhúng ảnh đã thu nhỏ vào HTML snapshot nếu cần giữ hình khi file gốc thay đổi.
 - Mọi truy vấn CV kiểm tra `user_id`. Khi tạo/nhân bản, BE khóa user trước khi kiểm tra giới hạn 10 CV. Khi lưu, BE khóa dòng resume để hai request lưu cùng lúc chạy lần lượt; lần sau thắng.
 - Admin cần quyền `resume_template_manage`. Đầu mục cố định không cần quyền quản lý riêng.
 

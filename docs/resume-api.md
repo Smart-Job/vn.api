@@ -50,7 +50,7 @@ Toàn bộ nhóm này yêu cầu quyền `resume_template_manage`. Response `dat
 | `UpdateResumeTemplateRequest` | `name` bắt buộc; `nameEn`, `description`, `descriptionEn`; `active` tùy chọn (`null` = giữ nguyên); `templateHtml` bắt buộc; `thumbnailFileId` tùy chọn — phải gửi lại giá trị hiện tại nếu không đổi, vì `null` được hiểu là bỏ thumbnail. |
 | `UpdateResumeTemplateActiveRequest` | `active` bắt buộc (`true` hoặc `false`). |
 
-`templateHtml` là chuỗi HTML bắt buộc và được lưu nguyên bản. Backend không kiểm tra cấu trúc hoặc marker trong HTML. `thumbnailFileId`, nếu có, phải trỏ đến file ảnh hợp lệ và không phải ảnh đại diện CV riêng tư.
+`templateHtml` là chuỗi HTML bắt buộc và được lưu nguyên bản. Backend không kiểm tra cấu trúc hoặc marker trong HTML. `thumbnailFileId`, nếu có, phải trỏ đến file ảnh hợp lệ và không phải ảnh đại diện CV (`RESUME_AVATAR`).
 
 ## 3. CV của ứng viên
 
@@ -145,7 +145,7 @@ Response là CV sau khi lưu; `lastSavedAt` được cập nhật.
 
 `lastSavedAt` là thời điểm CV được sửa gần nhất, kể cả đổi tên hoặc đặt CV chính. `templateHtml` trong `ResumeContentResponse` chỉ có giá trị khi CV chưa có `html` riêng (CV vừa tạo, chưa lưu lần nào). `sectionDefinitions` chỉ là metadata suy ra từ các marker `data-section-code` đã biết, nếu HTML có marker; danh sách này không dùng để chấp nhận hoặc từ chối dữ liệu lưu.
 
-`resumeSource` có hai giá trị: `BUILDER` cho CV tạo bằng `POST /resumes` (kể cả CV nhân bản), `UPLOADED` cho CV tạo từ `POST /resumes/import`. Giá trị được giữ khi sửa nội dung/đổi tên; CV import cũ được nhận diện từ `source_file_id` trong migration. `avatarFileId` và `avatarUrl` là ảnh đại diện của CV hiện tại, hoặc `null` nếu chưa gắn ảnh. Trong chi tiết, hai trường này cũng nằm ở `version.profile.avatarFileId` và `version.avatarUrl` để editor tiếp tục dùng như trước. URL ảnh riêng tư cần quyền của chủ CV khi tải.
+`resumeSource` có hai giá trị: `BUILDER` cho CV tạo bằng `POST /resumes` (kể cả CV nhân bản), `UPLOADED` cho CV tạo từ `POST /resumes/import`. Giá trị được giữ khi sửa nội dung/đổi tên; CV import cũ được nhận diện từ `source_file_id` trong migration. `avatarFileId` và `avatarUrl` là ảnh đại diện của CV hiện tại, hoặc `null` nếu chưa gắn ảnh. Trong chi tiết, hai trường này cũng nằm ở `version.profile.avatarFileId` và `version.avatarUrl` để editor tiếp tục dùng như trước. URL ảnh tải được mà không cần đăng nhập.
 
 `resumeSource` của CV cho biết cách CV được tạo. Trường cùng tên trong đơn ứng tuyển cho biết dạng CV đã nộp; CV import dù chưa lưu trong editor vẫn được nộp theo luồng `BUILDER` của đơn.
 
@@ -181,7 +181,7 @@ Luồng phía backend:
 2. Kiểm tra file: chỉ `.pdf`/`.docx` thật (đọc byte đầu file), tối đa 5MB.
 3. Lấy text: PDF đọc ngay trong backend bằng PDFBox; DOCX qua core-ai `file/read`. PDF không đi qua core-ai vì core-ai làm rơi một số dòng của CV xuất từ TopCV.
 4. Gemini trích xuất JSON, backend chuẩn hóa theo luật lưu CV. Bước này mất khoảng 8–30 giây; FE nên hiện trạng thái “Đang đọc CV…”.
-5. Trong một transaction ngắn: lưu file gốc (loại `resume-source`, riêng tư), tạo CV với template `basic`, tên CV là tên file bỏ đuôi, đổ nội dung đã đọc, `html = null`.
+5. Trong một transaction ngắn: lưu file gốc (loại `resume-source`, có thể tải bằng file API), tạo CV với template `basic`, tên CV là tên file bỏ đuôi, đổ nội dung đã đọc, `html = null`.
 
 Luồng FE:
 
@@ -233,7 +233,7 @@ file=<BUI-DUY-TUNG-TopCV.vn-301026.231511.pdf>
 }
 ```
 
-`sourceFile` có ở mọi `ResumeDetailResponse` (tạo, xem, lưu, đổi tên…) của CV import; CV tạo bằng `POST /resumes` hoặc nhân bản có `sourceFile = null`. File gốc chỉ chủ sở hữu tải được; người khác (kể cả admin) nhận `404`.
+`sourceFile` có ở mọi `ResumeDetailResponse` (tạo, xem, lưu, đổi tên…) của CV import; CV tạo bằng `POST /resumes` hoặc nhân bản có `sourceFile = null`. URL tải file gốc có thể truy cập mà không cần đăng nhập.
 
 CV import không tự tách ảnh đại diện từ PDF/DOCX, nên avatar ban đầu là `null`. Muốn thêm ảnh, FE upload `type=resume-avatar` rồi gửi id qua `profile.avatarFileId` khi lưu CV.
 
@@ -248,8 +248,8 @@ Các API này thuộc module `file`, nhưng frontend CV dùng để lấy `avata
 | Method | Endpoint | Tác dụng |
 | --- | --- | --- |
 | `POST` | `/files/upload` | Upload `multipart/form-data` gồm part `file` và `type`. Với avatar CV, gửi `type=resume-avatar` (JPG/PNG), rồi dùng `data.id` trong `profile.avatarFileId`. Với ảnh thumbnail template, admin upload ảnh phù hợp và dùng `data.id` trong `thumbnailFileId`. |
-| `GET` | `/files/{id}` | Đọc metadata của file. Avatar CV và file CV gốc (`resume-source`) riêng tư chỉ chủ sở hữu đọc được. |
-| `GET` | `/files/{id}/download` | Xem/tải nội dung file; avatar CV và file CV gốc (`resume-source`, lấy id từ `sourceFile.id` của CV import) chỉ chủ sở hữu truy cập được. |
+| `GET` | `/files/{id}` | Đọc metadata của file; endpoint yêu cầu đăng nhập, nhưng avatar CV và file CV gốc (`resume-source`) không giới hạn theo chủ sở hữu. URL tải file của hai loại này có thể dùng mà không cần đăng nhập. |
+| `GET` | `/files/{id}/download` | Xem/tải nội dung file; avatar CV và file CV gốc (`resume-source`, lấy id từ `sourceFile.id` của CV import) có thể truy cập mà không cần đăng nhập. |
 
 ## 5. Lỗi thường gặp
 

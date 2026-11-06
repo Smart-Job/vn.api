@@ -103,14 +103,19 @@ public class ApplicationAiScorer {
             log.info("Started application AI assessment for {}", applicationId);
             input = transaction().execute(tx -> prepare(applicationId, workerToken));
             if (input == null) {
+                log.warn("Application AI assessment {} could not prepare its current application or assessment", applicationId);
                 failClaimed(applicationId, workerToken);
                 return;
             }
             if (input.body() == null) {
+                log.warn("Application AI assessment {} has an unreadable CV or post", applicationId);
                 finish(applicationId, input, ApplicationAiStatus.FAILED, null, null, null);
                 return;
             }
             if (!properties.isEnabled() || !llmProperties.isConfigured()) {
+                log.warn("Application AI assessment {} unavailable: enabled={}, LLM base URL present={}, LLM API key present={}",
+                        applicationId, properties.isEnabled(), StringUtils.hasText(llmProperties.getBaseUrl()),
+                        StringUtils.hasText(llmProperties.getApiKey()));
                 finish(applicationId, input, ApplicationAiStatus.UNAVAILABLE, null, null, null);
                 return;
             }
@@ -185,21 +190,20 @@ public class ApplicationAiScorer {
         if (assessment == null || assessment.getStatus() != ApplicationAiStatus.PENDING
                 || !workerToken.equals(assessment.getRequestId())) return null;
         String snapshotJson = application.getResumeSnapshot();
-        String snapshotHash = hash(snapshotJson);
-        if (!snapshotHash.equals(assessment.getResumeHash())) return null;
+        // PostgreSQL JSONB can reorder a submitted snapshot; requestId guards against resume changes.
         try {
             ResumeSnapshot snapshot = mapper.readValue(snapshotJson, ResumeSnapshot.class);
             ObjectNode body = mapper.createObjectNode();
             ApplicationAiCvDocument.Document cv = ApplicationAiCvDocument.from(snapshot, mapper);
             body.set("candidate", cv.candidate());
             body.set("post", postFacts(application.getPost()));
-            return new Input(snapshotHash, assessment.getRequestId(), body, cv.refs());
+            return new Input(assessment.getResumeHash(), assessment.getRequestId(), body, cv.refs());
         } catch (JsonProcessingException exception) {
             log.warn("Cannot read submitted resume snapshot for {}", applicationId, exception);
-            return new Input(snapshotHash, assessment.getRequestId(), null, List.of());
+            return new Input(assessment.getResumeHash(), assessment.getRequestId(), null, List.of());
         } catch (RuntimeException exception) {
             log.warn("Cannot prepare application AI assessment for {}", applicationId, exception);
-            return new Input(snapshotHash, assessment.getRequestId(), null, List.of());
+            return new Input(assessment.getResumeHash(), assessment.getRequestId(), null, List.of());
         }
     }
 

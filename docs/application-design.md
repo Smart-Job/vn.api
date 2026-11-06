@@ -282,7 +282,7 @@ Chi tiết đơn không báo CV gốc đã đổi sau khi nộp; FE hiện nút 
 | BR-28 | NTD sửa nội dung tin sau khi có đơn: cho phép; đơn hiển thị nội dung tin hiện tại (không snapshot tin) |
 | BR-29 | Tin đã có đơn không xóa được (P-02) |
 | BR-30 | Ứng viên xóa CV gốc: cho phép; đơn vẫn xem được CV đã nộp (P-03) |
-| BR-31 | Ảnh đại diện trong CV là `RESUME_AVATAR` riêng tư — NTD không tải được bằng file API. FE editor **phải nhúng ảnh** (data URI đã thu nhỏ) vào HTML khi lưu version, đúng như `resume-document-architecture.md` |
+| BR-31 | Ảnh đại diện trong CV là `RESUME_AVATAR` có thể tải bằng file API. FE editor **phải nhúng ảnh** (data URI đã thu nhỏ) vào HTML khi lưu version để snapshot không phụ thuộc file gốc, đúng như `resume-document-architecture.md` |
 
 ---
 

@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -124,16 +123,6 @@ class AdminFileAccessTest {
         assertPrivateRoutesDenied();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"resume_admin_read", "application_admin_read"})
-    void retiredPermissionsCannotReadForeignAvatarOrResolveItsUrl(String permission) throws Exception {
-        resumeAvatar();
-        grant(permission);
-        assertPrivateRoutesDenied();
-        mvc.perform(get("/api/v1/files/images/{name}", file.getFileName())).andExpect(status().isNotFound());
-        verifyNoInteractions(references);
-    }
-
     @Test
     void unrelatedUserReadPermissionDoesNotGrantDocumentAccess() throws Exception {
         companyDocument();
@@ -152,7 +141,7 @@ class AdminFileAccessTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = FileType.class, names = {"DOCUMENT", "BUSINESS_REGISTRATION", "RESUME_AVATAR", "RESUME_VIDEO", "FAQ"})
+    @EnumSource(value = FileType.class, names = {"DOCUMENT", "BUSINESS_REGISTRATION", "RESUME_VIDEO", "FAQ"})
     void adminCanReadOwnUploadedPrivateFilesWithoutBusinessPermission(FileType type) throws Exception {
         file.setType(type);
         file.setOwnerUserId(actor.getId());
@@ -214,6 +203,21 @@ class AdminFileAccessTest {
         verifyNoInteractions(users, references);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = FileType.class, names = {"RESUME_AVATAR", "RESUME_SOURCE"})
+    void resumeFilesAreAvailableWithoutLogin(FileType type) throws Exception {
+        file.setType(type);
+        file.setContentType(type == FileType.RESUME_AVATAR ? "image/png" : "application/pdf");
+        actor = null;
+
+        assertPrivateRoutesAllowed();
+        if (type == FileType.RESUME_AVATAR) {
+            mvc.perform(get("/api/v1/files/images/{name}", file.getFileName()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.filePath").isNotEmpty());
+        }
+        verifyNoInteractions(users, references);
+    }
+
     @Test
     void anonymousPrivateDownloadStillRequiresAuthentication() throws Exception {
         actor = null;
@@ -232,16 +236,6 @@ class AdminFileAccessTest {
         verifyNoInteractions(references);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = UserRole.class, names = {"EMPLOYER", "JOB_SEEKER"})
-    void nonAdminStillCannotDownloadAnotherOwnersResumeAvatar(UserRole role) throws Exception {
-        actor.setRole(role);
-        resumeAvatar();
-
-        assertPrivateRoutesDenied();
-        verifyNoInteractions(references);
-    }
-
     @Test
     void inactiveOrUnverifiedAdminCannotReadPrivateFileEvenWhenOwner() {
         file.setOwnerUserId(actor.getId());
@@ -256,11 +250,6 @@ class AdminFileAccessTest {
 
     private void companyDocument() {
         file.setType(FileType.BUSINESS_REGISTRATION);
-    }
-
-    private void resumeAvatar() {
-        file.setType(FileType.RESUME_AVATAR);
-        file.setContentType("image/png");
     }
 
     private void grant(String... names) {

@@ -10,7 +10,7 @@ public enum FileType {
     FAQ("faq"),
     RESUME_VIDEO("resume-video"),
     RESUME_AVATAR("resume-avatar"),
-    /** Original CV file of an imported resume; private to its owner like RESUME_AVATAR. */
+    /** Original CV file of an imported resume. */
     RESUME_SOURCE("resume-source"),
     COMPANY_LOGO("company-logo"),
     COMPANY_COVER("company-cover"),
@@ -54,11 +54,6 @@ public enum FileType {
                 || fileType == PUSH_NOTIFICATION_IMAGE
                 || fileType == COMPANY_IMG
                 ;
-    }
-
-    /** Only the owner may read these (admins included in the deny). */
-    public static boolean isPrivateFile(FileType fileType) {
-        return fileType == RESUME_AVATAR || fileType == RESUME_SOURCE;
     }
 
     public static boolean isVideoFile(FileType fileType) {

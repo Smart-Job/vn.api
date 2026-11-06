@@ -92,6 +92,8 @@ class ApplicationAiScorerTest {
                 .build();
         String snapshotJson = mapper.writeValueAsString(snapshot);
         String hash = ApplicationAiScorer.hash(snapshotJson);
+        String storedSnapshotJson = mapper.readTree(snapshotJson).toPrettyString();
+        assertFalse(hash.equals(ApplicationAiScorer.hash(storedSnapshotJson)));
         AtomicReference<String> workerToken = new AtomicReference<>();
         when(assessments.claim(eq(9L), any(), any(), any(), any(Integer.class),
                 eq(ApplicationAiStatus.PENDING))).thenAnswer(invocation -> {
@@ -99,7 +101,7 @@ class ApplicationAiScorerTest {
             return 1;
         });
         when(applications.findWithPostById(9L)).thenReturn(Optional.of(Application.builder()
-                .id(9L).resumeSnapshot(snapshotJson)
+                .id(9L).resumeSnapshot(storedSnapshotJson)
                 .post(EmployerPost.builder().title("Backend Java")
                         .company(Company.builder().name("Acme").market("Fintech").build()).build())
                 .build()));

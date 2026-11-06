@@ -172,18 +172,15 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
-        if (!FileType.isPrivateFile(file.getType()) && isPublicImage(file)) {
+        if (file.getType() == FileType.RESUME_AVATAR
+                || file.getType() == FileType.RESUME_SOURCE
+                || isPublicImage(file)) {
             return;
         }
         User currentUser = userService.getCurrentUserLogin();
         if (currentUser.getRole() == UserRole.ADMIN) {
             adminFileAccessPolicy.ensureAllowed(currentUser, file);
             return;
-        }
-        if (FileType.isPrivateFile(file.getType())) {
-            if (!currentUser.getId().equals(file.getOwnerUserId())) {
-                throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
-            }
         }
     }
 
