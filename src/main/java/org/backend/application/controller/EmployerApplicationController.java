@@ -44,6 +44,18 @@ public class EmployerApplicationController {
         return ResponseEntity.ok(ApiResponse.success(service.search(request), "APPLICATION_LIST_SUCCESS"));
     }
 
+    @GetMapping("/posts/{postId}")
+    public ResponseEntity<ApiResponse<PageResponse<ApplicationResponse>>> byPost(
+            @PathVariable Long postId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size) {
+        ApplicationFilterRequest filter = new ApplicationFilterRequest();
+        filter.setPostId(postId);
+        filter.setPage(page);
+        filter.setSize(size);
+        return ResponseEntity.ok(ApiResponse.success(service.search(filter), "APPLICATION_LIST_SUCCESS"));
+    }
+
     @GetMapping("/overview")
     public ResponseEntity<ApiResponse<ApplicationOverviewResponse>> overview(
             @RequestParam(required = false) Long postId) {

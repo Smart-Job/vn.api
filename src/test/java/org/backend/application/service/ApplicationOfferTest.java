@@ -77,7 +77,7 @@ class ApplicationOfferTest {
             lookups, interviews, events, feedbacks, offers);
     private final EmployerApplicationServiceImpl employerService = new EmployerApplicationServiceImpl(applications,
             histories, mock(ApplicationNoteRepository.class), statusService, interviews, mock(ResumeService.class),
-            users, events, offers);
+            users, events, offers, mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
     private final ApplicationServiceImpl candidateService = new ApplicationServiceImpl(mock(PostPublicationPolicy.class),
             applications, histories, mock(EmployerPostRepository.class), mock(ResumeRepository.class),
             mock(ResumeService.class), users, new ApplicationProperties(), events, statusService, offers);

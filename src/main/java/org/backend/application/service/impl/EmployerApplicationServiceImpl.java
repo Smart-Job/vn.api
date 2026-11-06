@@ -6,6 +6,7 @@ import org.backend.application.dto.request.ApplicationNoteRequest;
 import org.backend.application.dto.request.SendOfferRequest;
 import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
+import org.backend.application.dto.response.ApplicationAiAssessmentResponse;
 import org.backend.application.dto.response.ApplicationInterviewSummaryResponse;
 import org.backend.application.dto.response.ApplicationNoteResponse;
 import org.backend.application.dto.response.ApplicationOfferResponse;
@@ -21,6 +22,7 @@ import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.enums.OfferStatus;
 import org.backend.application.event.ApplicationEvent;
 import org.backend.application.repository.ApplicationNoteRepository;
+import org.backend.application.repository.ApplicationAiAssessmentRepository;
 import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
@@ -66,6 +68,7 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
     private final ApplicationOfferRepository offerRepository;
+    private final ApplicationAiAssessmentRepository aiAssessmentRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -74,8 +77,13 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
         filter.setEmployerId(userService.getCurrentUserLogin().getId());
         Page<Application> page = applicationRepository.findAll(filter.toSpecification(), filter.toPageable());
         Map<Long, ApplicationInterviewSummaryResponse> summaries = interviewSummaries(page.getContent());
+        Map<Long, ApplicationAiAssessmentResponse> assessments = page.isEmpty() ? Map.of()
+                : aiAssessmentRepository.findByApplicationIdIn(page.getContent().stream().map(Application::getId).toList())
+                .stream().collect(Collectors.toMap(a -> a.getApplicationId(),
+                        a -> ApplicationAiAssessmentResponse.from(a, false)));
         return PageResponse.from(page.map(application -> ApplicationResponse.from(application).toBuilder()
-                .interviewSummary(summaries.get(application.getId())).build()));
+                .interviewSummary(summaries.get(application.getId()))
+                .aiAssessment(assessments.get(application.getId())).build()));
     }
 
     @Override
@@ -218,6 +226,8 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     private ApplicationResponse detail(Application application) {
         ApplicationOffer offer = offerRepository.findByApplication_Id(application.getId()).orElse(null);
         return ApplicationResponse.from(application).toBuilder()
+                .aiAssessment(ApplicationAiAssessmentResponse.from(
+                        aiAssessmentRepository.findById(application.getId()).orElse(null), true))
                 .coverLetter(application.getCoverLetter())
                 .rejectionReasonCode(application.getRejectionReasonCode())
                 .rejectionNote(application.getRejectionNote())

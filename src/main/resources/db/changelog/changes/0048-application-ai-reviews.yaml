@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0048-application-ai-reviews
+      author: smart-job
+      changes:
+        - sql:
+            sql: ALTER TABLE application_ai_assessments ADD COLUMN reviews_json JSONB;

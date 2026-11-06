@@ -85,3 +85,7 @@ databaseChangeLog:
       file: db/changelog/changes/0045-reference-resume-templates.yaml
   - include:
       file: db/changelog/changes/0046-distinct-resume-layouts.yaml
+  - include:
+      file: db/changelog/changes/0047-application-ai-assessments.yaml
+  - include:
+      file: db/changelog/changes/0048-application-ai-reviews.yaml

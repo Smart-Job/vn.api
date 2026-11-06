@@ -159,7 +159,9 @@ public class ApplicationServiceImpl implements ApplicationService {
         application.setResumeSnapshot(resumeService.snapshot(resume));
         saveHistory(application, ApplicationHistoryAction.RESUME_CHANGED, application.getStatus(),
                 application.getCandidate(), null);
-        return detail(applicationRepository.saveAndFlush(application));
+        application = applicationRepository.saveAndFlush(application);
+        eventPublisher.publishEvent(new ApplicationEvent(application.getId(), ApplicationHistoryAction.RESUME_CHANGED));
+        return detail(application);
     }
 
     @Override

@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0047-application-ai-assessments
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE application_ai_assessments (
+                application_id BIGINT PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE,
+                resume_hash VARCHAR(64) NOT NULL,
+                request_id VARCHAR(36) NOT NULL,
+                status VARCHAR(20) NOT NULL,
+                score INTEGER,
+                note TEXT,
+                scored_at TIMESTAMPTZ,
+                CONSTRAINT ck_application_ai_status CHECK (status IN ('PENDING','COMPLETED','UNAVAILABLE','FAILED')),
+                CONSTRAINT ck_application_ai_score CHECK (score IS NULL OR score BETWEEN 0 AND 100)
+              );

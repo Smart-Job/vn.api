@@ -116,6 +116,10 @@ app:
     reapply-cooldown-days: ${APP_APPLICATION_REAPPLY_COOLDOWN_DAYS:14}
     candidate-url: ${APP_APPLICATION_CANDIDATE_URL:https://web.phhjob.click/applications}
     employer-url: ${APP_APPLICATION_EMPLOYER_URL:https://employer.phhjob.click/applications}
+    ai:
+      enabled: ${APP_APPLICATION_AI_ENABLED:true}
+      thinking-level: ${APP_APPLICATION_AI_THINKING_LEVEL:low}
+      max-output-tokens: ${APP_APPLICATION_AI_MAX_OUTPUT_TOKENS:4096}
   videosdk:
     api-key: ${VIDEOSDK_API_KEY:}
     secret: ${VIDEOSDK_SECRET:}

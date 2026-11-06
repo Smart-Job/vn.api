@@ -490,6 +490,7 @@ Yêu cầu role `EMPLOYER`. Chỉ thao tác được trên đơn thuộc **tin c
 | Method | Endpoint | Tác dụng |
 | --- | --- | --- |
 | `POST` | `/employer/applications/search` | Danh sách đơn |
+| `GET` | `/employer/applications/posts/{postId}?page=0&size=20` | Danh sách đơn của một bài đăng |
 | `GET` | `/employer/applications/overview?postId=` | Đếm số đơn theo trạng thái |
 | `GET` | `/employer/applications/{id}` | Chi tiết đơn (lần đầu mở sẽ đánh dấu đã xem) |
 | `GET` | `/employer/applications/{id}/resume` | Xem CV đã nộp |
@@ -517,6 +518,41 @@ Request (mọi trường đều tùy chọn):
 ```
 
 - `postId` để trống thì lấy đơn của mọi tin.
+- Có thể gọi `GET /employer/applications/posts/{postId}?page=0&size=20` nếu chỉ cần danh sách theo bài đăng. Kết quả phân trang và quyền truy cập giống `search` với `postId`.
+- Mỗi đơn ở danh sách và chi tiết nhà tuyển dụng có `aiAssessment`:
+
+```json
+"aiAssessment": {
+  "status": "COMPLETED",
+  "score": 82,
+  "note": "Phù hợp Java và Spring; CV chưa thể hiện kinh nghiệm AWS.",
+  "scoredAt": "2026-11-05T08:00:00Z"
+}
+```
+
+  `status` là `PENDING`, `COMPLETED`, `UNAVAILABLE` (AI chưa cấu hình/tắt) hoặc `FAILED`. Khi chưa hoàn thành, các trường `score`, `note`, `scoredAt` có thể vắng mặt. Đơn cũ chưa được chấm sẽ không có trường `aiAssessment`. Điểm và nhận xét chỉ xuất hiện trong API nhà tuyển dụng, không trả về API ứng viên. Đây là gợi ý để người tuyển dụng xem xét, không tự đổi trạng thái đơn.
+
+  `GET /employer/applications/{id}` trả thêm `aiAssessment.reviews` sau khi chấm xong. Mỗi phần tử tương ứng đúng một mục CV đã nộp; danh sách phân trang chỉ trả điểm và nhận xét tổng quan để giữ payload nhỏ:
+
+```json
+"reviews": [
+  {
+    "key": "experiences:0",
+    "section": "EXPERIENCE",
+    "title": "Backend Developer — Công ty A",
+    "score": 84,
+    "strengths": "Mục này thể hiện kinh nghiệm xây API bằng Java và Spring Boot, phù hợp yêu cầu chính của tin.",
+    "gaps": "Chưa thấy bằng chứng về AWS hoặc xử lý tải lớn trong kinh nghiệm này.",
+    "suggestion": "Hỏi ứng viên về môi trường triển khai và quy mô lưu lượng của dự án."
+  }
+]
+```
+
+  Các `section` gồm `PROFILE`, `SKILL`, `EXPERIENCE`, `EDUCATION`, `PROJECT`, `CERTIFICATE`, `LANGUAGE`, `LINK` và mã mục bổ sung của CV. `key` là vị trí ổn định trong bản CV đã nộp (`experiences:0`, `sectionItems:0:1`...), giúp FE gắn nhận xét cạnh mục tương ứng. AI chấm theo nhóm tối đa 6 mục mỗi lượt và backend chỉ chấp nhận kết quả khi đủ nhận xét cho mọi mục được yêu cầu. Vì vậy CV dài có thể ở `PENDING` lâu hơn.
+
+  Khi nộp đơn hoặc đổi CV đã nộp, hệ thống ghi `PENDING` cùng giao dịch lưu đơn rồi chấm nền bằng `app.llm` hiện có. Lỗi AI không làm hỏng đơn; FE tải lại danh sách để nhận trạng thái mới. Kết quả từ CV cũ không thể ghi đè lượt chấm của CV mới. `APP_APPLICATION_AI_ENABLED=false` tắt chấm điểm; cần cấu hình `LLM_BASE_URL` và `LLM_API_KEY` để gọi model.
+
+  Hướng dẫn ghép FE riêng: [`docs/application-ai-fe-integration.md`](application-ai-fe-integration.md).
 - Mỗi đơn trong danh sách (và ở chi tiết 6.3) có `interviewSummary` nếu đơn đã từng có buổi phỏng vấn hoặc đang `INTERVIEW`:
 
 ```json
@@ -786,6 +822,7 @@ Thông báo trong ứng dụng cùng tên (`OFFER_SENT`, `OFFER_ACCEPTED`, `OFFE
 | `applications` | `post_id`, `candidate_id`, `resume_source`, `resume_id`, `resume_snapshot` (JSONB, từ `0028`), `full_name`, `email`, `phone`, `cover_letter`, `status`, `status_changed_at`, `employer_viewed_at`, `rejection_reason_code`, `rejection_note`, `rejection_shared`, `withdraw_reason`, `version`, audit, `is_deleted` |
 | `application_status_histories` | `application_id`, `action`, `from_status`, `to_status`, `actor_type`, `actor_user_id`, `reason_code`, `note`, audit. Chỉ thêm, không sửa |
 | `application_notes` | `application_id`, `author_id`, `content`, audit, `is_deleted` |
+| `application_ai_assessments` | `application_id`, dấu vết bản CV/request được chấm, `status`, `score` (0–100), `note`, `reviews_json` (từ migration `0048`), `scored_at` |
 
 Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted`.
 

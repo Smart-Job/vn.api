@@ -52,6 +52,8 @@ public class ApplicationResponse {
     private ApplicationOfferResponse offer;
     private Boolean positionsFilled;
     private ApplicationInterviewSummaryResponse interviewSummary;
+    /** Chỉ gắn vào response của nhà tuyển dụng. */
+    private ApplicationAiAssessmentResponse aiAssessment;
     private List<ApplicationResponse> previousApplications;
     private List<ApplicationHistoryResponse> histories;
 

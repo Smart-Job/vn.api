@@ -246,7 +246,8 @@ class ApplicationServiceTest {
         return new EmployerApplicationServiceImpl(applications, histories, mock(ApplicationNoteRepository.class),
                 mock(ApplicationStatusService.class), mock(InterviewRepository.class),
                 mock(ResumeService.class), users,
-                mock(ApplicationEventPublisher.class), mock(ApplicationOfferRepository.class));
+                mock(ApplicationEventPublisher.class), mock(ApplicationOfferRepository.class),
+                mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
     }
 
     private Application givenApplication() {
