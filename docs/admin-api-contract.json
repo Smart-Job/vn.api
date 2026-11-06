@@ -1,5 +1,5 @@
 {
-  "contractVersion" : "ADMIN-SCOPE-STEP-3-ADMIN-ONLY",
+  "contractVersion" : "ADMIN-WEB-COMPATIBILITY-2026-10-29",
   "actor" : "ADMIN (CurrentUserPrincipal.role, not a granted role name)",
   "endpoints" : [ {
     "method" : "GET",
@@ -864,6 +864,18 @@
       "type" : "org.backend.post.dto.request.admin.PostModerateRequest"
     } ],
     "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
+  }, {
+    "method" : "POST",
+    "path" : "/api/v1/admin/posts/{id}/risk-review",
+    "permission" : "post_admin_read",
+    "handler" : "org.backend.post.controller.AdminPostModerationController#riskReview",
+    "parameters" : [ {
+      "in" : "path",
+      "name" : "id",
+      "required" : true,
+      "type" : "java.lang.Long"
+    } ],
+    "responseDataType" : "org.backend.post.dto.response.AdminPostRiskReviewResponse"
   }, {
     "method" : "POST",
     "path" : "/api/v1/admin/resume-templates",
@@ -2007,6 +2019,27 @@
         "reviewSubmittedAt" : "java.time.Instant",
         "submittedRevision" : "java.lang.Long",
         "version" : "long"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostRiskReviewResponse" : {
+      "properties" : {
+        "analyzedAt" : "java.time.Instant",
+        "findings" : "java.util.List<org.backend.post.dto.response.AdminPostRiskReviewResponse$Finding>",
+        "humanDecisionRequired" : "boolean",
+        "modelVersion" : "java.lang.String",
+        "postId" : "java.lang.Long",
+        "recommendedAction" : "java.lang.String",
+        "riskLevel" : "java.lang.String",
+        "riskScore" : "int",
+        "summary" : "java.lang.String"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostRiskReviewResponse$Finding" : {
+      "properties" : {
+        "category" : "java.lang.String",
+        "evidence" : "java.lang.String",
+        "explanation" : "java.lang.String",
+        "severity" : "java.lang.String"
       }
     },
     "org.backend.post.dto.response.EmployerPostCompanyResponse" : {
