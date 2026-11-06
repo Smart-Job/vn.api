@@ -3,7 +3,7 @@ package org.backend.post.dto.response;
 import java.time.Instant;
 import java.util.List;
 
-/** Ephemeral AI screening result. Admin must make every moderation decision. */
+/** Persisted automatic screening result. Admin must make every moderation decision. */
 public record AdminPostRiskReviewResponse(
         Long postId,
         String riskLevel,

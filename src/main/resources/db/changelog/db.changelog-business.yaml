@@ -93,3 +93,5 @@ databaseChangeLog:
       file: db/changelog/changes/0049-application-ai-recovery.yaml
   - include:
       file: db/changelog/changes/0050-uploaded-resume-without-template.yaml
+  - include:
+      file: db/changelog/changes/0051-admin-post-risk-assessments.yaml

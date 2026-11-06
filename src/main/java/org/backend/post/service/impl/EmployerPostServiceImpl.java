@@ -32,6 +32,7 @@ import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.event.AdminPostRiskReviewRequestedEvent;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.entity.EmployerPostSalary;
 import org.backend.post.enums.EmployerSalaryTarget;
@@ -45,6 +46,7 @@ import org.backend.user.enums.UserRole;
 import org.backend.user.service.UserService;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +61,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -80,6 +83,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final org.backend.payment.config.PaymentProperties paymentProperties;
     private final JobCategoryCatalog jobCategoryCatalog;
     private final SimilarPostRepository similarPostRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(readOnly = true)
@@ -113,6 +117,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
             applyStatus(savedPost, request.getStatus(), employer);
             savedPost = employerPostRepository.save(savedPost);
         }
+        if (savedPost.getStatus() == PostStatus.ACTIVE) requestRiskReview(savedPost);
         return CreateEmployerPostResponse.builder()
                 .id(savedPost.getId())
                 .build();
@@ -126,7 +131,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         Company company = getVerifiedCurrentEmployerCompany(employer);
         EmployerPost post = getOwnedPost(id, employer.getId());
         applyRequest(post, request, company, false);
-        return toResponse(employerPostRepository.save(post));
+        EmployerPost savedPost=employerPostRepository.save(post);
+        if(savedPost.getStatus()==PostStatus.ACTIVE)requestRiskReview(savedPost);
+        return toResponse(savedPost);
     }
 
     @Override
@@ -147,8 +154,16 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         User employer = getRequiredCurrentEmployer();
         getVerifiedCurrentEmployerCompany(employer);
         EmployerPost post = getOwnedPost(id, employer.getId());
+        PostStatus previousStatus=post.getStatus();
         applyStatus(post, request.getStatus(), employer);
-        return toResponse(employerPostRepository.save(post));
+        EmployerPost savedPost=employerPostRepository.save(post);
+        if(previousStatus!=PostStatus.ACTIVE&&savedPost.getStatus()==PostStatus.ACTIVE)requestRiskReview(savedPost);
+        return toResponse(savedPost);
+    }
+
+    private void requestRiskReview(EmployerPost post) {
+        eventPublisher.publishEvent(new AdminPostRiskReviewRequestedEvent(
+                post.getId(), UUID.randomUUID().toString()));
     }
 
     @Override

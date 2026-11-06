@@ -1,15 +1,15 @@
-# Admin AI rà soát dấu hiệu rủi ro của tin tuyển dụng
+# Tự động rà soát AI tin tuyển dụng cho Admin
 
-## API
+Khi doanh nghiệp đăng tin hoặc sửa nội dung tin đang hoạt động, backend tạo trạng thái `PENDING` và gọi AI ở luồng nền sau khi giao dịch lưu tin thành công. Nếu tin được tạo dưới dạng nháp, chưa phân tích cho tới khi doanh nghiệp đăng tin.
 
-`POST /api/v1/admin/posts/{id}/risk-review`
+Admin đọc kết quả qua API danh sách / chi tiết tin hiện có:
 
-- Chỉ dành cho Admin có quyền `post_admin_read`; request không cần body.
-- Đọc tin hiện tại rồi gửi các trường tuyển dụng cần thiết tới AI đã cấu hình qua `app.llm`.
-- Trả `riskScore` từ 0–100, `riskLevel` (`LOW`, `MEDIUM`, `HIGH`), tóm tắt, gợi ý bước kiểm tra và danh sách dấu hiệu. Mỗi dấu hiệu có trích dẫn nguyên văn để Admin đối chiếu.
-- Điểm là mức độ cần chú ý, không phải xác suất lừa đảo. Kết quả luôn yêu cầu con người quyết định.
-- API không lưu kết quả và không thay đổi trạng thái tin. Admin vẫn dùng các API duyệt/từ chối/ẩn hiện có.
+- `POST /api/v1/admin/posts/search`
+- `GET /api/v1/admin/posts/{id}`
 
-Ví dụ gọi: `POST {{baseUrl}}/admin/posts/68/risk-review` với Bearer access token Admin.
+Response có trường `riskAssessment`:
 
-`503` nghĩa là AI chưa cấu hình hoặc tạm thời không sẵn sàng; `502` nghĩa là AI trả dữ liệu không hợp lệ. Swagger nhóm **Backend Admin** tự lấy hợp đồng từ controller.
+- `status`: `PENDING`, `COMPLETED`, `UNAVAILABLE` hoặc `FAILED`.
+- `result`: có khi `COMPLETED`, gồm `riskScore` (0–100), `riskLevel` (`LOW`, `MEDIUM`, `HIGH`), `summary`, `recommendedAction`, `findings`, `humanDecisionRequired`, `analyzedAt` và `modelVersion`.
+
+Không cần API để Admin bấm chấm từng tin hay API batch. Điểm là mức độ cần chú ý, không phải xác suất lừa đảo. AI không duyệt, từ chối hoặc ẩn tin; Admin vẫn tự quyết định bằng các API kiểm duyệt hiện có. Nếu LLM chưa cấu hình hoặc tạm thời không sẵn sàng, trạng thái là `UNAVAILABLE`; lỗi phân tích khác là `FAILED`. Kết quả phân tích được lưu theo tin và thay bằng kết quả mới khi tin được phân tích lại.

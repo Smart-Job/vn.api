@@ -866,18 +866,6 @@
     "responseDataType" : "org.backend.post.dto.response.PostModerationResponse"
   }, {
     "method" : "POST",
-    "path" : "/api/v1/admin/posts/{id}/risk-review",
-    "permission" : "post_admin_read",
-    "handler" : "org.backend.post.controller.AdminPostModerationController#riskReview",
-    "parameters" : [ {
-      "in" : "path",
-      "name" : "id",
-      "required" : true,
-      "type" : "java.lang.Long"
-    } ],
-    "responseDataType" : "org.backend.post.dto.response.AdminPostRiskReviewResponse"
-  }, {
-    "method" : "POST",
     "path" : "/api/v1/admin/resume-templates",
     "permission" : "resume_template_manage",
     "handler" : "org.backend.resume.controller.AdminResumeTemplateController#create",
@@ -1988,6 +1976,7 @@
         "receiveNotifyNewApplication" : "boolean",
         "requiredDocumentCodes" : "java.util.List<java.lang.String>",
         "reviewSubmittedAt" : "java.time.Instant",
+        "riskAssessment" : "org.backend.post.dto.response.AdminPostRiskAssessmentResponse",
         "salary" : "org.backend.post.dto.response.EmployerSalaryResponse",
         "showContactInformation" : "boolean",
         "skillCodes" : "java.util.List<java.lang.String>",
@@ -2041,6 +2030,15 @@
         "explanation" : "java.lang.String",
         "severity" : "java.lang.String"
       }
+    },
+    "org.backend.post.dto.response.AdminPostRiskAssessmentResponse" : {
+      "properties" : {
+        "result" : "org.backend.post.dto.response.AdminPostRiskReviewResponse",
+        "status" : "org.backend.post.enums.AdminPostRiskAssessmentStatus"
+      }
+    },
+    "org.backend.post.enums.AdminPostRiskAssessmentStatus" : {
+      "values" : [ "PENDING", "COMPLETED", "UNAVAILABLE", "FAILED" ]
     },
     "org.backend.post.dto.response.EmployerPostCompanyResponse" : {
       "properties" : {

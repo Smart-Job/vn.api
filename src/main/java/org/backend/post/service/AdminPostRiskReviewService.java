@@ -11,10 +11,13 @@ import org.backend.agent.llm.LlmClient;
 import org.backend.agent.llm.LlmException;
 import org.backend.agent.llm.dto.GenerateContentRequest;
 import org.backend.agent.llm.dto.LlmContent;
-import org.backend.common.exception.BaseException;
-import org.backend.post.dto.response.AdminPostResponse;
 import org.backend.post.dto.response.AdminPostRiskReviewResponse;
-import org.springframework.http.HttpStatus;
+import org.backend.post.entity.EmployerPost;
+import org.backend.post.enums.AdminPostRiskAssessmentStatus;
+import org.backend.post.repository.AdminPostRiskAssessmentRepository;
+import org.backend.post.repository.EmployerPostRepository;
+import org.backend.lookup.constant.LookupTypes;
+import org.backend.lookup.repository.LookupValueRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -25,7 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Read-only, on-demand risk screening for Admin. It never changes post/moderation state. */
+/** Automatically screens newly published or edited Employer posts; it never changes moderation state. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -53,56 +56,59 @@ public class AdminPostRiskReviewService {
             Viết summary, explanation bằng tiếng Việt ngắn gọn; không suy đoán dữ kiện không có trong JSON.
             """;
 
-    private final AdminPostReadService postReadService;
+    private final EmployerPostRepository postRepository;
+    private final LookupValueRepository lookupRepository;
+    private final AdminPostRiskAssessmentRepository assessmentRepository;
     private final LlmClient llmClient;
     private final LlmProperties llmProperties;
     private final ObjectMapper mapper;
 
-    public AdminPostRiskReviewResponse review(Long postId) {
+    public void analyzeAndSave(Long postId, String requestId) {
         if (!llmProperties.isConfigured()) {
-            throw new BaseException(HttpStatus.SERVICE_UNAVAILABLE, "AI risk review is not configured");
+            finish(postId, requestId, AdminPostRiskAssessmentStatus.UNAVAILABLE, null);
+            return;
         }
-
-        AdminPostResponse post = postReadService.getAdminPost(postId);
-        Map<String, Object> facts = facts(post);
-        String trustedText = String.join(" ", textValues(facts));
-        String input;
         try {
-            input = mapper.writeValueAsString(facts);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot prepare Admin post risk review input", exception);
-        }
-
-        var request = GenerateContentRequest.builder()
-                .systemInstruction(LlmContent.systemText(INSTRUCTION))
-                .contents(List.of(LlmContent.userText(input)))
-                .generationConfig(GenerateContentRequest.GenerationConfig.builder()
-                        .temperature(0.0).maxOutputTokens(1800).build())
-                .build();
-        try {
+            EmployerPost post = postRepository.findForRiskReviewById(postId).orElse(null);
+            if (post == null) {
+                finish(postId, requestId, AdminPostRiskAssessmentStatus.FAILED, null);
+                return;
+            }
+            Map<String, Object> facts = facts(post);
+            String trustedText = String.join(" ", textValues(facts));
+            String input = mapper.writeValueAsString(facts);
+            var request = GenerateContentRequest.builder()
+                    .systemInstruction(LlmContent.systemText(INSTRUCTION))
+                    .contents(List.of(LlmContent.userText(input)))
+                    .generationConfig(GenerateContentRequest.GenerationConfig.builder()
+                            .temperature(0.0).maxOutputTokens(1800).build())
+                    .build();
             var generated = llmClient.generate(request);
-            String answer = generated.firstCandidate().content().text();
-            JsonNode result = parseJson(answer);
+            JsonNode result = parseJson(generated.firstCandidate().content().text());
             int score = requiredScore(result.path("riskScore"));
             String summary = requiredText(result.path("summary"), 1000, "summary");
             String action = allowed(result.path("recommendedAction").asText(null),
                     List.of("NO_CLEAR_SIGNAL", "REVIEW_CONTENT", "VERIFY_COMPANY"), "recommendedAction");
             var findings = findings(result.path("findings"), trustedText);
             String level = score >= 70 ? "HIGH" : score >= 35 ? "MEDIUM" : "LOW";
-            String modelVersion = generated.modelVersion();
-            return new AdminPostRiskReviewResponse(postId, level, score, summary,
-                    action, findings, true, Instant.now(), modelVersion);
+            var response = new AdminPostRiskReviewResponse(postId, level, score, summary,
+                    action, findings, true, Instant.now(), generated.modelVersion());
+            finish(postId, requestId, AdminPostRiskAssessmentStatus.COMPLETED,
+                    mapper.writeValueAsString(response));
         } catch (LlmException exception) {
-            log.warn("Admin post risk review unavailable for post {}: {}", postId, exception.getMessage());
-            throw new BaseException(HttpStatus.SERVICE_UNAVAILABLE, "AI risk review is temporarily unavailable");
-        } catch (IllegalArgumentException exception) {
-            log.warn("Admin post risk review returned an invalid response for post {}", postId);
-            throw new BaseException(HttpStatus.BAD_GATEWAY, "AI risk review returned an invalid response");
+            log.warn("Automatic Admin post risk review unavailable for post {}: {}", postId, exception.getMessage());
+            finish(postId, requestId, AdminPostRiskAssessmentStatus.UNAVAILABLE, null);
+        } catch (Exception exception) {
+            log.error("Automatic Admin post risk review failed for post {}", postId, exception);
+            finish(postId, requestId, AdminPostRiskAssessmentStatus.FAILED, null);
         }
     }
 
-    private Map<String, Object> facts(AdminPostResponse response) {
-        var post = response.post();
+    private void finish(Long postId, String requestId, AdminPostRiskAssessmentStatus status, String resultJson) {
+        assessmentRepository.finishIfCurrent(postId, requestId, status.name(), resultJson, Instant.now());
+    }
+
+    private Map<String, Object> facts(EmployerPost post) {
         var company = post.getCompany();
         var salary = post.getSalary();
         var location = post.getLocation();
@@ -118,12 +124,10 @@ public class AdminPostRiskReviewService {
         fields.put("positions", post.getPositions());
         fields.put("minExperience", post.getMinExperience());
         fields.put("maxExperience", post.getMaxExperience());
-        fields.put("experienceLevel", post.getExperienceLevel() == null ? post.getExperienceLevelCode() : post.getExperienceLevel().getName());
-        fields.put("jobPosition", post.getJobPosition() == null ? post.getJobPositionCode() : post.getJobPosition().getName());
-        fields.put("skills", post.getSkills() == null || post.getSkills().isEmpty()
-                ? post.getSkillCodes() : post.getSkills().stream().map(item -> item.getName()).toList());
-        fields.put("benefits", post.getBenefits() == null || post.getBenefits().isEmpty()
-                ? post.getBenefitCodes() : post.getBenefits().stream().map(item -> item.getName()).toList());
+        fields.put("experienceLevel", lookupName(LookupTypes.POST_EXPERIENCE_LEVEL, post.getExperienceLevelCode()));
+        fields.put("jobPosition", lookupName(LookupTypes.POST_JOB_POSITION, post.getJobPositionCode()));
+        fields.put("skills", lookupNames(LookupTypes.POST_SKILL, post.getSkillCodes()));
+        fields.put("benefits", lookupNames(LookupTypes.POST_BENEFIT, post.getBenefitCodes()));
         if (salary != null) {
             fields.put("salary", Map.of("min", nullSafe(salary.getMin()), "max", nullSafe(salary.getMax()),
                     "amount", nullSafe(salary.getAmount()), "currency", nullSafe(salary.getCurrency()),
@@ -133,6 +137,18 @@ public class AdminPostRiskReviewService {
         fields.put("locationProvince", location == null || location.getProvince() == null
                 ? null : limit(location.getProvince().getName(), 150));
         return fields;
+    }
+
+    private String lookupName(String type, String code) {
+        if (!StringUtils.hasText(code)) return null;
+        return lookupNames(type, List.of(code)).stream().findFirst().orElse(code);
+    }
+
+    private List<String> lookupNames(String type, List<String> codes) {
+        if (codes == null || codes.isEmpty()) return List.of();
+        Map<String, String> names = lookupRepository.findByTypeAndCodeIn(type, codes).stream()
+                .collect(java.util.stream.Collectors.toMap(item -> item.getCode(), item -> item.getName(), (a, b) -> a));
+        return codes.stream().map(code -> names.getOrDefault(code, code)).toList();
     }
 
     private List<String> textValues(Map<String, Object> facts) {

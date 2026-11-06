@@ -11,7 +11,9 @@ import org.backend.post.entity.*;
 import org.backend.post.enums.PostModerationStatus;
 import org.backend.post.permissions.PostPermission;
 import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.repository.AdminPostRiskAssessmentRepository;
 import org.backend.role.service.AdminAccessPolicy;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,8 @@ public class AdminPostReadService {
     private final LookupService lookups;
     private final PostAdditionalContentReader content;
     private final AdminAccessPolicy access;
+    private final AdminPostRiskAssessmentRepository riskAssessments;
+    private final ObjectMapper mapper;
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Page<AdminPostResponse> searchAdminPosts(AdminPostFilterRequest request) {
@@ -32,13 +36,15 @@ public class AdminPostReadService {
         var page=posts.findAll(filter.toSpecification().and(status(filter.getModerationStatus()))
                 .and(held(filter.getPublicationHeld())),filter.toPageable());
         var details=content.readAll(page.getContent().stream().map(EmployerPost::getId).toList());
-        return page.map(p->response(p,details.get(p.getId())));
+        var risk=risks(page.getContent().stream().map(EmployerPost::getId).toList());
+        return page.map(p->response(p,details.get(p.getId()),risk.get(p.getId())));
     }
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public AdminPostResponse getAdminPost(Long id) {
         access.requireAdmin(PostPermission.POST_ADMIN_READ);
-        return response(posts.findById(id).orElseThrow(()->new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND)),content.read(id));
+        EmployerPost post=posts.findById(id).orElseThrow(()->new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
+        return response(post,content.read(id),risks(List.of(id)).get(id));
     }
 
     public static Specification<EmployerPost> status(PostModerationStatus selected) {
@@ -59,13 +65,27 @@ public class AdminPostReadService {
         };
     }
 
-    private AdminPostResponse response(EmployerPost p,PostAdditionalContentReader.Content c) {
+    private AdminPostResponse response(EmployerPost p,PostAdditionalContentReader.Content c,
+                                       AdminPostRiskAssessmentResponse riskAssessment) {
         if(c==null)throw new ConflictException(ErrorMessage.POST_MODIFIED);
         var base=EmployerPostResponse.from(p,one(LookupTypes.POST_EXPERIENCE_LEVEL,p.getExperienceLevelCode()),
                 many(LookupTypes.POST_SKILL,p.getSkillCodes()),many(LookupTypes.POST_BENEFIT,p.getBenefitCodes()),
                 one(LookupTypes.POST_JOB_POSITION,p.getJobPositionCode()));
         Boolean current=c.state().lastReviewedAt()==null?null:c.contentCurrent();
-        return new AdminPostResponse(base,c.fields(),c.state(),current);
+        return new AdminPostResponse(base,c.fields(),c.state(),current,riskAssessment);
+    }
+    private Map<Long,AdminPostRiskAssessmentResponse> risks(List<Long> ids) {
+        if(ids.isEmpty())return Map.of();
+        Map<Long,AdminPostRiskAssessmentResponse> result=new HashMap<>();
+        for(var assessment:riskAssessments.findByPostIdIn(ids)){
+            AdminPostRiskReviewResponse data=null;
+            if(assessment.getResultJson()!=null){
+                try{data=mapper.readValue(assessment.getResultJson(),AdminPostRiskReviewResponse.class);}
+                catch(Exception ignored){/* A corrupt AI payload is omitted; the post itself remains readable. */}
+            }
+            result.put(assessment.getPostId(),new AdminPostRiskAssessmentResponse(assessment.getStatus(),data));
+        }
+        return result;
     }
     private LookupValueResponse one(String type,String code){return code==null?null:many(type,List.of(code)).stream().findFirst().orElse(null);}
     private List<LookupValueResponse> many(String type,List<String> codes){return codes==null||codes.isEmpty()?List.of():lookups.resolveReferences(type,codes);}

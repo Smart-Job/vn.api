@@ -10,11 +10,9 @@ import org.backend.post.dto.request.admin.PostModerateRequest;
 import org.backend.post.dto.request.admin.PostRejectRequest;
 import org.backend.post.dto.request.admin.PostReviewRequest;
 import org.backend.post.dto.response.PostModerationResponse;
-import org.backend.post.dto.response.AdminPostRiskReviewResponse;
 import org.backend.post.entity.PostModerationEvent;
 import org.backend.post.enums.PostModerationStatus;
 import org.backend.post.service.AdminPostModerationService;
-import org.backend.post.service.AdminPostRiskReviewService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -27,19 +25,6 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "[Admin] [Post Moderation] APIs")
 public class AdminPostModerationController {
     private final AdminPostModerationService moderation;
-    private final AdminPostRiskReviewService riskReview;
-
-    @Operation(summary = "Screen a job post for risk signals with AI", description = "Runs an on-demand, read-only AI screen over public job-post content. Returns risk indicators and exact text evidence for an Admin to inspect. It does not approve, reject, hide, or persist a moderation decision; AI output is not a fraud determination.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponses({
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502", description = "AI returned an invalid response."),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503", description = "AI is not configured or temporarily unavailable.")
-    })
-    @PostMapping("/{id}/risk-review")
-    @PreAuthorize("hasAuthority('post_admin_read')")
-    public ResponseEntity<ApiResponse<AdminPostRiskReviewResponse>> riskReview(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(riskReview.review(id), "ADMIN_POST_RISK_REVIEW_SUCCESS"));
-    }
-
     @Operation(summary = "Get moderation queue", description = "Optional post-publication review used by the deployed Admin web. PENDING includes only ACTIVE posts of verified, non-deleted companies within publication dates and without a matching decision or explicit hold. This is not an Employer submission or a prerequisite for publication.")
     @GetMapping("/moderation-queue")
     @PreAuthorize("hasAuthority('post_admin_read')")
