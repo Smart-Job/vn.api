@@ -233,7 +233,7 @@ Response — đang trong thời gian chờ nộp lại:
 
 - `resumes` gồm **mọi CV chưa xóa của ứng viên**, kể cả CV mới tạo/import có `html = null`.
 - `fullName`, `email`, `phone` lấy từ nội dung hiện tại của CV chính. Nếu thiếu thì lấy từ tài khoản (riêng `phone` có thể `null`).
-- CV chưa lưu HTML vẫn được chọn để ứng tuyển. Đơn chụp profile/các mục CV và ID revision template tại thời điểm nộp; khi xem đơn, backend trả `templateHtml` để render bản CV đó. File PDF/DOCX gốc của CV import không được đính kèm vào đơn.
+- CV chưa lưu HTML vẫn được chọn để ứng tuyển. Đơn chụp profile/các mục CV và ID revision template tại thời điểm nộp; khi xem đơn, backend trả `templateHtml` để render bản CV đó. Với CV import, bản chụp mới còn lưu `resumeSource` và `sourceFileId` của tệp PDF/DOCX gốc đã nộp. Cần thông báo rõ cho ứng viên trước khi nộp rằng nhà tuyển dụng của tin này sẽ xem được tệp gốc.
 
 ### 5.2. `POST /posts/{postId}/applications`
 
@@ -391,6 +391,8 @@ Response: `ResumeContentResponse` dựng từ snapshot của **bản đã nộp*
   "data": {
     "templateRevisionId": 2,
     "html": "<div class=\"cv-page\" data-cv-format=\"1\">...</div>",
+    "resumeSource": "BUILDER",
+    "sourceFile": null,
     "sectionDefinitions": [ { "code": "PERSONAL", "name": "Thông tin cá nhân" } ],
     "profile": { "fullName": "NguyenA", "email": "a@mail.local", "phone": "0912345678" },
     "links": [], "experiences": [], "educations": [], "skills": [],
@@ -401,6 +403,7 @@ Response: `ResumeContentResponse` dựng từ snapshot của **bản đã nộp*
 ```
 
 Không đọc bảng CV nên vẫn xem được sau khi ứng viên sửa hoặc xóa CV gốc.
+Với bản chụp CV import mới, `resumeSource` là `UPLOADED` và `sourceFile` có `id`, `fileName`, `type`, `filePath` của tệp đã nộp. Ứng viên dùng `filePath` để xem hoặc tải tệp của mình. Bản chụp cũ thiếu hai trường này được coi là `BUILDER` và tiếp tục dựng HTML.
 
 ### 5.6. `PATCH /applications/{id}/resume`
 
@@ -494,6 +497,7 @@ Yêu cầu role `EMPLOYER`. Chỉ thao tác được trên đơn thuộc **tin c
 | `GET` | `/employer/applications/overview?postId=` | Đếm số đơn theo trạng thái |
 | `GET` | `/employer/applications/{id}` | Chi tiết đơn (lần đầu mở sẽ đánh dấu đã xem) |
 | `GET` | `/employer/applications/{id}/resume` | Xem CV đã nộp |
+| `GET` | `/employer/applications/{id}/resume/source-file?download=false` | Xem hoặc tải tệp CV gốc đã nộp |
 | `PATCH` | `/employer/applications/{id}/status` | Đổi trạng thái |
 | `GET` | `/employer/applications/{id}/histories` | Lịch sử đầy đủ |
 | `GET` | `/employer/applications/{id}/notes` | Danh sách ghi chú nội bộ |
@@ -640,6 +644,10 @@ Response — `ApplicationResponse` chi tiết, gồm thêm các trường riêng
 ### 6.4. `GET /employer/applications/{id}/resume`
 
 Giống 5.5. Gọi API này **không** đánh dấu đã xem; chỉ API chi tiết ở 6.3 mới đánh dấu.
+Hướng dẫn ghép màn FE: [employer-cv-source-fe-integration.md](employer-cv-source-fe-integration.md).
+Với CV import, `sourceFile.filePath` trỏ đến `/api/v1/employer/applications/{id}/resume/source-file`, không phải URL tải tệp chung. `resumeSource = BUILDER` hoặc `sourceFile = null` thì tiếp tục dựng CV từ HTML.
+
+`GET /employer/applications/{id}/resume/source-file` trả PDF/DOCX đã nộp; `download=true` đặt `Content-Disposition: attachment`, mặc định là `inline`. Chỉ tài khoản `EMPLOYER` sở hữu tin của đơn đó được truy cập; đơn không có tệp, tệp không còn tồn tại, hoặc không đúng chủ tệp đều trả `404`. URL `/files/{id}/download` chỉ cho chủ tệp truy cập tệp CV nguồn. Tệp của đơn cũ không được suy ra từ `resumeId`.
 
 ### 6.5. `PATCH /employer/applications/{id}/status`
 

@@ -39,6 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -172,9 +173,7 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
 
     @Override
     public void ensureDownloadAllowed(CommonFile file) {
-        if (file.getType() == FileType.RESUME_AVATAR
-                || file.getType() == FileType.RESUME_SOURCE
-                || isPublicImage(file)) {
+        if (file.getType() == FileType.RESUME_AVATAR || isPublicImage(file)) {
             return;
         }
         User currentUser = userService.getCurrentUserLogin();
@@ -182,6 +181,10 @@ public class LocalCommonFileServiceImpl implements CommonFileService {
             adminFileAccessPolicy.ensureAllowed(currentUser, file);
             return;
         }
+        if (file.getOwnerUserId() != null && Objects.equals(currentUser.getId(), file.getOwnerUserId())) {
+            return;
+        }
+        throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
     }
 
     @Override

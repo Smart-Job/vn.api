@@ -1,5 +1,6 @@
 package org.backend.resume.service;
 
+import org.backend.file.entity.CommonFile;
 import org.backend.resume.dto.request.*;
 import org.backend.resume.dto.response.*;
 import org.backend.resume.entity.Resume;
@@ -22,4 +23,5 @@ public interface ResumeService {
     ResumeDetailResponse duplicate(Long id, DuplicateResumeRequest request);
     String snapshot(Resume resume);
     ResumeContentResponse renderSnapshot(String snapshot);
+    CommonFile sourceFile(String snapshot);
 }

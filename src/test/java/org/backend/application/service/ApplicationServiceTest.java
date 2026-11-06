@@ -17,6 +17,9 @@ import org.backend.application.service.impl.EmployerApplicationServiceImpl;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
+import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.file.entity.CommonFile;
+import org.backend.file.enums.FileType;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.interview.repository.InterviewFeedbackRepository;
@@ -29,6 +32,7 @@ import org.backend.resume.entity.Resume;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.entity.ResumeTemplateRevision;
 import org.backend.resume.enums.ResumeSource;
+import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.repository.ResumeRepository;
 import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
@@ -199,6 +203,40 @@ class ApplicationServiceTest {
     }
 
     @Test
+    void employerSourceFileUsesSubmittedSnapshotAndApplicationOwnership() {
+        EmployerApplicationServiceImpl employerService = employerService();
+        when(users.getCurrentUserLogin()).thenReturn(User.builder().id(4L).build());
+        Application application = Application.builder().id(9L).candidate(candidate)
+                .resumeSnapshot("submitted-snapshot").build();
+        when(applications.findByIdAndPost_Employer_Id(9L, 4L)).thenReturn(Optional.of(application));
+        CommonFile source = CommonFile.builder().id(55L).ownerUserId(7L)
+                .type(FileType.RESUME_SOURCE).fileName("submitted.pdf").build();
+        when(resumeService.sourceFile("submitted-snapshot")).thenReturn(source);
+        when(resumeService.renderSnapshot("submitted-snapshot"))
+                .thenReturn(ResumeContentResponse.builder().resumeSource(ResumeSource.UPLOADED).build());
+
+        assertEquals(source, employerService.sourceFile(9L));
+        assertTrue(employerService.resume(9L).getSourceFile().getFilePath()
+                .endsWith("/api/v1/employer/applications/9/resume/source-file"));
+
+        source.setOwnerUserId(8L);
+        assertThrows(ResourceNotFoundException.class, () -> employerService.sourceFile(9L));
+        assertNull(employerService.resume(9L).getSourceFile());
+
+        when(users.getCurrentUserLogin()).thenReturn(User.builder().id(5L).build());
+        assertThrows(ResourceNotFoundException.class, () -> employerService.sourceFile(9L));
+    }
+
+    @Test
+    void oldApplicationWithoutSourceFileReturnsNotFound() {
+        EmployerApplicationServiceImpl employerService = employerService();
+        when(users.getCurrentUserLogin()).thenReturn(User.builder().id(4L).build());
+        when(applications.findByIdAndPost_Employer_Id(9L, 4L)).thenReturn(Optional.of(
+                Application.builder().id(9L).candidate(candidate).resumeSnapshot("old-snapshot").build()));
+        assertThrows(ResourceNotFoundException.class, () -> employerService.sourceFile(9L));
+    }
+
+    @Test
     void employerCannotSkipPipelineSteps() {
         EmployerApplicationServiceImpl employerService = employerService();
         when(users.getCurrentUserLogin()).thenReturn(User.builder().id(4L).build());
@@ -245,7 +283,7 @@ class ApplicationServiceTest {
     private EmployerApplicationServiceImpl employerService() {
         return new EmployerApplicationServiceImpl(applications, histories, mock(ApplicationNoteRepository.class),
                 mock(ApplicationStatusService.class), mock(InterviewRepository.class),
-                mock(ResumeService.class), users,
+                resumeService, users,
                 mock(ApplicationEventPublisher.class), mock(ApplicationOfferRepository.class),
                 mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
     }

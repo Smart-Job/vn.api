@@ -145,7 +145,7 @@ class ResumeServiceTest {
                 .build();
         when(users.getCurrentUserLogin()).thenReturn(owner);
         when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
-        when(templates.findByCode("basic")).thenReturn(Optional.of(basic));
+        when(templates.findFirstByActiveTrueAndCurrentRevisionIsNotNullOrderByIdAsc()).thenReturn(Optional.of(basic));
         when(files.uploadFile(upload, "resume-source")).thenReturn(stored);
         when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
             Resume saved = invocation.getArgument(0);
@@ -167,6 +167,34 @@ class ResumeServiceTest {
         assertEquals(55L, response.getSourceFile().getId());
         assertEquals(ResumeSource.UPLOADED, response.getResumeSource());
         assertNull(response.getVersion().getHtml());
+    }
+
+    @Test
+    void createFromDraftUsesActiveTemplateAfterBasicIsDisabled() {
+        User owner = User.builder().id(7L).fullName("Candidate").build();
+        ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(14L)
+                .templateHtml("<div class='cv-page'></div>").build();
+        ResumeTemplate active = ResumeTemplate.builder().code("heritage-brown").active(true)
+                .currentRevision(revision).build();
+        ResumeDraft draft = ResumeDraft.builder().profile(new ResumeProfileDto(
+                "Candidate", null, null, null, null, null, null, null, null, null)).build();
+        MockMultipartFile upload = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF".getBytes());
+        when(users.getCurrentUserLogin()).thenReturn(owner);
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(owner));
+        when(templates.findFirstByActiveTrueAndCurrentRevisionIsNotNullOrderByIdAsc())
+                .thenReturn(Optional.of(active));
+        when(files.uploadFile(upload, "resume-source")).thenReturn(CommonFile.builder().id(55L).build());
+        when(resumes.save(any(Resume.class))).thenAnswer(invocation -> {
+            Resume saved = invocation.getArgument(0);
+            saved.setId(12L);
+            return saved;
+        });
+        when(children.loadAll(12L)).thenReturn(emptyChildren());
+
+        var response = service.createFromDraft("Imported CV", draft, upload);
+
+        assertEquals(14L, response.getVersion().getTemplateRevisionId());
+        verify(resumes).save(argThat(resume -> resume.getTemplateRevision() == revision));
     }
 
     @Test
@@ -249,6 +277,27 @@ class ResumeServiceTest {
     }
 
     @Test
+    void snapshotKeepsUploadedSourceFileAfterResumeChanges() {
+        Resume resume = Resume.builder().id(9L).html("<div>Original</div>")
+                .resumeSource(ResumeSource.UPLOADED).sourceFileId(55L)
+                .templateRevision(ResumeTemplateRevision.builder().id(3L).build()).build();
+        CommonFile source = CommonFile.builder().id(55L).type(FileType.RESUME_SOURCE)
+                .ownerUserId(7L).fileName("original.pdf").build();
+        when(children.loadAll(9L)).thenReturn(emptyChildren());
+        when(fileRepository.findById(55L)).thenReturn(Optional.of(source));
+        when(files.toFileResponse(source)).thenReturn(FileResponse.from(source, "/api/v1/files/55/download"));
+
+        String snapshot = service.snapshot(resume);
+        resume.setSourceFileId(99L);
+        resume.setResumeSource(ResumeSource.BUILDER);
+
+        var content = service.renderSnapshot(snapshot);
+        assertEquals(ResumeSource.UPLOADED, content.getResumeSource());
+        assertEquals(55L, content.getSourceFile().getId());
+        assertEquals(source, service.sourceFile(snapshot));
+    }
+
+    @Test
     void snapshotOfUnsavedResumeRendersTemplateAndFrozenProfile() {
         ResumeTemplateRevision revision = ResumeTemplateRevision.builder().id(3L)
                 .templateHtml("<div class='cv-page'>Template</div>").build();
@@ -282,6 +331,8 @@ class ResumeServiceTest {
         var content = service.renderSnapshot(snapshot);
 
         assertEquals(3L, content.getTemplateRevisionId());
+        assertEquals(ResumeSource.BUILDER, content.getResumeSource());
+        assertNull(content.getSourceFile());
         assertEquals("2000-01-31", content.getProfile().getDateOfBirth());
         assertTrue(content.getExperiences().getFirst().getCurrent());
         assertEquals(0, new BigDecimal("3.5").compareTo(content.getEducations().getFirst().getGpa()));

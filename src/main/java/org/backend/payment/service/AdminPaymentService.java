@@ -178,6 +178,7 @@ public class AdminPaymentService {
     private Map<Long, String> companyNames(List<Long> ids) {
         if (ids.isEmpty()) return Map.of();
         return companyRepository.findAllById(ids.stream().distinct().toList()).stream()
+                .filter(company -> company.getName() != null)
                 .collect(Collectors.toMap(Company::getId, Company::getName, (a, b) -> a));
     }
 

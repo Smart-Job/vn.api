@@ -2,6 +2,7 @@ package org.backend.resume.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.backend.file.dto.response.FileResponse;
 import org.backend.file.service.FileUrlResolver;
 import org.backend.resume.dto.ResumeCertificateDto;
 import org.backend.resume.dto.ResumeEducationDto;
@@ -13,14 +14,17 @@ import org.backend.resume.dto.ResumeProjectDto;
 import org.backend.resume.dto.ResumeSectionGroupDto;
 import org.backend.resume.dto.ResumeSkillDto;
 import org.backend.resume.dto.ResumeSnapshot;
+import org.backend.resume.enums.ResumeSource;
 
 import java.util.List;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 public class ResumeContentResponse {
     private Long templateRevisionId;
     private String html;
+    private ResumeSource resumeSource;
+    private FileResponse sourceFile;
     private String templateHtml;
     private List<ResumeSectionResponse> sectionDefinitions;
     private ResumeProfileDto profile;
@@ -39,6 +43,7 @@ public class ResumeContentResponse {
         return ResumeContentResponse.builder()
                 .templateRevisionId(snapshot.getTemplateRevisionId())
                 .html(snapshot.getHtml())
+                .resumeSource(snapshot.getResumeSource() == null ? ResumeSource.BUILDER : snapshot.getResumeSource())
                 .templateHtml(templateHtml)
                 .sectionDefinitions(sections)
                 .profile(snapshot.getProfile())

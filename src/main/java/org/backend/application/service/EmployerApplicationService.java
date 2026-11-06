@@ -9,6 +9,7 @@ import org.backend.application.dto.response.ApplicationNoteResponse;
 import org.backend.application.dto.response.ApplicationOverviewResponse;
 import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.common.response.PageResponse;
+import org.backend.file.entity.CommonFile;
 import org.backend.resume.dto.response.ResumeContentResponse;
 
 import java.util.List;
@@ -18,6 +19,7 @@ public interface EmployerApplicationService {
     ApplicationOverviewResponse overview(Long postId);
     ApplicationResponse get(Long id);
     ResumeContentResponse resume(Long id);
+    CommonFile sourceFile(Long id);
     ApplicationResponse updateStatus(Long id, UpdateApplicationStatusRequest request);
 
     /**

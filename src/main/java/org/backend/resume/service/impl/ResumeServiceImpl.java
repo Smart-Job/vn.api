@@ -216,16 +216,34 @@ public class ResumeServiceImpl implements ResumeService {
 
     @Override
     public ResumeContentResponse renderSnapshot(String snapshot) {
-        ResumeSnapshot data;
-        try {
-            data = SNAPSHOT_MAPPER.readValue(snapshot, ResumeSnapshot.class);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot deserialize resume snapshot", exception);
-        }
+        ResumeSnapshot data = readSnapshot(snapshot);
         ResumeTemplateRevision revision = data.getHtml() != null ? null
                 : revisionRepository.findById(data.getTemplateRevisionId())
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
-        return content(data, revision);
+        CommonFile source = sourceFile(data);
+        return content(data, revision).toBuilder()
+                .sourceFile(source == null ? null : fileService.toFileResponse(source)).build();
+    }
+
+    @Override
+    public CommonFile sourceFile(String snapshot) {
+        return sourceFile(readSnapshot(snapshot));
+    }
+
+    private CommonFile sourceFile(ResumeSnapshot snapshot) {
+        if (snapshot.getResumeSource() != ResumeSource.UPLOADED || snapshot.getSourceFileId() == null) {
+            return null;
+        }
+        return fileRepository.findById(snapshot.getSourceFileId())
+                .filter(file -> file.getType() == FileType.RESUME_SOURCE).orElse(null);
+    }
+
+    private ResumeSnapshot readSnapshot(String snapshot) {
+        try {
+            return SNAPSHOT_MAPPER.readValue(snapshot, ResumeSnapshot.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot deserialize resume snapshot", exception);
+        }
     }
 
     private void writeContent(Resume resume, UpdateResumeRequest request) {
@@ -311,10 +329,9 @@ public class ResumeServiceImpl implements ResumeService {
 
     private ResumeTemplateRevision selectableRevision(Long id) {
         if (id == null) {
-            ResumeTemplate basic = templateRepository.findByCode("basic")
+            ResumeTemplate defaultTemplate = templateRepository.findFirstByActiveTrueAndCurrentRevisionIsNotNullOrderByIdAsc()
                     .orElseThrow(() -> new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));
-            if (!basic.isActive() || basic.getCurrentRevision() == null) throw new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND);
-            return basic.getCurrentRevision();
+            return defaultTemplate.getCurrentRevision();
         }
         ResumeTemplateRevision revision = revisionRepository.findById(id)
                 .orElseThrow(() -> new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND));

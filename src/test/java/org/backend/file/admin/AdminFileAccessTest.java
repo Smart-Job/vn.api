@@ -203,19 +203,35 @@ class AdminFileAccessTest {
         verifyNoInteractions(users, references);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = FileType.class, names = {"RESUME_AVATAR", "RESUME_SOURCE"})
-    void resumeFilesAreAvailableWithoutLogin(FileType type) throws Exception {
-        file.setType(type);
-        file.setContentType(type == FileType.RESUME_AVATAR ? "image/png" : "application/pdf");
+    @Test
+    void resumeAvatarIsAvailableWithoutLogin() throws Exception {
+        file.setType(FileType.RESUME_AVATAR);
+        file.setContentType("image/png");
         actor = null;
 
         assertPrivateRoutesAllowed();
-        if (type == FileType.RESUME_AVATAR) {
-            mvc.perform(get("/api/v1/files/images/{name}", file.getFileName()))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.filePath").isNotEmpty());
-        }
+        mvc.perform(get("/api/v1/files/images/{name}", file.getFileName()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.filePath").isNotEmpty());
         verifyNoInteractions(users, references);
+    }
+
+    @Test
+    void resumeSourceRequiresOwnerThroughGenericFileRoutes() throws Exception {
+        file.setType(FileType.RESUME_SOURCE);
+        actor = null;
+        mvc.perform(get(file.getFilePath())).andExpect(status().isUnauthorized());
+
+        actor = User.builder().id(300L).role(UserRole.EMPLOYER).build();
+        assertPrivateRoutesDenied();
+
+        actor = User.builder().id(file.getOwnerUserId()).role(UserRole.JOB_SEEKER).build();
+        assertPrivateRoutesAllowed();
+    }
+
+    @Test
+    void nonOwnerCannotReadOtherPrivateFiles() throws Exception {
+        actor.setRole(UserRole.EMPLOYER);
+        assertPrivateRoutesDenied();
     }
 
     @Test

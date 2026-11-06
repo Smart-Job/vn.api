@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.backend.resume.entity.Resume;
+import org.backend.resume.enums.ResumeSource;
 
 import java.util.List;
 
@@ -21,11 +22,13 @@ import java.util.List;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ResumeSnapshot {
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private int schemaVersion;
     private Long templateRevisionId;
     private String html;
+    private ResumeSource resumeSource;
+    private Long sourceFileId;
     private ResumeProfileDto profile;
     private List<ResumeLinkDto> links;
     private List<ResumeExperienceDto> experiences;
@@ -41,6 +44,8 @@ public class ResumeSnapshot {
                 .schemaVersion(SCHEMA_VERSION)
                 .templateRevisionId(resume.getTemplateRevision().getId())
                 .html(resume.getHtml())
+                .resumeSource(resume.getResumeSource())
+                .sourceFileId(resume.getSourceFileId())
                 .profile(new ResumeProfileDto(resume.getFullName(), resume.getHeadline(),
                         resume.getAvatarFileId(), resume.getEmail(), resume.getPhone(),
                         resume.getDateOfBirth() == null ? null : resume.getDateOfBirth().toString(),

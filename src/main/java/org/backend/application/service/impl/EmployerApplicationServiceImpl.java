@@ -33,6 +33,9 @@ import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.common.response.PageResponse;
+import org.backend.file.dto.response.FileResponse;
+import org.backend.file.entity.CommonFile;
+import org.backend.file.service.FileUrlResolver;
 import org.backend.interview.entity.Interview;
 import org.backend.interview.repository.InterviewRepository;
 import org.backend.resume.dto.response.ResumeContentResponse;
@@ -123,7 +126,30 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
     @Override
     @Transactional(readOnly = true)
     public ResumeContentResponse resume(Long id) {
-        return resumeService.renderSnapshot(owned(id).getResumeSnapshot());
+        Application application = owned(id);
+        ResumeContentResponse content = resumeService.renderSnapshot(application.getResumeSnapshot());
+        CommonFile source = sourceFileOf(application);
+        if (source == null) {
+            return content.toBuilder().sourceFile(null).build();
+        }
+        String path = "/api/v1/employer/applications/" + id + "/resume/source-file";
+        return content.toBuilder().sourceFile(FileResponse.from(source, FileUrlResolver.absolute(path))).build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CommonFile sourceFile(Long id) {
+        CommonFile source = sourceFileOf(owned(id));
+        if (source == null) {
+            throw new ResourceNotFoundException(ErrorMessage.FILE_NOT_FOUND);
+        }
+        return source;
+    }
+
+    private CommonFile sourceFileOf(Application application) {
+        CommonFile source = resumeService.sourceFile(application.getResumeSnapshot());
+        return source != null && source.getOwnerUserId() != null
+                && Objects.equals(source.getOwnerUserId(), application.getCandidate().getId()) ? source : null;
     }
 
     @Override
