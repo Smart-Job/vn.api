@@ -30,6 +30,7 @@ import org.backend.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 import java.util.List;
@@ -72,7 +73,7 @@ class EmployerPostServiceTest {
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 mock(ApplicationRepository.class), publishing, mock(org.backend.payment.service.PostStatsService.class),
                 new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class),
-                similarPosts);
+                similarPosts, mock(ApplicationEventPublisher.class));
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)
