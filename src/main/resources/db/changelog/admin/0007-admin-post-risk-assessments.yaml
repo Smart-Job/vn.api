@@ -2,6 +2,12 @@ databaseChangeLog:
   - changeSet:
       id: 0007-admin-post-risk-assessments
       author: smart-job
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              schemaName: public
+              tableName: admin_post_risk_assessments
       changes:
         - sql:
             sql: |
