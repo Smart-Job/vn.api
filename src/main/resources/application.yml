@@ -119,7 +119,12 @@ app:
     ai:
       enabled: ${APP_APPLICATION_AI_ENABLED:true}
       thinking-level: ${APP_APPLICATION_AI_THINKING_LEVEL:low}
-      max-output-tokens: ${APP_APPLICATION_AI_MAX_OUTPUT_TOKENS:4096}
+      max-output-tokens: ${APP_APPLICATION_AI_MAX_OUTPUT_TOKENS:8192}
+      call-timeout: ${APP_APPLICATION_AI_CALL_TIMEOUT:75s}
+      max-duration: ${APP_APPLICATION_AI_MAX_DURATION:5m}
+      stale-after: ${APP_APPLICATION_AI_STALE_AFTER:7m}
+      max-attempts: ${APP_APPLICATION_AI_MAX_ATTEMPTS:2}
+      recovery-interval: ${APP_APPLICATION_AI_RECOVERY_INTERVAL:PT1M}
   videosdk:
     api-key: ${VIDEOSDK_API_KEY:}
     secret: ${VIDEOSDK_SECRET:}

@@ -94,7 +94,7 @@ Response và trường `aiAssessment` giống API GET theo bài đăng. Backend 
 
 Các trường `score`, `note`, `scoredAt`, `reviews` **có thể không xuất hiện** khi giá trị chưa có. Đọc bằng optional chaining hoặc kiểm tra `status` trước. Điểm và nhận xét chỉ là gợi ý; backend không tự chuyển trạng thái hay từ chối đơn theo điểm.
 
-Không có sự kiện SSE riêng cho việc AI chấm xong. Khi màn hình danh sách/chi tiết đang mở và có `PENDING`, FE có thể tải lại sau khoảng 5–10 giây; dừng polling khi trạng thái khác `PENDING` hoặc người dùng rời màn hình. CV dài có thể cần nhiều lượt AI nên không giả định kết quả xuất hiện ngay. `FAILED` và `UNAVAILABLE` hiện chưa có API chấm lại.
+Không có sự kiện SSE riêng cho việc AI chấm xong. Khi màn hình danh sách/chi tiết đang mở và có `PENDING`, FE có thể tải lại sau khoảng 5–10 giây; dừng polling khi trạng thái khác `PENDING` hoặc người dùng rời màn hình. Backend giới hạn thời gian mỗi lượt AI, giới hạn tổng thời gian chấm và tự nhặt lại các lượt `PENDING` bị bỏ dở sau khi API khởi động lại; CV dài vẫn có thể cần nhiều lượt AI. `FAILED` và `UNAVAILABLE` hiện chưa có API chấm lại.
 
 ## 4. Chi tiết đơn và nhận xét từng mục CV
 

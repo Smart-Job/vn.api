@@ -36,6 +36,8 @@ public class ApplicationAiAssessmentListener {
         assessment.setNote(null);
         assessment.setReviewsJson(null);
         assessment.setScoredAt(null);
+        assessment.setStartedAt(null);
+        assessment.setAttemptCount(0);
         assessmentRepository.save(assessment);
     }
 

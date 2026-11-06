@@ -50,4 +50,11 @@ public class ApplicationAiAssessment {
 
     @Column(name = "scored_at")
     private Instant scoredAt;
+
+    @Column(name = "started_at")
+    private Instant startedAt;
+
+    @Builder.Default
+    @Column(name = "attempt_count", nullable = false)
+    private int attemptCount = 0;
 }

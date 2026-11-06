@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.agent.config.LlmProperties;
@@ -25,6 +26,7 @@ import org.backend.post.entity.EmployerPost;
 import org.backend.resume.dto.ResumeSnapshot;
 import org.jsoup.Jsoup;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
@@ -38,6 +40,13 @@ import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /** Scores the submitted CV snapshot against the post and company through the existing agent LLM client. */
@@ -45,7 +54,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ApplicationAiScorer {
-    private static final int REVIEW_BATCH_SIZE = 6;
+    private static final int REVIEW_BATCH_SIZE = 12;
     private static final String INSTRUCTION = """
             Bạn là chuyên viên tuyển dụng. Đánh giá CV dựa vào tiêu chí bài đăng và bối cảnh công ty trong JSON.
             candidate.items chứa từng mục CV với key cố định; itemsToReview là những key PHẢI nhận xét trong lần này.
@@ -72,12 +81,31 @@ public class ApplicationAiScorer {
     private final ApplicationAiProperties properties;
     private final ObjectMapper mapper;
     private final PlatformTransactionManager transactionManager;
+    private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
+
+    /** Used by recovery jobs; the event listener already runs asynchronously. */
+    @Async
+    public void scoreAsync(Long applicationId) {
+        score(applicationId);
+    }
 
     public void score(Long applicationId) {
+        String workerToken = UUID.randomUUID().toString();
         Input input = null;
+        boolean claimed = false;
         try {
-            input = transaction().execute(tx -> prepare(applicationId));
-            if (input == null) return;
+            Instant now = Instant.now();
+            Integer updated = transaction().execute(tx -> assessmentRepository.claim(applicationId, workerToken,
+                    now, now.minus(properties.getStaleAfter()), properties.getMaxAttempts(),
+                    ApplicationAiStatus.PENDING));
+            if (updated == null || updated != 1) return;
+            claimed = true;
+            log.info("Started application AI assessment for {}", applicationId);
+            input = transaction().execute(tx -> prepare(applicationId, workerToken));
+            if (input == null) {
+                failClaimed(applicationId, workerToken);
+                return;
+            }
             if (input.body() == null) {
                 finish(applicationId, input, ApplicationAiStatus.FAILED, null, null, null);
                 return;
@@ -88,28 +116,36 @@ public class ApplicationAiScorer {
             }
             Result overall = null;
             List<ApplicationAiCvReview> reviews = new ArrayList<>();
+            long startedAt = System.nanoTime();
             int batches = Math.max(1, (input.refs().size() + REVIEW_BATCH_SIZE - 1) / REVIEW_BATCH_SIZE);
             for (int index = 0; index < batches; index++) {
+                log.info("Application AI assessment {} batch {}/{}", applicationId, index + 1, batches);
+                long remaining = properties.getMaxDuration().toNanos() - (System.nanoTime() - startedAt);
+                if (remaining <= 0) throw new IllegalStateException("Application AI assessment exceeded total time limit");
                 List<ApplicationAiCvDocument.ItemRef> batch = input.refs().subList(
                         index * REVIEW_BATCH_SIZE,
                         Math.min((index + 1) * REVIEW_BATCH_SIZE, input.refs().size()));
-                Result part = call(input.body(), batch);
+                Result part = call(input.body(), batch,
+                        Math.min(properties.getCallTimeout().toNanos(), remaining));
                 if (overall == null) overall = part;
                 reviews.addAll(part.reviews());
             }
-            finish(applicationId, input, ApplicationAiStatus.COMPLETED,
-                    overall.score(), overall.note(), reviews);
+            if (finish(applicationId, input, ApplicationAiStatus.COMPLETED,
+                    overall.score(), overall.note(), reviews)) {
+                log.info("Completed application AI assessment for {} with {} CV items in {} ms",
+                        applicationId, reviews.size(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            }
         } catch (RuntimeException exception) {
             log.warn("Application AI assessment failed for {}: {}", applicationId, exception.getMessage());
             try {
-                if (input != null) finish(applicationId, input, ApplicationAiStatus.FAILED, null, null, null);
+                if (claimed) retryOrFail(applicationId, workerToken);
             } catch (RuntimeException saveException) {
                 log.warn("Cannot save failed application AI assessment for {}", applicationId, saveException);
             }
         }
     }
 
-    private Result call(ObjectNode body, List<ApplicationAiCvDocument.ItemRef> expected) {
+    private Result call(ObjectNode body, List<ApplicationAiCvDocument.ItemRef> expected, long timeoutNanos) {
         ObjectNode payload = body.deepCopy();
         ArrayNode keys = payload.putArray("itemsToReview");
         expected.forEach(item -> keys.add(item.key()));
@@ -127,14 +163,27 @@ public class ApplicationAiScorer {
                         .thinkingConfig(StringUtils.hasText(properties.getThinkingLevel())
                                 ? new GenerateContentRequest.ThinkingConfig(properties.getThinkingLevel(), null) : null)
                         .build()).build();
-        return parse(llmClient.generate(request).firstCandidate().content().text(), mapper, expected);
+        Future<String> result = calls.submit(() -> llmClient.generate(request).firstCandidate().content().text());
+        try {
+            return parse(result.get(Math.max(1, timeoutNanos), TimeUnit.NANOSECONDS), mapper, expected);
+        } catch (TimeoutException exception) {
+            result.cancel(true);
+            throw new IllegalStateException("Application AI call timed out", exception);
+        } catch (InterruptedException exception) {
+            result.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Application AI call interrupted", exception);
+        } catch (ExecutionException exception) {
+            throw new IllegalStateException("Application AI call failed", exception.getCause());
+        }
     }
 
-    private Input prepare(Long applicationId) {
+    private Input prepare(Long applicationId, String workerToken) {
         Application application = applicationRepository.findWithPostById(applicationId).orElse(null);
         if (application == null) return null;
         var assessment = assessmentRepository.findById(applicationId).orElse(null);
-        if (assessment == null || assessment.getStatus() != ApplicationAiStatus.PENDING) return null;
+        if (assessment == null || assessment.getStatus() != ApplicationAiStatus.PENDING
+                || !workerToken.equals(assessment.getRequestId())) return null;
         String snapshotJson = application.getResumeSnapshot();
         String snapshotHash = hash(snapshotJson);
         if (!snapshotHash.equals(assessment.getResumeHash())) return null;
@@ -201,7 +250,7 @@ public class ApplicationAiScorer {
         return text.length() > maxChars ? text.substring(0, maxChars) : text;
     }
 
-    private void finish(Long id, Input input, ApplicationAiStatus status, Integer score, String note,
+    private boolean finish(Long id, Input input, ApplicationAiStatus status, Integer score, String note,
                         List<ApplicationAiCvReview> reviews) {
         String reviewsJson = null;
         if (reviews != null) {
@@ -212,13 +261,34 @@ public class ApplicationAiScorer {
             }
         }
         String savedReviews = reviewsJson;
-        transaction().executeWithoutResult(tx -> assessmentRepository.finish(id, input.hash(), input.requestId(),
+        Integer updated = transaction().execute(tx -> assessmentRepository.finish(id, input.hash(), input.requestId(),
                 status, score, note, savedReviews,
                 status == ApplicationAiStatus.COMPLETED ? Instant.now() : null, ApplicationAiStatus.PENDING));
+        return updated != null && updated == 1;
+    }
+
+    private void failClaimed(Long applicationId, String workerToken) {
+        transaction().executeWithoutResult(tx -> assessmentRepository.failClaimed(applicationId, workerToken,
+                ApplicationAiStatus.PENDING, ApplicationAiStatus.FAILED));
+    }
+
+    private void retryOrFail(Long applicationId, String workerToken) {
+        Integer requeued = transaction().execute(tx -> assessmentRepository.requeueClaimed(applicationId, workerToken,
+                ApplicationAiStatus.PENDING, properties.getMaxAttempts()));
+        if (requeued != null && requeued == 1) {
+            log.info("Queued application AI assessment {} for another attempt", applicationId);
+        } else {
+            failClaimed(applicationId, workerToken);
+        }
     }
 
     private TransactionTemplate transaction() {
         return new TransactionTemplate(transactionManager);
+    }
+
+    @PreDestroy
+    void shutdown() {
+        calls.shutdownNow();
     }
 
     public static String hash(String value) {
