@@ -1,6 +1,6 @@
 databaseChangeLog:
   - changeSet:
-      id: 0051-admin-post-risk-assessments
+      id: 0007-admin-post-risk-assessments
       author: smart-job
       changes:
         - sql:
