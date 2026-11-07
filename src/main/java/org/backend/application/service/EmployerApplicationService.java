@@ -16,7 +16,7 @@ import java.util.List;
 
 public interface EmployerApplicationService {
     PageResponse<ApplicationResponse> search(ApplicationFilterRequest request);
-    ApplicationOverviewResponse overview(Long postId);
+    ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound);
     ApplicationResponse get(Long id);
     ResumeContentResponse resume(Long id);
     CommonFile sourceFile(Long id);

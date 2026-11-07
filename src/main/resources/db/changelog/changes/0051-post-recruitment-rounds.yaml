@@ -1,0 +1,43 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0051-post-recruitment-rounds
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE employer_posts ADD COLUMN recruitment_round INTEGER NOT NULL DEFAULT 0;
+              UPDATE employer_posts SET recruitment_round = 1
+              WHERE status <> 'DRAFT' OR EXISTS (SELECT 1 FROM applications a WHERE a.post_id = employer_posts.id);
+              CREATE TABLE post_recruitment_rounds (
+                id BIGSERIAL PRIMARY KEY,
+                post_id BIGINT NOT NULL REFERENCES employer_posts(id),
+                round_number INTEGER NOT NULL,
+                opened_at TIMESTAMPTZ,
+                closed_at TIMESTAMPTZ,
+                close_reason VARCHAR(20),
+                positions INTEGER NOT NULL,
+                legacy BOOLEAN NOT NULL DEFAULT FALSE,
+                CONSTRAINT uk_post_recruitment_round UNIQUE (post_id, round_number)
+              );
+              INSERT INTO post_recruitment_rounds(post_id, round_number, positions, legacy)
+              SELECT id, 1, COALESCE(positions, 1), TRUE FROM employer_posts WHERE recruitment_round = 1;
+              ALTER TABLE applications ADD COLUMN recruitment_round INTEGER NOT NULL DEFAULT 1;
+              ALTER TABLE applications ADD CONSTRAINT fk_applications_recruitment_round
+                FOREIGN KEY (post_id, recruitment_round)
+                REFERENCES post_recruitment_rounds(post_id, round_number);
+              DROP INDEX uk_applications_live_post_candidate;
+              CREATE UNIQUE INDEX uk_applications_live_post_round_candidate
+                ON applications(post_id, recruitment_round, candidate_id)
+                WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted;
+              CREATE INDEX idx_applications_post_round_created
+                ON applications(post_id, recruitment_round, created_at DESC);
+              WITH filled AS (
+                UPDATE employer_posts p SET status = 'CLOSED'
+                WHERE p.status = 'ACTIVE' AND p.positions > 0
+                  AND (SELECT COUNT(*) FROM applications a
+                       WHERE a.post_id = p.id AND a.status = 'HIRED' AND NOT a.is_deleted) >= p.positions
+                RETURNING p.id
+              )
+              UPDATE post_recruitment_rounds r SET closed_at = CURRENT_TIMESTAMP, close_reason = 'FILLED'
+              FROM filled WHERE r.post_id = filled.id AND r.round_number = 1;
+            splitStatements: true

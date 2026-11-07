@@ -91,10 +91,10 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
 
     @Override
     @Transactional(readOnly = true)
-    public ApplicationOverviewResponse overview(Long postId) {
+    public ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound) {
         Map<ApplicationStatus, Long> byStatus = new EnumMap<>(ApplicationStatus.class);
         for (ApplicationStatus status : ApplicationStatus.values()) byStatus.put(status, 0L);
-        applicationRepository.countByStatus(userService.getCurrentUserLogin().getId(), postId)
+        applicationRepository.countByStatus(userService.getCurrentUserLogin().getId(), postId, recruitmentRound)
                 .forEach(row -> byStatus.put((ApplicationStatus) row[0], (Long) row[1]));
         return ApplicationOverviewResponse.builder()
                 .total(byStatus.values().stream().mapToLong(Long::longValue).sum())
@@ -170,10 +170,7 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
                 rejecting ? request.getRejectionReasonCode() : null, rejecting ? request.getRejectionNote() : null,
                 request.isShareReasonWithCandidate(), true);
 
-        Integer positions = application.getPost().getPositions();
-        boolean filled = target == ApplicationStatus.HIRED && positions != null
-                && applicationRepository.countByPost_IdAndStatus(application.getPost().getId(), ApplicationStatus.HIRED) >= positions;
-        return detail(application).toBuilder().positionsFilled(filled).build();
+        return detail(application);
     }
 
     @Override

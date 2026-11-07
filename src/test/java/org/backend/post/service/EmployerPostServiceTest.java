@@ -9,6 +9,7 @@ import org.backend.address.repository.ProvinceRepository;
 import org.backend.address.repository.WardRepository;
 import org.backend.address.service.impl.AddressServiceImpl;
 import org.backend.application.repository.ApplicationRepository;
+import org.backend.application.enums.ApplicationStatus;
 import org.backend.company.entity.Company;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.company.repository.CompanyRepository;
@@ -18,8 +19,12 @@ import org.backend.post.dto.request.CreateEmployerPostRequest;
 import org.backend.post.dto.request.EmployerPostRequest;
 import org.backend.post.dto.request.EmployerSalaryRequest;
 import org.backend.post.dto.request.UpdateEmployerPostRequest;
+import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.entity.EmployerPost;
+import org.backend.post.entity.EmployerPostSalary;
+import org.backend.post.entity.RecruitmentRound;
 import org.backend.post.repository.SimilarPostRepository;
+import org.backend.post.repository.RecruitmentRoundRepository;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.enums.SalaryMode;
 import org.backend.post.repository.EmployerPostRepository;
@@ -38,12 +43,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 class EmployerPostServiceTest {
@@ -60,6 +67,8 @@ class EmployerPostServiceTest {
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private final org.backend.payment.service.PostPublishingService publishing = mock(org.backend.payment.service.PostPublishingService.class);
     private final SimilarPostRepository similarPosts = mock(SimilarPostRepository.class);
+    private final RecruitmentRoundRepository rounds = mock(RecruitmentRoundRepository.class);
+    private final ApplicationRepository applications = mock(ApplicationRepository.class);
     private EmployerPostService service;
 
     private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
@@ -70,9 +79,9 @@ class EmployerPostServiceTest {
     void setUp() {
         service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
-                mock(ApplicationRepository.class), publishing, mock(org.backend.payment.service.PostStatsService.class),
+                applications, publishing, mock(org.backend.payment.service.PostStatsService.class),
                 new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class),
-                similarPosts);
+                similarPosts, rounds);
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)
@@ -151,6 +160,57 @@ class EmployerPostServiceTest {
         assertSame(own, post.getLocation());
         assertEquals("Địa chỉ tin", own.getDetailAddress());
         verify(addressRepository, never()).save(any(Address.class));
+    }
+
+    @Test
+    void closingAndReopeningPostCreatesSeparateRecruitmentRound() {
+        EmployerPost post = ownedPost(companyAddress);
+        post.setStatus(PostStatus.ACTIVE);
+        post.setRecruitmentRound(1);
+        post.setTitle("Java developer");
+        post.setDescription("Mô tả");
+        post.setPositions(1);
+        EmployerPostSalary salary = new EmployerPostSalary();
+        salary.setSalaryMode(SalaryMode.FIXED);
+        salary.setAmount(1000);
+        post.setSalary(salary);
+        RecruitmentRound first = RecruitmentRound.builder().post(post).number(1).positions(1).build();
+        when(rounds.findByPost_IdAndNumber(20L, 1)).thenReturn(Optional.of(first));
+
+        service.updateEmployerPostStatus(20L, new UpdateEmployerPostStatusRequest(PostStatus.CLOSED));
+        assertEquals(PostStatus.CLOSED, post.getStatus());
+        assertEquals(1, post.getRecruitmentRound());
+        assertTrue(first.getClosedAt() != null);
+
+        service.updateEmployerPostStatus(20L, new UpdateEmployerPostStatusRequest(PostStatus.ACTIVE));
+        assertEquals(PostStatus.ACTIVE, post.getStatus());
+        assertEquals(2, post.getRecruitmentRound());
+        ArgumentCaptor<RecruitmentRound> opened = ArgumentCaptor.forClass(RecruitmentRound.class);
+        verify(rounds).save(opened.capture());
+        assertEquals(2, opened.getValue().getNumber());
+        assertEquals(1, opened.getValue().getPositions());
+
+        service.updateEmployerPostStatus(20L, new UpdateEmployerPostStatusRequest(PostStatus.ACTIVE));
+        assertEquals(2, post.getRecruitmentRound());
+        verify(rounds, times(1)).save(any(RecruitmentRound.class));
+    }
+
+    @Test
+    void loweringPositionsToHiredCountClosesCurrentRound() {
+        EmployerPost post = ownedPost(companyAddress);
+        post.setStatus(PostStatus.ACTIVE);
+        post.setRecruitmentRound(1);
+        post.setPositions(2);
+        RecruitmentRound round = RecruitmentRound.builder().post(post).number(1).positions(2).build();
+        when(rounds.findByPost_IdAndNumber(20L, 1)).thenReturn(Optional.of(round));
+        when(applications.countByPost_IdAndRecruitmentRoundAndStatus(20L, 1, ApplicationStatus.HIRED))
+                .thenReturn(1L);
+
+        service.updateEmployerPost(20L, fill(new UpdateEmployerPostRequest(), null));
+
+        assertEquals(PostStatus.CLOSED, post.getStatus());
+        assertEquals("FILLED", round.getCloseReason());
+        assertEquals(1, round.getPositions());
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.dto.response.RecruitmentRoundResponse;
 import org.backend.post.service.EmployerPostService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -61,6 +64,14 @@ public class EmployerPostController {
         return ResponseEntity.ok(ApiResponse.success(
                 employerPostService.getEmployerPost(id),
                 "EMPLOYER_POST_DETAIL_SUCCESS"));
+    }
+
+    @Operation(summary = "List recruitment rounds for an employer post")
+    @GetMapping("/{id}/recruitment-rounds")
+    @PreAuthorize("hasRole('EMPLOYER')")
+    public ResponseEntity<ApiResponse<List<RecruitmentRoundResponse>>> recruitmentRounds(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(
+                employerPostService.recruitmentRounds(id), "EMPLOYER_POST_DETAIL_SUCCESS"));
     }
 
     @Operation(summary = "Update employer post", description = "Update a post owned by the current employer company")

@@ -21,6 +21,8 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
 
     private Long postId;
 
+    private Integer recruitmentRound;
+
     private Long candidateId;
 
     private Long employerId;
@@ -40,6 +42,7 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
     public Specification<Application> toSpecification() {
         Condition condition = new Condition()
                 .append(new Where("post.id", postId))
+                .append(new Where("recruitmentRound", recruitmentRound))
                 .append(new Where("candidate.id", candidateId))
                 .append(new Where("post.employer.id", employerId))
                 .append(new Where("post.company.id", companyId))

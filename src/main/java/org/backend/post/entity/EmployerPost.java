@@ -79,6 +79,10 @@ public class EmployerPost extends SoftDeleteEntity {
 
     private Integer positions;
 
+    @Builder.Default
+    @Column(name = "recruitment_round", nullable = false)
+    private Integer recruitmentRound = 0;
+
     @Column(name = "min_experience")
     private Integer minExperience;
 

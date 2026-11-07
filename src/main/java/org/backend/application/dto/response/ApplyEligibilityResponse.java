@@ -12,6 +12,7 @@ import java.util.List;
 @Builder
 public class ApplyEligibilityResponse {
     private boolean canApply;
+    private Integer recruitmentRound;
     private ApplyIneligibleReason reason;
     private Long existingApplicationId;
     private Instant reapplyAvailableAt;

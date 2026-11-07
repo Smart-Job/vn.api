@@ -28,10 +28,12 @@ import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
+import org.backend.common.cache.CacheConfig;
 import org.backend.common.response.PageResponse;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.repository.RecruitmentRoundRepository;
 import org.backend.resume.dto.response.ResumeSummaryResponse;
 import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.entity.Resume;
@@ -40,6 +42,7 @@ import org.backend.resume.service.ResumeService;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,20 +71,21 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final ApplicationEventPublisher eventPublisher;
     private final ApplicationStatusService statusService;
     private final ApplicationOfferRepository offerRepository;
+    private final RecruitmentRoundRepository recruitmentRoundRepository;
 
     @Override
     @Transactional(readOnly = true)
     public ApplyEligibilityResponse checkEligibility(Long postId) {
         User candidate = userService.getCurrentUserLogin();
         EmployerPost post = publicPost(postId);
-        Application latest = latestApplication(postId, candidate.getId());
+        Application latest = latestApplication(postId, post.getRecruitmentRound(), candidate.getId());
         List<Resume> resumes = resumeRepository.findByUser_IdOrderByLastModifiedAtDesc(candidate.getId());
         ApplyIneligibleReason reason = ineligibleReason(post, latest, Instant.now());
         if (reason == null && resumes.isEmpty()) reason = ApplyIneligibleReason.NO_READY_RESUME;
         Resume prefill = resumes.stream().filter(Resume::isPrimary).findFirst()
                 .or(() -> resumes.stream().findFirst()).orElse(null);
         return ApplyEligibilityResponse.builder()
-                .canApply(reason == null).reason(reason)
+                .canApply(reason == null).reason(reason).recruitmentRound(post.getRecruitmentRound())
                 .existingApplicationId(latest == null ? null : latest.getId())
                 .reapplyAvailableAt(reason == ApplyIneligibleReason.REAPPLY_COOLDOWN ? reapplyAvailableAt(latest) : null)
                 .resumes(resumes.stream().map(ResumeSummaryResponse::from).toList())
@@ -98,12 +102,13 @@ public class ApplicationServiceImpl implements ApplicationService {
         User candidate = userService.getCurrentUserLogin();
         EmployerPost post = publication.lockPost(postId);
         if (!post.isPubliclyVisible(Instant.now()) || !publication.isContentCurrent(post)) throw new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND);
-        Application latest = latestApplication(postId, candidate.getId());
+        Application latest = latestApplication(postId, post.getRecruitmentRound(), candidate.getId());
         Instant now = Instant.now();
         ApplyIneligibleReason reason = ineligibleReason(post, latest, now);
         if (reason != null) {
             throw switch (reason) {
                 case POST_NOT_OPEN -> new BadRequestException(ErrorMessage.APPLICATION_POST_NOT_OPEN);
+                case POSITIONS_FILLED -> new BadRequestException(ErrorMessage.APPLICATION_POSITIONS_FILLED);
                 case ALREADY_HIRED -> new BadRequestException(ErrorMessage.APPLICATION_ALREADY_HIRED);
                 case REAPPLY_COOLDOWN -> new BadRequestException(ErrorMessage.APPLICATION_REAPPLY_TOO_SOON,
                         DATE.format(reapplyAvailableAt(latest)));
@@ -113,6 +118,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         Resume resume = ownedResume(request.getResumeId(), candidate.getId());
         Application application = Application.builder()
                 .post(post).candidate(candidate)
+                .recruitmentRound(post.getRecruitmentRound())
                 .resumeId(resume.getId())
                 .resumeSnapshot(resumeService.snapshot(resume))
                 .fullName(request.getFullName().trim()).email(request.getEmail().trim()).phone(request.getPhone().trim())
@@ -189,14 +195,31 @@ public class ApplicationServiceImpl implements ApplicationService {
 
     @Override
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL,
+            CacheConfig.HOME_SUMMARY, CacheConfig.HOME_AI_MATCH}, allEntries = true)
     public ApplicationResponse acceptOffer(Long id, RespondOfferRequest request) {
         Application application = owned(id);
+        EmployerPost post = publication.lockPost(application.getPost().getId());
         ApplicationOffer offer = pendingOffer(application, request.getOfferVersion());
         if (offer.isExpired(Instant.now())) throw new BadRequestException(ErrorMessage.APPLICATION_OFFER_EXPIRED);
         application = statusService.change(application, ApplicationStatus.HIRED, ApplicationActorType.CANDIDATE,
                 application.getCandidate(), null, null, false, false);
+        boolean currentRound = Objects.equals(application.getRecruitmentRound(), post.getRecruitmentRound());
+        Integer positions = post.getPositions();
+        boolean filled = currentRound && positions != null
+                && applicationRepository.countByPost_IdAndRecruitmentRoundAndStatus(
+                        post.getId(), post.getRecruitmentRound(), ApplicationStatus.HIRED) >= positions;
+        if (filled && post.getStatus() == PostStatus.ACTIVE) {
+            post.setStatus(PostStatus.CLOSED);
+            recruitmentRoundRepository.findByPost_IdAndNumber(post.getId(), post.getRecruitmentRound())
+                    .ifPresent(round -> {
+                        round.setClosedAt(Instant.now());
+                        round.setCloseReason("FILLED");
+                    });
+            postRepository.save(post);
+        }
         eventPublisher.publishEvent(new ApplicationEvent(id, ApplicationHistoryAction.OFFER_ACCEPTED));
-        return detail(application);
+        return detail(application).toBuilder().positionsFilled(filled).build();
     }
 
     @Override
@@ -247,13 +270,21 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     private ApplyIneligibleReason ineligibleReason(EmployerPost post, Application latest, Instant now) {
+        if (latest != null && latest.getStatus() == ApplicationStatus.HIRED) return ApplyIneligibleReason.ALREADY_HIRED;
+        if (latest != null && latest.getStatus() != ApplicationStatus.WITHDRAWN
+                && latest.getStatus() != ApplicationStatus.REJECTED) return ApplyIneligibleReason.ALREADY_APPLIED;
+        if (post.getRecruitmentRound() != null && post.getRecruitmentRound() > 0
+                && post.getPositions() != null
+                && applicationRepository.countByPost_IdAndRecruitmentRoundAndStatus(
+                        post.getId(), post.getRecruitmentRound(), ApplicationStatus.HIRED) >= post.getPositions()) {
+            return ApplyIneligibleReason.POSITIONS_FILLED;
+        }
         if (!post.isOpenForApplications(now)) return ApplyIneligibleReason.POST_NOT_OPEN;
         if (latest == null || latest.getStatus() == ApplicationStatus.WITHDRAWN) return null;
-        if (latest.getStatus() == ApplicationStatus.HIRED) return ApplyIneligibleReason.ALREADY_HIRED;
         if (latest.getStatus() == ApplicationStatus.REJECTED) {
             return now.isBefore(reapplyAvailableAt(latest)) ? ApplyIneligibleReason.REAPPLY_COOLDOWN : null;
         }
-        return ApplyIneligibleReason.ALREADY_APPLIED;
+        return null;
     }
 
     private Instant reapplyAvailableAt(Application rejected) {
@@ -284,8 +315,9 @@ public class ApplicationServiceImpl implements ApplicationService {
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
     }
 
-    private Application latestApplication(Long postId, Long candidateId) {
-        return applicationRepository.findFirstByPost_IdAndCandidate_IdOrderByCreatedAtDesc(postId, candidateId)
+    private Application latestApplication(Long postId, Integer recruitmentRound, Long candidateId) {
+        return applicationRepository.findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(
+                        postId, recruitmentRound, candidateId)
                 .orElse(null);
     }
 

@@ -225,6 +225,7 @@ Response — đang trong thời gian chờ nộp lại:
 | `reason` | Khi nào | Gợi ý cho FE |
 | --- | --- | --- |
 | `POST_NOT_OPEN` | Tin không còn nhận đơn | Ẩn nút, hiện "Tin đã ngừng nhận hồ sơ" |
+| `POSITIONS_FILLED` | Đợt hiện tại đã tuyển đủ `positions` | Ẩn nút, hiện "Tin đã tuyển đủ người" |
 | `ALREADY_APPLIED` | Đang có đơn chưa kết thúc | "Đã ứng tuyển" + link tới `existingApplicationId` |
 | `ALREADY_HIRED` | Đơn gần nhất đã `HIRED` | "Bạn đã trúng tuyển vị trí này" |
 | `REAPPLY_COOLDOWN` | Bị từ chối, chưa đủ 14 ngày | "Bạn có thể ứng tuyển lại từ `reapplyAvailableAt`" |
@@ -267,6 +268,7 @@ Lỗi:
 | --- | --- | --- |
 | 404 | `EMPLOYER_POST_NOT_FOUND` | Tin không tồn tại hoặc đang `DRAFT` |
 | 400 | `APPLICATION_POST_NOT_OPEN` | Tin không còn nhận đơn |
+| 400 | `APPLICATION_POSITIONS_FILLED` | Đợt hiện tại đã tuyển đủ người |
 | 409 | `APPLICATION_ALREADY_EXISTS` | Đang có đơn chưa kết thúc, hoặc request trùng gửi cùng lúc |
 | 400 | `APPLICATION_ALREADY_HIRED` | Đã trúng tuyển tin này |
 | 400 | `APPLICATION_REAPPLY_TOO_SOON` | "Bạn có thể ứng tuyển lại từ ngày 23/10/2026" |
@@ -477,7 +479,7 @@ Tác dụng phụ: ghi lịch sử `WITHDRAWN` và gửi email cho NTD. Ứng vi
 
 | Hành động | Kết quả |
 | --- | --- |
-| Chấp nhận | Đơn `HIRED`, offer `ACCEPTED`. NTD nhận email + thông báo `OFFER_ACCEPTED` |
+| Chấp nhận | Đơn `HIRED`, offer `ACCEPTED`. Response có `positionsFilled`; khi đợt hiện tại đủ `positions`, bài tự chuyển `CLOSED` và ngừng nhận đơn mới. NTD nhận email + thông báo `OFFER_ACCEPTED` |
 | Từ chối | Đơn `REJECTED`, `rejectionReasonCode = CANDIDATE_DECLINED_OFFER`, `rejectionNote = reason`, chia sẻ với ứng viên; offer `DECLINED`. Ứng viên **không** nhận email "hồ sơ chưa phù hợp"; NTD nhận email + thông báo `OFFER_DECLINED`. Nộp lại sau 14 ngày như mọi đơn `REJECTED` |
 
 Lịch sử ghi `STATUS_CHANGED` với `actorType = CANDIDATE`.
@@ -495,6 +497,7 @@ Yêu cầu role `EMPLOYER`. Chỉ thao tác được trên đơn thuộc **tin c
 | `POST` | `/employer/applications/search` | Danh sách đơn |
 | `GET` | `/employer/applications/posts/{postId}?page=0&size=20` | Danh sách đơn của một bài đăng |
 | `GET` | `/employer/applications/overview?postId=` | Đếm số đơn theo trạng thái |
+| `GET` | `/employer/posts/{postId}/recruitment-rounds` | Các đợt tuyển của một bài đăng |
 | `GET` | `/employer/applications/{id}` | Chi tiết đơn (lần đầu mở sẽ đánh dấu đã xem) |
 | `GET` | `/employer/applications/{id}/resume` | Xem CV đã nộp |
 | `GET` | `/employer/applications/{id}/resume/source-file?download=false` | Xem hoặc tải tệp CV gốc đã nộp |
@@ -512,6 +515,7 @@ Request (mọi trường đều tùy chọn):
 ```json
 {
   "postId": 1,
+  "recruitmentRound": 2,
   "statuses": ["APPLIED"],
   "keyword": "nguyen",
   "appliedFrom": "2026-10-01T00:00:00Z",
@@ -522,7 +526,11 @@ Request (mọi trường đều tùy chọn):
 ```
 
 - `postId` để trống thì lấy đơn của mọi tin.
-- Có thể gọi `GET /employer/applications/posts/{postId}?page=0&size=20` nếu chỉ cần danh sách theo bài đăng. Kết quả phân trang và quyền truy cập giống `search` với `postId`.
+- `recruitmentRound` để trống thì lấy tất cả đợt; gửi số đợt để xem riêng hồ sơ của lần tuyển đó. `GET /employer/applications/posts/{postId}?recruitmentRound=2&page=0&size=20` dùng cùng bộ lọc.
+- `GET /employer/posts/{postId}/recruitment-rounds` trả đợt mới trước, gồm `number`, `openedAt`, `closedAt`, `closeReason`, `positions`, `legacy`, `current`. `EmployerPostResponse.recruitmentRound` là đợt hiện tại. FE nên mặc định chọn đợt này và gửi cùng `recruitmentRound` vào danh sách và overview; cho phép chọn đợt cũ hoặc tất cả.
+- Mỗi `ApplicationResponse` có `recruitmentRound`. Đơn của đợt trước vẫn xem và xử lý được sau khi bài đóng. Mở lại tạo đợt mới; kiểm tra trùng đơn và thời gian chờ nộp lại chỉ áp dụng trong cùng đợt.
+- Khi số đơn `HIRED` của đợt hiện tại đạt `positions`, bài tự chuyển `CLOSED`, đợt có `closeReason = FILLED`, và không nhận thêm đơn. Tin `CLOSED` hoặc hết hạn cũng không nhận đơn mới. FE vẫn xem các đơn cũ theo đợt. Giảm `positions` xuống bằng hoặc dưới số `HIRED` hiện tại cũng đóng bài.
+- Bài/đơn trước migration được gán đợt 1 (`legacy: true`); các đợt mở lại trước đó không thể tách chính xác vì chưa lưu lịch sử. `openedAt`/`closedAt` của đợt legacy có thể là `null`. Bài cũ đang `ACTIVE` mà tổng số `HIRED` đã đủ `positions` được đóng khi migration chạy; nếu đó thực ra là các lần tuyển trước, NTD mở lại bài để bắt đầu đợt mới.
 - Mỗi đơn ở danh sách và chi tiết nhà tuyển dụng có `aiAssessment`:
 
 ```json
@@ -582,7 +590,7 @@ Response: `PageResponse<ApplicationResponse>` dạng rút gọn, giống 5.3.
 
 ### 6.2. `GET /employer/applications/overview?postId=1`
 
-`postId` để trống thì đếm trên mọi tin. "Chưa xem" chính là số đơn `APPLIED`.
+`postId` để trống thì đếm trên mọi tin. Thêm `recruitmentRound=2` để chỉ đếm đợt 2 của tin. "Chưa xem" chính là số đơn `APPLIED`.
 
 ```json
 {
@@ -679,17 +687,11 @@ Request — từ chối:
 | `shareReasonWithCandidate` | Mặc định `false` |
 | `version` | Bắt buộc |
 
-Response: `ApplicationResponse` chi tiết, kèm `positionsFilled`:
-
-```json
-{ "data": { "id": 1, "status": "HIRED", "version": 6, "positionsFilled": true, "allowedNextStatuses": [] } }
-```
+Response: `ApplicationResponse` chi tiết.
 
 Lỗi riêng khi chuyển `OFFER`: 409 `APPLICATION_HAS_OPEN_INTERVIEW` (còn buổi mở), 400 `APPLICATION_OFFER_REQUIRES_PASSED_INTERVIEW` (chưa có buổi hoàn thành đạt). `toStatus = HIRED` luôn bị 400 `APPLICATION_INVALID_STATUS_TRANSITION`. Nên dùng 6.8 thay cho chuyển tay sang `OFFER` để ứng viên nhận luôn nội dung offer.
 
-`positionsFilled` được tính khi đơn `HIRED`; vì `HIRED` giờ do ứng viên chấp nhận, NTD nhận thông báo `OFFER_ACCEPTED` rồi tự xem số đơn trúng tuyển.
-
-`positionsFilled = true` khi số đơn `HIRED` của tin ≥ `positions`. FE nên gợi ý đóng tin; hệ thống **không** tự đóng.
+`positionsFilled = true` nằm trong response chấp nhận offer của ứng viên (mục 5.8) khi số đơn `HIRED` trong đợt hiện tại ≥ `positions`; bài tự đóng. NTD nhận thông báo `OFFER_ACCEPTED`.
 
 Lỗi:
 
@@ -832,7 +834,7 @@ Thông báo trong ứng dụng cùng tên (`OFFER_SENT`, `OFFER_ACCEPTED`, `OFFE
 | `application_notes` | `application_id`, `author_id`, `content`, audit, `is_deleted` |
 | `application_ai_assessments` | `application_id`, dấu vết bản CV/request được chấm, `status`, `score` (0–100), `note`, `reviews_json` (từ migration `0048`), `scored_at` |
 
-Chống trùng bằng index: `UNIQUE (post_id, candidate_id) WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted`.
+Chống trùng trong từng đợt bằng index: `UNIQUE (post_id, recruitment_round, candidate_id) WHERE status NOT IN ('WITHDRAWN','REJECTED') AND NOT is_deleted`.
 
 ### 9.2. Cấu hình mới
 

@@ -47,9 +47,14 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
 
     Optional<Application> findFirstByPost_IdAndCandidate_IdOrderByCreatedAtDesc(Long postId, Long candidateId);
 
+    Optional<Application> findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(
+            Long postId, Integer recruitmentRound, Long candidateId);
+
     List<Application> findByPost_IdAndCandidate_IdAndIdNotOrderByCreatedAtDesc(Long postId, Long candidateId, Long id);
 
     long countByPost_IdAndStatus(Long postId, ApplicationStatus status);
+
+    long countByPost_IdAndRecruitmentRoundAndStatus(Long postId, Integer recruitmentRound, ApplicationStatus status);
 
     long countByCandidate_Id(Long candidateId);
 
@@ -63,9 +68,11 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
             SELECT a.status, COUNT(a) FROM Application a
             WHERE a.post.employer.id = :employerId
               AND (:postId IS NULL OR a.post.id = :postId)
+              AND (:recruitmentRound IS NULL OR a.recruitmentRound = :recruitmentRound)
             GROUP BY a.status
             """)
-    List<Object[]> countByStatus(@Param("employerId") Long employerId, @Param("postId") Long postId);
+    List<Object[]> countByStatus(@Param("employerId") Long employerId, @Param("postId") Long postId,
+                                 @Param("recruitmentRound") Integer recruitmentRound);
 
     @Query("""
             SELECT a.status, COUNT(a) FROM Application a
@@ -78,6 +85,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
     @Query("""
             SELECT DISTINCT a.post.id FROM Application a
             WHERE a.candidate.id = :candidateId AND a.status <> :excluded
+              AND a.recruitmentRound = a.post.recruitmentRound
             """)
     List<Long> findAppliedPostIds(@Param("candidateId") Long candidateId,
                                   @Param("excluded") ApplicationStatus excluded);

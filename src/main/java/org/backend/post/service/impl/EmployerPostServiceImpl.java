@@ -32,13 +32,16 @@ import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.dto.response.RecruitmentRoundResponse;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.entity.EmployerPostSalary;
+import org.backend.post.entity.RecruitmentRound;
 import org.backend.post.enums.EmployerSalaryTarget;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.enums.SalaryMode;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.repository.SimilarPostRepository;
+import org.backend.post.repository.RecruitmentRoundRepository;
 import org.backend.post.service.EmployerPostService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
@@ -80,6 +83,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final org.backend.payment.config.PaymentProperties paymentProperties;
     private final JobCategoryCatalog jobCategoryCatalog;
     private final SimilarPostRepository similarPostRepository;
+    private final RecruitmentRoundRepository recruitmentRoundRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -110,7 +114,8 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         EmployerPost savedPost = employerPostRepository.save(post);
         // Đăng ngay khi tạo: hết lượt đăng tin thì rollback cả việc tạo tin.
         if (request.getStatus() != null && request.getStatus() != PostStatus.DRAFT) {
-            applyStatus(savedPost, request.getStatus(), employer);
+            applyStatus(savedPost, request.getStatus(), employer, true,
+                    new RoundClose(Instant.now(), "MANUAL"));
             savedPost = employerPostRepository.save(savedPost);
         }
         return CreateEmployerPostResponse.builder()
@@ -137,6 +142,16 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<RecruitmentRoundResponse> recruitmentRounds(Long id) {
+        User employer = getRequiredCurrentEmployer();
+        EmployerPost post = getOwnedPost(id, employer.getId());
+        Instant now = Instant.now();
+        return recruitmentRoundRepository.findByPost_IdOrderByNumberDesc(id).stream()
+                .map(round -> RecruitmentRoundResponse.from(round, post, now)).toList();
+    }
+
+    @Override
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_POST_SEARCH, CacheConfig.PUBLIC_POST_DETAIL}, allEntries = true)
     public EmployerPostResponse updateEmployerPostStatus(Long id, UpdateEmployerPostStatusRequest request) {
@@ -147,7 +162,8 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         User employer = getRequiredCurrentEmployer();
         getVerifiedCurrentEmployerCompany(employer);
         EmployerPost post = getOwnedPost(id, employer.getId());
-        applyStatus(post, request.getStatus(), employer);
+        Instant now = Instant.now();
+        applyStatus(post, request.getStatus(), employer, needsNewRound(post, now), roundClose(post, now));
         return toResponse(employerPostRepository.save(post));
     }
 
@@ -252,6 +268,11 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         if (request == null) {
             throw new BadRequestException(ErrorMessage.COMMON_INVALID_REQUEST_BODY);
         }
+        Instant now = Instant.now();
+        boolean newRound = needsNewRound(post, now);
+        boolean wasActive = post.getStatus() == PostStatus.ACTIVE;
+        RoundClose close = roundClose(post, now);
+        Integer oldPositions = post.getPositions();
 
         post.setCompany(company);
         post.setTitle(normalize(request.getTitle()));
@@ -272,7 +293,14 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setExpireDate(request.getExpireDate());
         post.setLocation(resolveLocation(request.getLocation(), post.getLocation(), company.getAddress(), create));
         if (!create) {
-            applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus(), post.getEmployer());
+            applyStatus(post, request.getStatus() == null ? post.getStatus() : request.getStatus(),
+                    post.getEmployer(), newRound, close);
+            if (!newRound && wasActive
+                    && !Objects.equals(oldPositions, post.getPositions())) {
+                recruitmentRoundRepository.findByPost_IdAndNumber(post.getId(), post.getRecruitmentRound())
+                        .ifPresent(round -> round.setPositions(post.getPositions()));
+            }
+            closeIfFilled(post);
         }
     }
 
@@ -327,7 +355,8 @@ public class EmployerPostServiceImpl implements EmployerPostService {
      * {@link PostPublishingService#publishOrReopen} (dùng 1 lượt đăng tin của gói nếu đã hết thời hạn hiển thị); giữ
      * nguyên ACTIVE thì không tốn lượt. Tin phải đã có id.
      */
-    private void applyStatus(EmployerPost post, PostStatus status, User actor) {
+    private void applyStatus(EmployerPost post, PostStatus status, User actor,
+                             boolean newRound, RoundClose close) {
         if (status == null) {
             return;
         }
@@ -337,10 +366,11 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         }
 
         if (status == PostStatus.ACTIVE) {
-            activate(post, actor);
+            activate(post, actor, newRound, close);
             return;
         }
 
+        if (post.getStatus() == PostStatus.ACTIVE) closeRound(post, close);
         if (status == PostStatus.CLOSED) {
             post.setStatus(PostStatus.CLOSED);
             return;
@@ -350,18 +380,60 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         post.setActiveDate(null);
     }
 
-    private void activate(EmployerPost post, User actor) {
+    private void activate(EmployerPost post, User actor, boolean newRound, RoundClose close) {
         ensureCompanyVerified(post.getCompany());
         ensureRequiredInformationForActivation(post);
-        if (post.getStatus() == PostStatus.ACTIVE) {
+        if (!newRound) {
             postPublishingService.ensureWithinPaidPeriod(post);
             if (post.getExpireDate() == null) {
                 post.setExpireDate(Instant.now().plus(DEFAULT_EXPIRE_DAYS, ChronoUnit.DAYS));
             }
+            closeIfFilled(post);
             return;
         }
+        closeRound(post, close);
         post.setStatus(PostStatus.ACTIVE);
         postPublishingService.publishOrReopen(post, actor);
+        int number = post.getRecruitmentRound() + 1;
+        post.setRecruitmentRound(number);
+        recruitmentRoundRepository.save(RecruitmentRound.builder().post(post).number(number)
+                .openedAt(Instant.now()).positions(post.getPositions()).build());
+    }
+
+    private record RoundClose(Instant at, String reason) { }
+
+    private boolean needsNewRound(EmployerPost post, Instant now) {
+        return post.getStatus() != PostStatus.ACTIVE
+                || post.getExpireDate() != null && !post.getExpireDate().isAfter(now)
+                || post.getPaidUntil() != null && !post.getPaidUntil().isAfter(now);
+    }
+
+    private RoundClose roundClose(EmployerPost post, Instant now) {
+        Instant end = now;
+        if (post.getExpireDate() != null && post.getExpireDate().isBefore(end)) end = post.getExpireDate();
+        if (post.getPaidUntil() != null && post.getPaidUntil().isBefore(end)) end = post.getPaidUntil();
+        return new RoundClose(end, end.equals(now) ? "MANUAL" : "EXPIRED");
+    }
+
+    private void closeRound(EmployerPost post, RoundClose close) {
+        if (post.getRecruitmentRound() == null || post.getRecruitmentRound() == 0) return;
+        recruitmentRoundRepository.findByPost_IdAndNumber(post.getId(), post.getRecruitmentRound())
+                .filter(round -> round.getClosedAt() == null)
+                .ifPresent(round -> {
+                    round.setClosedAt(close.at());
+                    round.setCloseReason(close.reason());
+                });
+    }
+
+    private void closeIfFilled(EmployerPost post) {
+        if (post.getStatus() != PostStatus.ACTIVE || post.getRecruitmentRound() == null
+                || post.getRecruitmentRound() == 0 || post.getPositions() == null) return;
+        long hired = applicationRepository.countByPost_IdAndRecruitmentRoundAndStatus(
+                post.getId(), post.getRecruitmentRound(), org.backend.application.enums.ApplicationStatus.HIRED);
+        if (hired >= post.getPositions()) {
+            post.setStatus(PostStatus.CLOSED);
+            closeRound(post, new RoundClose(Instant.now(), "FILLED"));
+        }
     }
 
     private void ensureRequiredInformationForActivation(EmployerPost post) {

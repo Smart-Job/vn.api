@@ -25,6 +25,7 @@ public class EmployerPostResponse implements java.io.Serializable {
     private String description;
     private EmployerSalaryResponse salary;
     private Integer positions;
+    private Integer recruitmentRound;
     private Integer minExperience;
     private Integer maxExperience;
     private String experienceLevelCode;
@@ -72,6 +73,7 @@ public class EmployerPostResponse implements java.io.Serializable {
                 .description(post.getDescription())
                 .salary(EmployerSalaryResponse.from(post.getSalary()))
                 .positions(post.getPositions())
+                .recruitmentRound(post.getRecruitmentRound())
                 .minExperience(post.getMinExperience())
                 .maxExperience(post.getMaxExperience())
                 .experienceLevelCode(post.getExperienceLevelCode())

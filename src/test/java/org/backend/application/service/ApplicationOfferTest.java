@@ -31,7 +31,9 @@ import org.backend.interview.repository.InterviewRepository;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.post.entity.EmployerPost;
+import org.backend.post.entity.RecruitmentRound;
 import org.backend.post.repository.EmployerPostRepository;
+import org.backend.post.repository.RecruitmentRoundRepository;
 import org.backend.post.service.PostPublicationPolicy;
 import org.backend.resume.repository.ResumeRepository;
 import org.backend.resume.service.ResumeService;
@@ -72,20 +74,25 @@ class ApplicationOfferTest {
     private final LookupValueRepository lookups = mock(LookupValueRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final UserService users = mock(UserService.class);
+    private final PostPublicationPolicy publication = mock(PostPublicationPolicy.class);
+    private final EmployerPostRepository posts = mock(EmployerPostRepository.class);
+    private final RecruitmentRoundRepository rounds = mock(RecruitmentRoundRepository.class);
 
     private final ApplicationStatusService statusService = new ApplicationStatusServiceImpl(applications, histories,
             lookups, interviews, events, feedbacks, offers);
     private final EmployerApplicationServiceImpl employerService = new EmployerApplicationServiceImpl(applications,
             histories, mock(ApplicationNoteRepository.class), statusService, interviews, mock(ResumeService.class),
             users, events, offers, mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
-    private final ApplicationServiceImpl candidateService = new ApplicationServiceImpl(mock(PostPublicationPolicy.class),
-            applications, histories, mock(EmployerPostRepository.class), mock(ResumeRepository.class),
-            mock(ResumeService.class), users, new ApplicationProperties(), events, statusService, offers);
+    private final ApplicationServiceImpl candidateService = new ApplicationServiceImpl(publication,
+            applications, histories, posts, mock(ResumeRepository.class),
+            mock(ResumeService.class), users, new ApplicationProperties(), events, statusService, offers, rounds);
 
     private final User employer = User.builder().id(4L).build();
     private final User candidate = User.builder().id(7L).build();
     private final Application application = Application.builder().id(9L).candidate(candidate)
-            .post(EmployerPost.builder().id(1L).build()).status(ApplicationStatus.INTERVIEW)
+            .post(EmployerPost.builder().id(1L).status(org.backend.post.enums.PostStatus.ACTIVE)
+                    .recruitmentRound(1).positions(1).build()).recruitmentRound(1)
+            .status(ApplicationStatus.INTERVIEW)
             .statusChangedAt(Instant.now()).version(2L).build();
 
     @BeforeEach
@@ -94,6 +101,7 @@ class ApplicationOfferTest {
         when(offers.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(applications.findByIdAndPost_Employer_Id(9L, 4L)).thenReturn(Optional.of(application));
         when(applications.findByIdAndCandidate_Id(9L, 7L)).thenReturn(Optional.of(application));
+        when(publication.lockPost(1L)).thenReturn(application.getPost());
         when(lookups.findForSelection(any(), any())).thenReturn(List.of(LookupValue.builder().build()));
     }
 
@@ -198,6 +206,41 @@ class ApplicationOfferTest {
         assertEquals(OfferStatus.ACCEPTED, offer.getStatus());
         assertNotNull(offer.getRespondedAt());
         verify(events).publishEvent(new ApplicationEvent(9L, ApplicationHistoryAction.OFFER_ACCEPTED));
+    }
+
+    @Test
+    void acceptingLastOfferClosesCurrentRoundAndPost() {
+        when(users.getCurrentUserLogin()).thenReturn(candidate);
+        application.setStatus(ApplicationStatus.OFFER);
+        givenPendingOffer(Instant.now().plus(1, ChronoUnit.DAYS));
+        RecruitmentRound round = RecruitmentRound.builder().post(application.getPost()).number(1).positions(1).build();
+        when(rounds.findByPost_IdAndNumber(1L, 1)).thenReturn(Optional.of(round));
+        when(applications.countByPost_IdAndRecruitmentRoundAndStatus(1L, 1, ApplicationStatus.HIRED))
+                .thenReturn(1L);
+
+        var response = candidateService.acceptOffer(9L, new RespondOfferRequest(null, 1L));
+
+        assertEquals(org.backend.post.enums.PostStatus.CLOSED, application.getPost().getStatus());
+        assertEquals("FILLED", round.getCloseReason());
+        assertNotNull(round.getClosedAt());
+        assertEquals(true, response.getPositionsFilled());
+        verify(posts).save(application.getPost());
+    }
+
+    @Test
+    void acceptingOldRoundOfferDoesNotCloseReopenedPost() {
+        when(users.getCurrentUserLogin()).thenReturn(candidate);
+        application.setStatus(ApplicationStatus.OFFER);
+        application.getPost().setRecruitmentRound(2);
+        givenPendingOffer(Instant.now().plus(1, ChronoUnit.DAYS));
+        when(applications.countByPost_IdAndRecruitmentRoundAndStatus(1L, 2, ApplicationStatus.HIRED))
+                .thenReturn(1L);
+
+        var response = candidateService.acceptOffer(9L, new RespondOfferRequest(null, 1L));
+
+        assertEquals(org.backend.post.enums.PostStatus.ACTIVE, application.getPost().getStatus());
+        assertEquals(false, response.getPositionsFilled());
+        verify(posts, never()).save(any());
     }
 
     @Test

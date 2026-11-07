@@ -24,6 +24,7 @@ public class ApplicationResponse {
     private Long version;
 
     private Long postId;
+    private Integer recruitmentRound;
     private String postTitle;
     private PostStatus postStatus;
     private EmployerPostCompanyResponse company;
@@ -66,6 +67,7 @@ public class ApplicationResponse {
                 .viewed(application.getEmployerViewedAt() != null)
                 .version(application.getVersion())
                 .postId(application.getPost().getId())
+                .recruitmentRound(application.getRecruitmentRound())
                 .postTitle(application.getPost().getTitle())
                 .postStatus(application.getPost().getStatus())
                 .company(EmployerPostCompanyResponse.from(application.getPost().getCompany()))

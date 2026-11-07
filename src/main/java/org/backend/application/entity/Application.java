@@ -44,6 +44,9 @@ public class Application extends SoftDeleteEntity {
     @JoinColumn(name = "post_id", nullable = false)
     private EmployerPost post;
 
+    @Column(name = "recruitment_round", nullable = false)
+    private Integer recruitmentRound;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "candidate_id", nullable = false)
     private User candidate;

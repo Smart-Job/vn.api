@@ -78,7 +78,7 @@ class ApplicationServiceTest {
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private final ApplicationService service = new ApplicationServiceImpl(publication, applications, histories, posts, resumes,
             resumeService, users, properties, mock(ApplicationEventPublisher.class), mock(ApplicationStatusService.class),
-            mock(ApplicationOfferRepository.class));
+            mock(ApplicationOfferRepository.class), mock(org.backend.post.repository.RecruitmentRoundRepository.class));
     private final User candidate = User.builder().id(7L).fullName("A").email("a@mail.local").build();
     private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, "A",
             "a@mail.local", "0912345678", null);
@@ -99,7 +99,7 @@ class ApplicationServiceTest {
     @Test
     void submitRejectsReapplyInsideCooldownWithoutSaving() {
         givenOpenPost();
-        when(applications.findFirstByPost_IdAndCandidate_IdOrderByCreatedAtDesc(1L, 7L)).thenReturn(Optional.of(
+        when(applications.findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(1L, 1, 7L)).thenReturn(Optional.of(
                 Application.builder().status(ApplicationStatus.REJECTED)
                         .statusChangedAt(Instant.now().minus(13, ChronoUnit.DAYS)).build()));
 
@@ -112,7 +112,7 @@ class ApplicationServiceTest {
     @Test
     void submitLeavesConcurrentDuplicateToGlobalHandler() {
         givenOpenPost();
-        when(applications.findFirstByPost_IdAndCandidate_IdOrderByCreatedAtDesc(1L, 7L)).thenReturn(Optional.of(
+        when(applications.findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(1L, 1, 7L)).thenReturn(Optional.of(
                 Application.builder().status(ApplicationStatus.REJECTED)
                         .statusChangedAt(Instant.now().minus(15, ChronoUnit.DAYS)).build()));
         when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(
@@ -139,6 +139,47 @@ class ApplicationServiceTest {
         assertEquals(3L, saved.getValue().getResumeId());
         assertEquals("{\"html\":\"<div></div>\"}", saved.getValue().getResumeSnapshot());
         assertEquals(3L, response.getResumeId());
+        assertEquals(1, saved.getValue().getRecruitmentRound());
+    }
+
+    @Test
+    void closedPostRejectsNewApplication() {
+        givenOpenPost();
+        posts.findById(1L).orElseThrow().setStatus(PostStatus.CLOSED);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> service.submit(1L, request));
+
+        assertEquals(ErrorMessage.APPLICATION_POST_NOT_OPEN, exception.getErrorMessage());
+        verify(applications, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void filledRoundRejectsNewApplicationEvenIfPostIsStillActive() {
+        givenOpenPost();
+        posts.findById(1L).orElseThrow().setPositions(1);
+        when(applications.countByPost_IdAndRecruitmentRoundAndStatus(1L, 1, ApplicationStatus.HIRED))
+                .thenReturn(1L);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> service.submit(1L, request));
+
+        assertEquals(ErrorMessage.APPLICATION_POSITIONS_FILLED, exception.getErrorMessage());
+        verify(applications, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void oldRoundApplicationDoesNotBlockNewRound() {
+        givenOpenPost();
+        posts.findById(1L).orElseThrow().setRecruitmentRound(2);
+        when(applications.findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(1L, 1, 7L))
+                .thenReturn(Optional.of(Application.builder().status(ApplicationStatus.HIRED).build()));
+        Resume resume = Resume.builder().id(3L).build();
+        when(resumes.findByIdAndUser_Id(3L, 7L)).thenReturn(Optional.of(resume));
+        when(applications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.submit(1L, request);
+
+        assertEquals(2, response.getRecruitmentRound());
+        verify(applications).findFirstByPost_IdAndRecruitmentRoundAndCandidate_IdOrderByCreatedAtDesc(1L, 2, 7L);
     }
 
     @Test
@@ -301,6 +342,7 @@ class ApplicationServiceTest {
         when(publication.isContentCurrent(any())).thenReturn(true);
         when(publication.lockPost(1L)).thenAnswer(i -> posts.findById(1L).orElseThrow());
         when(posts.findById(1L)).thenReturn(Optional.of(EmployerPost.builder().id(1L).status(PostStatus.ACTIVE)
+                .recruitmentRound(1)
                 .company(Company.builder().verificationStatus(CompanyVerificationStatus.VERIFIED).build()).build()));
     }
 }

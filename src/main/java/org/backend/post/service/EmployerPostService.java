@@ -7,6 +7,7 @@ import org.backend.post.dto.request.UpdateEmployerPostRequest;
 import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.dto.response.CreateEmployerPostResponse;
 import org.backend.post.dto.response.EmployerPostResponse;
+import org.backend.post.dto.response.RecruitmentRoundResponse;
 import org.backend.post.entity.EmployerPost;
 import org.springframework.data.domain.Page;
 
@@ -21,6 +22,8 @@ public interface EmployerPostService {
     EmployerPostResponse updateEmployerPost(Long id, UpdateEmployerPostRequest request);
 
     EmployerPostResponse getEmployerPost(Long id);
+
+    List<RecruitmentRoundResponse> recruitmentRounds(Long id);
 
     EmployerPostResponse updateEmployerPostStatus(Long id, UpdateEmployerPostStatusRequest request);
 

@@ -208,7 +208,7 @@ API chỉ trả enum `status`, không trả nhãn; FE tự map enum sang chữ (
 | Mã | Quy tắc | Vi phạm |
 | --- | --- | --- |
 | BR-01 | Người nộp có role `JOB_SEEKER`, tài khoản `active` | 403 |
-| BR-02 | Tin **đang nhận đơn**: tồn tại, chưa xóa, `status = ACTIVE`, (`expireDate` null hoặc > now), (`activeDate` null hoặc ≤ now), công ty `VERIFIED` | `400 APPLICATION_POST_NOT_OPEN` (tin không tồn tại → 404) |
+| BR-02 | Tin **đang nhận đơn**: tồn tại, chưa xóa, `status = ACTIVE`, (`expireDate` null hoặc > now), (`activeDate` null hoặc ≤ now), công ty `VERIFIED`, và số `HIRED` trong đợt hiện tại chưa đủ `positions` | `400 APPLICATION_POST_NOT_OPEN` hoặc `APPLICATION_POSITIONS_FILLED` (tin không tồn tại → 404) |
 | BR-03 | Không dựa vào scheduler: tin quá `expireDate` mà vẫn `ACTIVE` được coi là không nhận đơn | như BR-02 |
 | BR-04 | `resumeId` thuộc ứng viên và chưa bị xóa | `404 APPLICATION_RESUME_NOT_FOUND` |
 | BR-05 | Có CV thuộc ứng viên, chưa bị xóa; `html` có thể `null` với CV mới tạo/import | Không có CV: eligibility trả `NO_READY_RESUME`; ID CV không hợp lệ: `404 APPLICATION_RESUME_NOT_FOUND` |
@@ -223,8 +223,8 @@ API chỉ trả enum `status`, không trả nhãn; FE tự map enum sang chữ (
 
 | Mã | Quy tắc |
 | --- | --- |
-| BR-13 | Mỗi ứng viên tối đa **1 đơn đang hiệu lực hoặc `HIRED`** trên 1 tin. Bảo đảm ở DB bằng partial unique index (mục 7.1). Request trùng (double-click, 2 tab) → `409 APPLICATION_ALREADY_EXISTS` |
-| BR-14 | Nộp lại dựa trên **đơn gần nhất** của ứng viên cho tin đó: |
+| BR-13 | Mỗi ứng viên tối đa **1 đơn đang hiệu lực hoặc `HIRED`** trên một tin trong cùng đợt tuyển. Bảo đảm ở DB bằng partial unique index (mục 7.1). Request trùng (double-click, 2 tab) → `409 APPLICATION_ALREADY_EXISTS` |
+| BR-14 | Nộp lại dựa trên **đơn gần nhất trong đợt hiện tại** của ứng viên cho tin đó; đơn của đợt cũ không chặn nộp ở đợt mới: |
 
 | Đơn gần nhất | Kết quả |
 | --- | --- |
@@ -272,7 +272,7 @@ Chi tiết đơn không báo CV gốc đã đổi sau khi nộp; FE hiện nút 
 | BR-23 | Email từ chối luôn ghi ngày được nộp lại (theo BR-14), không phụ thuộc BR-22 |
 | BR-24 | Đổi trạng thái gửi kèm `version` (optimistic lock). Lệch → `409 APPLICATION_MODIFIED`, FE tải lại đơn |
 | BR-25 | Đơn vẫn xử lý được khi tin `CLOSED`/`EXPIRED`, hoặc công ty chưa/không còn `VERIFIED` — chỉ chặn đơn **mới** |
-| BR-26 | Khi chuyển `HIRED` và số đơn `HIRED` của tin ≥ `positions` → response trả `positionsFilled = true` để FE gợi ý đóng tin. Hệ thống **không** tự đóng tin |
+| BR-26 | Khi ứng viên chấp nhận offer và số đơn `HIRED` trong đợt hiện tại ≥ `positions`, bài chuyển `CLOSED`, ngừng nhận đơn mới và response trả `positionsFilled = true` |
 | BR-27 | Ghi chú nội bộ ≤ 2000 ký tự; chỉ tác giả sửa/xóa (xóa mềm); ứng viên không bao giờ thấy |
 
 ### 6.6. Dữ liệu tin và CV sau khi nộp
@@ -317,9 +317,10 @@ Index:
 
 | Tên | Định nghĩa | Dùng cho |
 | --- | --- | --- |
-| `uk_applications_live_post_candidate` | `UNIQUE (post_id, candidate_id) WHERE status NOT IN ('WITHDRAWN', 'REJECTED') AND NOT is_deleted` | BR-13 |
+| `uk_applications_live_post_round_candidate` | `UNIQUE (post_id, recruitment_round, candidate_id) WHERE status NOT IN ('WITHDRAWN', 'REJECTED') AND NOT is_deleted` | BR-13 |
 | `idx_applications_post_status` | `(post_id, status)` | Danh sách / đếm của NTD |
 | `idx_applications_post_candidate_created` | `(post_id, candidate_id, created_at DESC)` | Tìm đơn gần nhất (BR-14) |
+| `idx_applications_post_round_created` | `(post_id, recruitment_round, created_at DESC)` | Danh sách theo đợt tuyển |
 | `idx_applications_candidate_created` | `(candidate_id, created_at DESC)` | "Việc đã ứng tuyển" |
 
 ### 7.2. Bảng `application_status_histories`
@@ -793,7 +794,7 @@ Tin `CLOSED`: ứng viên mới bị chặn (`POST_NOT_OPEN`); đơn cũ vẫn x
 
 ### KB-15 — Đủ số lượng tuyển
 
-Tin `positions = 1`; chuyển đơn đầu tiên sang `HIRED` → response `positionsFilled = true`, FE gợi ý "Đóng tin?". Tin không tự đóng.
+Tin `positions = 1`; ứng viên chấp nhận offer đầu tiên → response `positionsFilled = true`, tin tự chuyển `CLOSED`. Đơn cũ vẫn xử lý được.
 
 ### KB-16 — Truy cập trái phép
 
@@ -833,7 +834,7 @@ Tin của công ty không còn nhận đơn mới; NTD vẫn xử lý các đơn
 | T-16 | Service | Version cũ khi đổi trạng thái / rút / đổi CV | `APPLICATION_MODIFIED` |
 | T-17 | Controller | NTD khác, ứng viên khác, `EMPLOYER` nộp đơn | 404 / 404 / 403 |
 | T-18 | Service | Xóa tin có đơn | `EMPLOYER_POST_HAS_APPLICATIONS` |
-| T-19 | Service | `HIRED` đủ `positions` | `positionsFilled = true`, tin không đổi trạng thái |
+| T-19 | Service | `HIRED` đủ `positions` trong đợt hiện tại | `positionsFilled = true`, tin chuyển `CLOSED` |
 | T-20 | Integration | Email listener ném lỗi | Đơn vẫn được lưu, request trả 200 |
 
 ---
@@ -855,7 +856,7 @@ Chuẩn bị:
 | 6 | A | Mở "Việc đã ứng tuyển" | Nhãn "Mời phỏng vấn" + timeline; không thấy ghi chú |
 | 7 | NTD | Từ chối C, bật chia sẻ lý do | C thấy lý do + ngày được nộp lại |
 | 8 | B | Rút đơn | NTD nhận email, tab "Đã rút (1)" |
-| 9 | NTD | A: `INTERVIEW → OFFER → HIRED` | `positionsFilled` → gợi ý đóng tin |
+| 9 | A | Chấp nhận offer, số `HIRED` đủ `positions` | `positionsFilled = true`, tin tự đóng |
 | 10 | NTD | Mở lịch sử đơn A | Activity Log: ai, khi nào, từ → tới |
 | 11 | NTD | Thử xóa tin | Bị chặn, chỉ cho đóng |
 
