@@ -11,6 +11,8 @@ databaseChangeLog:
   - include:
       file: db/changelog/admin/0006-admin-payment-grants.yaml
   - include:
+      file: db/changelog/admin/0007-admin-post-risk-assessments.yaml
+  - include:
       file: db/changelog/changes/0038-create-notifications.yaml
   - include:
       file: db/changelog/changes/0043-notification-localizations.yaml

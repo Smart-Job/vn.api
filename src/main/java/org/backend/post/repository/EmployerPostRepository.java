@@ -14,6 +14,10 @@ import java.util.List;
 
 public interface EmployerPostRepository extends JpaRepository<EmployerPost, Long>, JpaSpecificationExecutor<EmployerPost> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"company", "salary", "location", "location.province"})
+    @Query("select p from EmployerPost p where p.id = :id")
+    java.util.Optional<EmployerPost> findForRiskReviewById(@Param("id") Long id);
+
     interface PublicationState {
         Instant getPaidUntil(); Instant getFeaturedUntil();
     }

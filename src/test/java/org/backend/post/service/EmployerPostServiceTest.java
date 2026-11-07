@@ -23,6 +23,7 @@ import org.backend.post.dto.request.UpdateEmployerPostStatusRequest;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.entity.EmployerPostSalary;
 import org.backend.post.entity.RecruitmentRound;
+import org.backend.post.event.AdminPostRiskReviewRequestedEvent;
 import org.backend.post.repository.SimilarPostRepository;
 import org.backend.post.repository.RecruitmentRoundRepository;
 import org.backend.post.enums.PostStatus;
@@ -35,7 +36,9 @@ import org.backend.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
 
@@ -69,6 +72,7 @@ class EmployerPostServiceTest {
     private final SimilarPostRepository similarPosts = mock(SimilarPostRepository.class);
     private final RecruitmentRoundRepository rounds = mock(RecruitmentRoundRepository.class);
     private final ApplicationRepository applications = mock(ApplicationRepository.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private EmployerPostService service;
 
     private final User employer = User.builder().id(7L).role(UserRole.EMPLOYER).build();
@@ -81,7 +85,7 @@ class EmployerPostServiceTest {
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 applications, publishing, mock(org.backend.payment.service.PostStatsService.class),
                 new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class),
-                similarPosts, rounds);
+                similarPosts, rounds, events);
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);
         company = Company.builder().id(3L).owner(employer).address(companyAddress)
@@ -193,6 +197,31 @@ class EmployerPostServiceTest {
         service.updateEmployerPostStatus(20L, new UpdateEmployerPostStatusRequest(PostStatus.ACTIVE));
         assertEquals(2, post.getRecruitmentRound());
         verify(rounds, times(1)).save(any(RecruitmentRound.class));
+        verify(events, times(1)).publishEvent(any(AdminPostRiskReviewRequestedEvent.class));
+    }
+
+    @Test
+    void reopeningExpiredActivePostCreatesRoundAndRequestsRiskReview() {
+        EmployerPost post = ownedPost(companyAddress);
+        post.setStatus(PostStatus.ACTIVE);
+        post.setRecruitmentRound(1);
+        post.setTitle("Java developer");
+        post.setDescription("Mô tả");
+        post.setPositions(1);
+        post.setExpireDate(Instant.now().minusSeconds(3600));
+        EmployerPostSalary salary = new EmployerPostSalary();
+        salary.setSalaryMode(SalaryMode.FIXED);
+        salary.setAmount(1000);
+        post.setSalary(salary);
+        RecruitmentRound first = RecruitmentRound.builder().post(post).number(1).positions(1).build();
+        when(rounds.findByPost_IdAndNumber(20L, 1)).thenReturn(Optional.of(first));
+
+        service.updateEmployerPostStatus(20L, new UpdateEmployerPostStatusRequest(PostStatus.ACTIVE));
+
+        assertEquals(2, post.getRecruitmentRound());
+        assertEquals("EXPIRED", first.getCloseReason());
+        verify(rounds).save(any(RecruitmentRound.class));
+        verify(events).publishEvent(any(AdminPostRiskReviewRequestedEvent.class));
     }
 
     @Test

@@ -1,5 +1,5 @@
 {
-  "contractVersion" : "ADMIN-SCOPE-STEP-3-ADMIN-ONLY",
+  "contractVersion" : "ADMIN-WEB-COMPATIBILITY-2026-10-29",
   "actor" : "ADMIN (CurrentUserPrincipal.role, not a granted role name)",
   "endpoints" : [ {
     "method" : "GET",
@@ -1977,6 +1977,7 @@
         "recruitmentRound" : "java.lang.Integer",
         "requiredDocumentCodes" : "java.util.List<java.lang.String>",
         "reviewSubmittedAt" : "java.time.Instant",
+        "riskAssessment" : "org.backend.post.dto.response.AdminPostRiskAssessmentResponse",
         "salary" : "org.backend.post.dto.response.EmployerSalaryResponse",
         "showContactInformation" : "boolean",
         "skillCodes" : "java.util.List<java.lang.String>",
@@ -2009,6 +2010,36 @@
         "submittedRevision" : "java.lang.Long",
         "version" : "long"
       }
+    },
+    "org.backend.post.dto.response.AdminPostRiskReviewResponse" : {
+      "properties" : {
+        "analyzedAt" : "java.time.Instant",
+        "findings" : "java.util.List<org.backend.post.dto.response.AdminPostRiskReviewResponse$Finding>",
+        "humanDecisionRequired" : "boolean",
+        "modelVersion" : "java.lang.String",
+        "postId" : "java.lang.Long",
+        "recommendedAction" : "java.lang.String",
+        "riskLevel" : "java.lang.String",
+        "riskScore" : "int",
+        "summary" : "java.lang.String"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostRiskReviewResponse$Finding" : {
+      "properties" : {
+        "category" : "java.lang.String",
+        "evidence" : "java.lang.String",
+        "explanation" : "java.lang.String",
+        "severity" : "java.lang.String"
+      }
+    },
+    "org.backend.post.dto.response.AdminPostRiskAssessmentResponse" : {
+      "properties" : {
+        "result" : "org.backend.post.dto.response.AdminPostRiskReviewResponse",
+        "status" : "org.backend.post.enums.AdminPostRiskAssessmentStatus"
+      }
+    },
+    "org.backend.post.enums.AdminPostRiskAssessmentStatus" : {
+      "values" : [ "PENDING", "COMPLETED", "UNAVAILABLE", "FAILED" ]
     },
     "org.backend.post.dto.response.EmployerPostCompanyResponse" : {
       "properties" : {

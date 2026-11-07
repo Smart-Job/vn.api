@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "[Admin] [Post Moderation] APIs")
 public class AdminPostModerationController {
     private final AdminPostModerationService moderation;
-
     @Operation(summary = "Get moderation queue", description = "Optional post-publication review used by the deployed Admin web. PENDING includes only ACTIVE posts of verified, non-deleted companies within publication dates and without a matching decision or explicit hold. This is not an Employer submission or a prerequisite for publication.")
     @GetMapping("/moderation-queue")
     @PreAuthorize("hasAuthority('post_admin_read')")

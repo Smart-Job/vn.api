@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0007-admin-post-risk-assessments
+      author: smart-job
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            tableExists:
+              schemaName: public
+              tableName: admin_post_risk_assessments
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE admin_post_risk_assessments (
+                post_id BIGINT PRIMARY KEY REFERENCES employer_posts(id) ON DELETE CASCADE,
+                request_id VARCHAR(36) NOT NULL,
+                status VARCHAR(20) NOT NULL,
+                result_json TEXT,
+                updated_at TIMESTAMPTZ NOT NULL,
+                CONSTRAINT ck_admin_post_risk_assessment_status
+                  CHECK (status IN ('PENDING', 'COMPLETED', 'UNAVAILABLE', 'FAILED'))
+              );
+              CREATE INDEX idx_admin_post_risk_assessment_status
+                ON admin_post_risk_assessments(status, updated_at);
+            splitStatements: true

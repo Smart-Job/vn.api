@@ -26,7 +26,7 @@ public class AdminPostController {
 
     private final AdminPostReadService employerPostService;
 
-    @Operation(summary = "Search job posts", description = "Search by recruitment status, company, employer, keyword, moderationStatus and publicationHeld. Moderation fields remain compatible with the deployed Admin web; an approval is not required before Employer publication.")
+    @Operation(summary = "Search job posts", description = "Search by recruitment status, company, employer, keyword, moderationStatus and publicationHeld. Includes the latest automatic AI risk assessment when available. Moderation fields remain compatible with the deployed Admin web; an approval is not required before Employer publication.")
     @PostMapping("/search")
     public ResponseEntity<ApiResponse<Page<AdminPostResponse>>> searchPosts(
             @RequestBody(required = false) AdminPostFilterRequest request) {
@@ -35,7 +35,7 @@ public class AdminPostController {
                 "EMPLOYER_POST_LIST_SUCCESS"));
     }
 
-    @Operation(summary = "Get job post detail", description = "Get one job post detail for admin")
+    @Operation(summary = "Get job post detail", description = "Get one job post detail for Admin, including its latest automatic AI risk assessment when available.")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<AdminPostResponse>> getPost(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(

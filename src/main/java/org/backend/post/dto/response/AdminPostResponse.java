@@ -6,4 +6,10 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 public record AdminPostResponse(@JsonUnwrapped EmployerPostResponse post,
                                 @JsonUnwrapped AdminPostAdditionalFields additionalFields,
                                 @JsonUnwrapped AdminPostReviewFields review,
-                                Boolean additionalContentCurrent) {}
+                                Boolean additionalContentCurrent,
+                                AdminPostRiskAssessmentResponse riskAssessment) {
+    public AdminPostResponse(EmployerPostResponse post, AdminPostAdditionalFields additionalFields,
+                             AdminPostReviewFields review, Boolean additionalContentCurrent) {
+        this(post, additionalFields, review, additionalContentCurrent, null);
+    }
+}
