@@ -31,7 +31,8 @@ public class RecruitmentRound {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    /** EAGER: EmployerPost has @SoftDelete, so Hibernate refuses a LAZY to-one here and the app fails to start. */
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "post_id", nullable = false)
     private EmployerPost post;
 
