@@ -30,4 +30,6 @@ Khi bấm ô tài khoản, tin hoặc ứng tuyển, dùng `data.series` của r
 
 Mỗi dòng trong `data.planPerformance` gồm `planCode`, `planName`, `successfulOrders` (đơn trong kỳ), `revenueVnd` (tiền trong kỳ), `activeCompaniesNow` (công ty còn thời hạn tại thời điểm gọi). FE sắp xếp theo cột người dùng chọn. Gói trả phí đang bán xuất hiện kể cả khi chưa có đơn. Gói đã ngừng bán vẫn xuất hiện nếu có giao dịch trong kỳ hoặc công ty còn sử dụng. Đăng ký do Admin tặng có thể còn hiệu lực nhưng riêng việc tặng không tạo đơn thanh toán thành công.
 
+Nếu dữ liệu cũ có đơn SUCCESS thiếu mã gói, bảng có thêm dòng `planName="Giao dịch chưa gắn gói"`, `planCode=null` (hoặc bị lược khỏi JSON). Hiển thị dòng này để tổng doanh thu các dòng khớp `revenueVnd` trên thẻ. Đây là nhóm giao dịch lịch sử, không phải gói để mua hoặc sửa.
+
 Swagger nhóm Admin: `/v3/api-docs/admin`. Trong Bruno mở `BackendAdmin/Dashboard`, `BackendAdmin/Posts/Search Posts` và `BackendAdmin/Admin - Payments`.

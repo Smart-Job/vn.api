@@ -190,8 +190,8 @@ public class AdminPaymentService {
         Map<String, Long> orders = new java.util.HashMap<>();
         Map<String, Long> revenue = new java.util.HashMap<>();
         for (var sale : sales) {
-            if (sale.planCode() == null) continue;
-            names.putIfAbsent(sale.planCode(), sale.planCode());
+            names.putIfAbsent(sale.planCode(),
+                    sale.planCode() == null ? "Giao dịch chưa gắn gói" : sale.planCode());
             orders.merge(sale.planCode(), sale.orders(), Long::sum);
             revenue.merge(sale.planCode(), sale.revenue(), Long::sum);
         }
