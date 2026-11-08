@@ -96,6 +96,13 @@ public class InterviewSupport {
                 || interview.getStatus().isOpen() && interview.getEndsAt().isBefore(now);
     }
 
+    public boolean candidateNeedsAction(Interview interview, Instant now, boolean hasPendingReschedule) {
+        return interview.getStatus() == InterviewStatus.SCHEDULED
+                && interview.getConfirmedAt() == null
+                && interview.getEndsAt().isAfter(now)
+                && !hasPendingReschedule;
+    }
+
     public int rescheduleRequestsLeft(long used) {
         return (int) Math.max(0, properties.getMaxRescheduleRequests() - used);
     }
@@ -117,7 +124,8 @@ public class InterviewSupport {
             InterviewResponse.InterviewResponseBuilder builder = response(interview, now).toBuilder()
                     .pendingRescheduleRequest(RescheduleRequestResponse.from(pending.get(interview.getId())));
             if (employerView) builder.needsAction(needsAction(interview, now));
-            else builder.rescheduleRequestsLeft(rescheduleRequestsLeft(used.getOrDefault(interview.getId(), 0L)));
+            else builder.needsAction(candidateNeedsAction(interview, now, pending.containsKey(interview.getId())))
+                    .rescheduleRequestsLeft(rescheduleRequestsLeft(used.getOrDefault(interview.getId(), 0L)));
             return builder.build();
         }).toList();
     }

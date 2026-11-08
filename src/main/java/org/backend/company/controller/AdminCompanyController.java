@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequiredArgsConstructor
@@ -56,6 +57,8 @@ public class AdminCompanyController {
             @RequestParam(required = false) CompanyType companyType,
             @RequestParam(required = false) Long ownerUserId,
             @RequestParam(required = false) Long provinceCode,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -63,7 +66,8 @@ public class AdminCompanyController {
         Pageable pageable = buildPageable(page, size, sortBy, sortDirection);
 
         return ResponseEntity.ok(ApiResponse.success(
-                companyService.getAdminCompanies(keyword, verificationStatus, companyType, ownerUserId, provinceCode, pageable),
+                companyService.getAdminCompanies(keyword, verificationStatus, companyType, ownerUserId, provinceCode,
+                        createdFrom, createdTo, pageable),
                 "COMPANY_LIST_SUCCESS"));
     }
 

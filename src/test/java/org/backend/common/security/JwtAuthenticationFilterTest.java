@@ -170,6 +170,7 @@ class JwtAuthenticationFilterTest {
 
         assertEquals(401, response.getStatus());
         assertFalse(objectMapper.readTree(response.getContentAsString()).get("success").asBoolean());
+        assertEquals("AUTH_INVALID_TOKEN", objectMapper.readTree(response.getContentAsString()).get("code").asText());
         assertNull(chain.getRequest(), "Rejected token must not reach the protected endpoint");
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }

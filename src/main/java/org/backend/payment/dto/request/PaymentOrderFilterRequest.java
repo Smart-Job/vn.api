@@ -29,7 +29,9 @@ public class PaymentOrderFilterRequest extends BaseFilter<PaymentOrder> {
 
     @Override
     public Specification<PaymentOrder> toSpecification() {
-        return (root, query, cb) -> {
+        validateRange(from, to, "from/to");
+        Specification<PaymentOrder> created = createdAtSpecification();
+        return created.and((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (companyId != null) predicates.add(cb.equal(root.get("companyId"), companyId));
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
@@ -39,6 +41,6 @@ public class PaymentOrderFilterRequest extends BaseFilter<PaymentOrder> {
             if (to != null) predicates.add(cb.lessThan(root.get("createdAt"), to));
             if (Boolean.TRUE.equals(reviewRequired)) predicates.add(cb.isNotNull(root.get("reviewRequiredAt")));
             return cb.and(predicates.toArray(Predicate[]::new));
-        };
+        });
     }
 }

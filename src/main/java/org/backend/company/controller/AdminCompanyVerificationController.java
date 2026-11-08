@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequiredArgsConstructor
@@ -45,11 +46,14 @@ public class AdminCompanyVerificationController {
             @RequestParam(defaultValue = "PENDING") CompanyVerificationRequestStatus status,
             @RequestParam(required = false) Long companyId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Instant submittedFrom,
+            @RequestParam(required = false) Instant submittedTo,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)),
                 Sort.by("submittedAt").ascending().and(Sort.by("id")));
-        return ResponseEntity.ok(ApiResponse.success(companyService.getAdminVerificationRequests(status, companyId, keyword, pageable), "COMPANY_VERIFICATION_QUEUE_SUCCESS"));
+        return ResponseEntity.ok(ApiResponse.success(companyService.getAdminVerificationRequests(status, companyId, keyword,
+                submittedFrom, submittedTo, pageable), "COMPANY_VERIFICATION_QUEUE_SUCCESS"));
     }
 
     @Operation(summary = "Get verification dossier", description = "Company, submitted document reference and request version. Load decision history separately at /{requestId}/histories; download documents using the protected File API")

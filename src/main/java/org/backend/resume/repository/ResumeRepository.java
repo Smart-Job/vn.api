@@ -2,12 +2,14 @@ package org.backend.resume.repository;
 
 import jakarta.persistence.LockModeType;
 import org.backend.resume.entity.Resume;
+import org.backend.resume.enums.ResumeSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface ResumeRepository extends JpaRepository<Resume, Long> {
     @EntityGraph(attributePaths = {"templateRevision", "templateRevision.template"})
@@ -22,11 +24,17 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
               AND (:primary IS NULL OR r.primary = :primary)
               AND (:templateCode IS NULL OR (r.resumeSource = org.backend.resume.enums.ResumeSource.BUILDER
                    AND template.code = :templateCode))
+              AND (:resumeSource IS NULL OR r.resumeSource = :resumeSource)
+              AND (:createdFrom IS NULL OR r.createdAt >= :createdFrom)
+              AND (:createdTo IS NULL OR r.createdAt < :createdTo)
             """)
     Page<Resume> searchOwned(@Param("userId") Long userId,
                              @Param("keyword") String keyword,
                              @Param("primary") Boolean primary,
                              @Param("templateCode") String templateCode,
+                             @Param("resumeSource") ResumeSource resumeSource,
+                             @Param("createdFrom") Instant createdFrom,
+                             @Param("createdTo") Instant createdTo,
                              Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

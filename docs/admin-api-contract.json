@@ -82,6 +82,16 @@
       "type" : "java.lang.Long"
     }, {
       "in" : "query",
+      "name" : "createdFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "createdTo",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
       "name" : "page",
       "required" : false,
       "default" : "0",
@@ -163,6 +173,16 @@
       "name" : "keyword",
       "required" : false,
       "type" : "java.lang.String"
+    }, {
+      "in" : "query",
+      "name" : "submittedFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "submittedTo",
+      "required" : false,
+      "type" : "java.time.Instant"
     }, {
       "in" : "query",
       "name" : "page",
@@ -327,6 +347,16 @@
       "type" : "java.lang.String"
     }, {
       "in" : "query",
+      "name" : "createdFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "createdTo",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
       "name" : "page",
       "required" : false,
       "default" : "0",
@@ -432,6 +462,16 @@
       "type" : "java.lang.String"
     }, {
       "in" : "query",
+      "name" : "createdFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "createdTo",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
       "name" : "page",
       "required" : false,
       "default" : "0",
@@ -466,6 +506,16 @@
       "name" : "id",
       "required" : true,
       "type" : "java.lang.Long"
+    }, {
+      "in" : "query",
+      "name" : "occurredFrom",
+      "required" : false,
+      "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "occurredTo",
+      "required" : false,
+      "type" : "java.time.Instant"
     }, {
       "in" : "query",
       "name" : "page",
@@ -1544,6 +1594,8 @@
     "org.backend.payment.dto.request.CallBillingFilterRequest" : {
       "properties" : {
         "companyId" : "java.lang.Long",
+        "createdFrom" : "java.time.Instant",
+        "createdTo" : "java.time.Instant",
         "page" : "java.lang.Integer",
         "shortfallOnly" : "java.lang.Boolean",
         "size" : "java.lang.Integer",
@@ -1554,6 +1606,8 @@
       "properties" : {
         "code" : "java.lang.String",
         "companyId" : "java.lang.Long",
+        "createdFrom" : "java.time.Instant",
+        "createdTo" : "java.time.Instant",
         "from" : "java.time.Instant",
         "gateway" : "org.backend.payment.enums.PaymentGatewayType",
         "needsAttention" : "java.lang.Boolean",
@@ -1567,6 +1621,8 @@
     "org.backend.payment.dto.request.SubscriptionFilterRequest" : {
       "properties" : {
         "companyId" : "java.lang.Long",
+        "createdFrom" : "java.time.Instant",
+        "createdTo" : "java.time.Instant",
         "expiringWithinDays" : "java.lang.Integer",
         "page" : "java.lang.Integer",
         "planCode" : "java.lang.String",
@@ -1895,6 +1951,8 @@
     "org.backend.post.dto.request.admin.AdminPostFilterRequest" : {
       "properties" : {
         "companyId" : "java.lang.Long",
+        "createdFrom" : "java.time.Instant",
+        "createdTo" : "java.time.Instant",
         "employerId" : "java.lang.Long",
         "keyword" : "java.lang.String",
         "moderationStatus" : "org.backend.post.enums.PostModerationStatus",
@@ -2042,6 +2100,12 @@
         "version" : "long"
       }
     },
+    "org.backend.post.dto.response.AdminPostRiskAssessmentResponse" : {
+      "properties" : {
+        "result" : "org.backend.post.dto.response.AdminPostRiskReviewResponse",
+        "status" : "org.backend.post.enums.AdminPostRiskAssessmentStatus"
+      }
+    },
     "org.backend.post.dto.response.AdminPostRiskReviewResponse" : {
       "properties" : {
         "analyzedAt" : "java.time.Instant",
@@ -2062,15 +2126,6 @@
         "explanation" : "java.lang.String",
         "severity" : "java.lang.String"
       }
-    },
-    "org.backend.post.dto.response.AdminPostRiskAssessmentResponse" : {
-      "properties" : {
-        "result" : "org.backend.post.dto.response.AdminPostRiskReviewResponse",
-        "status" : "org.backend.post.enums.AdminPostRiskAssessmentStatus"
-      }
-    },
-    "org.backend.post.enums.AdminPostRiskAssessmentStatus" : {
-      "values" : [ "PENDING", "COMPLETED", "UNAVAILABLE", "FAILED" ]
     },
     "org.backend.post.dto.response.EmployerPostCompanyResponse" : {
       "properties" : {
@@ -2165,6 +2220,9 @@
         "source" : "java.lang.String"
       }
     },
+    "org.backend.post.enums.AdminPostRiskAssessmentStatus" : {
+      "values" : [ "PENDING", "COMPLETED", "UNAVAILABLE", "FAILED" ]
+    },
     "org.backend.post.enums.EmployerSalaryTarget" : {
       "values" : [ "PERSON", "GROUP" ]
     },
@@ -2200,6 +2258,8 @@
     "org.backend.resume.dto.request.ResumeTemplateFilterRequest" : {
       "properties" : {
         "active" : "java.lang.Boolean",
+        "createdFrom" : "java.time.Instant",
+        "createdTo" : "java.time.Instant",
         "keyword" : "java.lang.String",
         "page" : "java.lang.Integer",
         "size" : "java.lang.Integer"

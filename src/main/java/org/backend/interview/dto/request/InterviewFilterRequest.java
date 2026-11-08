@@ -11,7 +11,9 @@ import org.backend.common.specification.Operator;
 import org.backend.common.specification.SpecificationUtil;
 import org.backend.common.specification.Where;
 import org.backend.interview.entity.Interview;
+import org.backend.interview.entity.InterviewRescheduleRequest;
 import org.backend.interview.enums.InterviewStatus;
+import org.backend.interview.enums.RescheduleRequestStatus;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -25,10 +27,10 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
 
     private List<InterviewStatus> statuses;
 
-    /** NTD: buổi chờ xử lý — đang chờ chọn giờ đề xuất, hoặc đang mở mà đã quá giờ kết thúc. */
+    /** NTD: buổi chờ xử lý; ứng viên: lịch SCHEDULED chưa xác nhận và chưa có đề xuất dời lịch. */
     private Boolean needsAction;
 
-    /** Ứng viên: buổi đang mở chưa kết thúc, sắp xếp gần nhất trước. */
+    /** Buổi đang mở chưa kết thúc, sắp xếp gần nhất trước cho cả hai vai trò. */
     private Boolean upcoming;
 
     private Long postId;
@@ -53,6 +55,8 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
 
     @Override
     public Specification<Interview> toSpecification() {
+        if (from != null && to != null && from.isAfter(to))
+            throw new org.backend.common.exception.BadRequestException("from/to must have from before or equal to to");
         Condition condition = new Condition()
                 .append(new Where("employer.id", employerId))
                 .append(new Where("candidate.id", candidateId))
@@ -61,10 +65,17 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
                 .append(new Where("status", Operator.IN, statuses))
                 .append(new Where(SCHEDULED_AT, Operator.GREATER_THAN_OR_EQUAL, from))
                 .append(new Where(SCHEDULED_AT, Operator.LESS_THAN_OR_EQUAL, to));
+        Specification<Interview> keywordFilter = candidateId != null
+                ? SpecificationUtil.likeIgnoreCase(keyword,
+                        "application.post.title", "application.post.company.name")
+                : SpecificationUtil.likeIgnoreCase(keyword,
+                        "application.fullName", "application.email", "application.post.title");
         Specification<Interview> specification = SpecificationUtil.<Interview>bySearchQuery(condition)
-                .and(SpecificationUtil.likeIgnoreCase(keyword,
-                        "application.fullName", "application.email", "application.post.title"));
-        if (Boolean.TRUE.equals(needsAction)) specification = specification.and(needsAction(now));
+                .and(createdAtSpecification())
+                .and(keywordFilter);
+        if (Boolean.TRUE.equals(needsAction)) {
+            specification = specification.and(candidateId != null ? candidateNeedsAction(now) : needsAction(now));
+        }
         if (Boolean.TRUE.equals(upcoming)) {
             specification = specification.and((root, query, cb) -> cb.and(
                     root.get("status").in(InterviewStatus.OPEN), cb.greaterThan(root.get("endsAt"), now)));
@@ -84,6 +95,19 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
             Predicate requested = cb.equal(root.get("status"), InterviewStatus.RESCHEDULE_REQUESTED);
             Predicate overdue = cb.and(root.get("status").in(InterviewStatus.OPEN), cb.lessThan(root.get("endsAt"), now));
             return cb.or(requested, overdue);
+        };
+    }
+
+    public static Specification<Interview> candidateNeedsAction(Instant now) {
+        return (root, query, cb) -> {
+            var pendingQuery = query.subquery(Long.class);
+            var pending = pendingQuery.from(InterviewRescheduleRequest.class);
+            pendingQuery.select(pending.get("id")).where(
+                    cb.equal(pending.get("interview").get("id"), root.get("id")),
+                    cb.equal(pending.get("status"), RescheduleRequestStatus.PENDING));
+            return cb.and(cb.equal(root.get("status"), InterviewStatus.SCHEDULED),
+                    cb.isNull(root.get("confirmedAt")), cb.greaterThan(root.get("endsAt"), now),
+                    cb.not(cb.exists(pendingQuery)));
         };
     }
 }

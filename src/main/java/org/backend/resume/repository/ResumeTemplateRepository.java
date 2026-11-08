@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface ResumeTemplateRepository extends JpaRepository<ResumeTemplate, Long> {
     Optional<ResumeTemplate> findByCode(String code);
@@ -22,9 +23,13 @@ public interface ResumeTemplateRepository extends JpaRepository<ResumeTemplate, 
               AND (:keyword IS NULL OR LOWER(template.code) LIKE CONCAT('%', CAST(:keyword AS String), '%')
                    OR LOWER(template.name) LIKE CONCAT('%', CAST(:keyword AS String), '%')
                    OR LOWER(template.nameEn) LIKE CONCAT('%', CAST(:keyword AS String), '%'))
+              AND (:createdFrom IS NULL OR template.createdAt >= :createdFrom)
+              AND (:createdTo IS NULL OR template.createdAt < :createdTo)
             """)
     Page<ResumeTemplate> search(@Param("keyword") String keyword,
                                 @Param("active") Boolean active,
+                                @Param("createdFrom") Instant createdFrom,
+                                @Param("createdTo") Instant createdTo,
                                 Pageable pageable);
 
     boolean existsByCode(String code);

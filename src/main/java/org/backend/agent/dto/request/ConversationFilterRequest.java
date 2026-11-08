@@ -27,6 +27,7 @@ public class ConversationFilterRequest extends BaseFilter<Conversation> {
     @Override
     public Specification<Conversation> toSpecification() {
         return SpecificationUtil.<Conversation>bySearchQuery(new Condition().append(new Where("userId", userId)))
+                .and(createdAtSpecification())
                 .and(SpecificationUtil.likeIgnoreCase(keyword, "title"));
     }
 

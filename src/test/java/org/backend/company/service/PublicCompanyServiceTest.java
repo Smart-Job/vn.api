@@ -89,7 +89,9 @@ class PublicCompanyServiceTest {
                 .verificationStatus(CompanyVerificationStatus.VERIFIED).build()));
         when(postService.searchPublicPosts(any())).thenReturn(new PageImpl<>(List.of()));
 
-        service.getOpenPosts(7L, 2, 12);
+        Instant from = Instant.parse("2026-11-01T00:00:00Z");
+        Instant to = Instant.parse("2026-11-08T00:00:00Z");
+        service.getOpenPosts(7L, from, to, from, to, 2, 12);
 
         ArgumentCaptor<PublicPostFilterRequest> filter = ArgumentCaptor.forClass(PublicPostFilterRequest.class);
         verify(postService).searchPublicPosts(filter.capture());
@@ -97,6 +99,8 @@ class PublicCompanyServiceTest {
         assertEquals(2, filter.getValue().getPage());
         assertEquals(12, filter.getValue().getSize());
         assertEquals(PublicPostFilterRequest.PublicPostSort.NEWEST, filter.getValue().getSort());
+        assertEquals(from, filter.getValue().getCreatedFrom());
+        assertEquals(to, filter.getValue().getPostedTo());
     }
 
     @Test
@@ -106,6 +110,7 @@ class PublicCompanyServiceTest {
 
         service.search(" Flex ", -2, 500);
         verify(companyQueries).search(org.mockito.ArgumentMatchers.eq(" Flex "),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.argThat(page -> page.getPageNumber() == 0 && page.getPageSize() == 100),
                 org.mockito.ArgumentMatchers.eq(clock.instant()));
     }

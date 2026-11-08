@@ -119,7 +119,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             filterChain.doFilter(request, response);
         } catch (UnauthorizedException exception) {
-            writeUnauthorizedResponse(response, resolveExceptionMessage(exception));
+            writeUnauthorizedResponse(response, exception);
         }
     }
 
@@ -172,8 +172,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return errorMessageLanguage.get(exception.getErrorMessage().getMessage(), exception.getArgs());
     }
 
-    private void writeUnauthorizedResponse(HttpServletResponse response, String message) throws IOException {
-        ApiResponse<Void> body = ApiResponse.error(message, HttpStatus.UNAUTHORIZED.value());
+    private void writeUnauthorizedResponse(HttpServletResponse response, UnauthorizedException exception) throws IOException {
+        String code = exception.getErrorMessage() == null
+                ? ErrorMessage.COMMON_UNAUTHORIZED.name() : exception.getErrorMessage().name();
+        ApiResponse<Void> body = ApiResponse.error(code, resolveExceptionMessage(exception), HttpStatus.UNAUTHORIZED.value());
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");

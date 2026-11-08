@@ -257,16 +257,24 @@ public class SupportService {
     private static <T> PageResponse<T> page(List<T> items,int page,int size,long total) {
         return PageResponse.from(new PageImpl<>(items,PageRequest.of(page,size),total));
     }
-    public PageResponse<SupportResponses.RequesterConversation> requesterList(StatusGroup statusGroup,Category category,int page,int size) {
+    public PageResponse<SupportResponses.RequesterConversation> requesterList(StatusGroup statusGroup,Category category,Instant activityFrom,Instant activityTo,int page,int size) {
         SupportInput.page(page,size);
-        return reading(v->{Account actor=policy.actor(Mode.REQUESTER,null);var rows=repository.list(Mode.REQUESTER,actor.id(),View.ALL,statusGroup,null,category,null,page,size);
+        org.backend.common.dto.BaseFilter.validateRange(activityFrom,activityTo,"activityFrom/activityTo");
+        return reading(v->{Account actor=policy.actor(Mode.REQUESTER,null);var rows=repository.list(Mode.REQUESTER,actor.id(),View.ALL,statusGroup,null,category,null,activityFrom,activityTo,page,size);
             Projection p=projection(rows.items(),actor,Mode.REQUESTER);return page(rows.items().stream().map(c->publicConversation(c,actor,p)).toList(),page,size,rows.total());});
     }
-    public PageResponse<SupportResponses.AdminConversation> adminList(View view,UserRole type,Category category,String keyword,int page,int size) {
+    public PageResponse<SupportResponses.RequesterConversation> requesterList(StatusGroup statusGroup,Category category,int page,int size) {
+        return requesterList(statusGroup,category,null,null,page,size);
+    }
+    public PageResponse<SupportResponses.AdminConversation> adminList(View view,UserRole type,Category category,String keyword,Instant activityFrom,Instant activityTo,int page,int size) {
         SupportInput.page(page,size);String search=keyword(keyword);
+        org.backend.common.dto.BaseFilter.validateRange(activityFrom,activityTo,"activityFrom/activityTo");
         if(type==UserRole.ADMIN) throw SupportException.badInput("requesterType chỉ nhận EMPLOYER hoặc JOB_SEEKER");
-        return reading(v->{Account actor=policy.actor(Mode.ADMIN,null);var rows=repository.list(Mode.ADMIN,actor.id(),view,StatusGroup.ALL,type,category,search,page,size);
+        return reading(v->{Account actor=policy.actor(Mode.ADMIN,null);var rows=repository.list(Mode.ADMIN,actor.id(),view,StatusGroup.ALL,type,category,search,activityFrom,activityTo,page,size);
             Projection p=projection(rows.items(),actor,Mode.ADMIN);return page(rows.items().stream().map(c->adminConversation(c,actor,p)).toList(),page,size,rows.total());});
+    }
+    public PageResponse<SupportResponses.AdminConversation> adminList(View view,UserRole type,Category category,String keyword,int page,int size) {
+        return adminList(view,type,category,keyword,null,null,page,size);
     }
     public SupportResponses.RequesterConversation requesterDetail(String conversationId) {
         long id=id(conversationId);

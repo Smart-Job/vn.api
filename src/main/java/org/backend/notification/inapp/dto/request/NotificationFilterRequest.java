@@ -26,9 +26,9 @@ public class NotificationFilterRequest extends BaseFilter<Notification> {
 
     @Override
     public Specification<Notification> toSpecification() {
-        Specification<Notification> specification = SpecificationUtil.bySearchQuery(new Condition()
+        Specification<Notification> specification = SpecificationUtil.<Notification>bySearchQuery(new Condition()
                 .append(new Where("recipientId", recipientId))
-                .append(new Where("targetType", targetType)));
+                .append(new Where("targetType", targetType))).and(createdAtSpecification());
         if (Boolean.TRUE.equals(unreadOnly)) {
             specification = specification.and((root, query, cb) -> cb.isNull(root.get("readAt")));
         }

@@ -55,8 +55,6 @@ public class InterviewServiceImpl implements InterviewService {
         InterviewFilterRequest filter = request == null ? new InterviewFilterRequest() : request;
         filter.setCandidateId(userService.getCurrentUserLogin().getId());
         filter.setEmployerId(null);
-        filter.setNeedsAction(null);
-        filter.setKeyword(null);
         Instant now = Instant.now();
         filter.setNow(now);
         Page<Interview> page = interviewRepository.findAll(filter.toSpecification(), filter.toPageable());
@@ -164,8 +162,11 @@ public class InterviewServiceImpl implements InterviewService {
     }
 
     private InterviewResponse detail(Interview interview) {
-        return support.response(interview, Instant.now()).toBuilder()
-                .pendingRescheduleRequest(RescheduleRequestResponse.from(support.pending(interview).orElse(null)))
+        Instant now = Instant.now();
+        InterviewRescheduleRequest pending = support.pending(interview).orElse(null);
+        return support.response(interview, now).toBuilder()
+                .pendingRescheduleRequest(RescheduleRequestResponse.from(pending))
+                .needsAction(support.candidateNeedsAction(interview, now, pending != null))
                 .rescheduleRequestsLeft(support.rescheduleRequestsLeft(requestRepository.countByInterview_Id(interview.getId())))
                 .build();
     }

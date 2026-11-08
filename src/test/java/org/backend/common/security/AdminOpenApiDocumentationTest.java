@@ -81,6 +81,9 @@ class AdminOpenApiDocumentationTest {
                 assertFalse(operation.path("responses").path(code).isMissingNode(), code + " " + path);
                 assertFalse(operation.path("responses").path(code).path("content").path("application/json").path("schema").isMissingNode(), code + " schema " + path);
             }
+            JsonNode unauthorized = resolve(api, operation.path("responses").path("401")
+                    .path("content").path("application/json").path("schema"));
+            assertTrue(unauthorized.path("properties").has("code"), "Error code missing: " + path);
             JsonNode success = resolve(api, operation.path("responses").path("200").path("content").path("application/json").path("schema"));
             assertTrue(success.path("properties").has("data"), "Generic response schema lost: " + path);
             count++;

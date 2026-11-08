@@ -28,6 +28,7 @@ public class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint 
             HttpServletResponse response,
             AuthenticationException authException) throws IOException {
         ApiResponse<Void> body = ApiResponse.error(
+                ErrorMessage.COMMON_UNAUTHORIZED.name(),
                 errorMessageLanguage.get(ErrorMessage.COMMON_UNAUTHORIZED.getMessage()),
                 HttpStatus.UNAUTHORIZED.value());
 

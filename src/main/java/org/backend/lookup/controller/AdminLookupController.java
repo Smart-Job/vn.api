@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.time.Instant;
 
 @RestController @RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/lookups")
@@ -31,9 +32,11 @@ public class AdminLookupController {
     @GetMapping @PreAuthorize("hasAuthority('lookup_admin_read')")
     public ResponseEntity<ApiResponse<PageResponse<AdminLookupResponse>>> search(
             @RequestParam(required = false) String type, @RequestParam(required = false) Boolean active,
-            @RequestParam(required = false) String keyword, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Instant createdFrom, @RequestParam(required = false) Instant createdTo,
+            @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(lookups.search(type, active, keyword,
+        return ResponseEntity.ok(ApiResponse.success(lookups.search(type, active, keyword, createdFrom, createdTo,
                 PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)),
                         Sort.by("type", "displayOrder", "name", "id"))), "LOOKUP_LIST_SUCCESS"));
     }

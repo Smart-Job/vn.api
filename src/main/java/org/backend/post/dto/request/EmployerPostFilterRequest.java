@@ -27,6 +27,7 @@ public class EmployerPostFilterRequest extends BaseFilter<EmployerPost> {
                 .append(new Where("employer.id", employerId))
                 .append(new Where("status", status));
         return SpecificationUtil.<EmployerPost>bySearchQuery(condition)
+                .and(createdAtSpecification())
                 .and(SpecificationUtil.likeIgnoreCase(keyword,
                         "title", "description", "company.name", "employer.email", "employer.fullName"));
     }

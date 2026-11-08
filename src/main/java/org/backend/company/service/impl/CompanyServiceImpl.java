@@ -116,10 +116,14 @@ public class CompanyServiceImpl implements CompanyService {
             CompanyType companyType,
             Long ownerUserId,
             Long provinceCode,
+            Instant createdFrom,
+            Instant createdTo,
             Pageable pageable) {
+        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         Page<AdminCompanySummaryResponse> companies = companyRepository
-                .findAll(buildCompanySearchSpec(keyword, verificationStatus, companyType, ownerUserId, provinceCode), pageable)
+                .findAll(buildCompanySearchSpec(keyword, verificationStatus, companyType, ownerUserId, provinceCode,
+                        createdFrom, createdTo), pageable)
                 .map(AdminCompanySummaryResponse::from);
 
         return PageResponse.from(companies);
@@ -376,7 +380,7 @@ public class CompanyServiceImpl implements CompanyService {
             CompanyVerificationStatus verificationStatus,
             CompanyType companyType,
             Long ownerUserId,
-            Long provinceCode) {
+            Long provinceCode, Instant createdFrom, Instant createdTo) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -401,6 +405,8 @@ public class CompanyServiceImpl implements CompanyService {
             if (provinceCode != null) {
                 predicates.add(criteriaBuilder.equal(root.get("address").get("province").get("code"), provinceCode));
             }
+            if (createdFrom != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
+            if (createdTo != null) predicates.add(criteriaBuilder.lessThan(root.get("createdAt"), createdTo));
 
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
@@ -488,12 +494,16 @@ public class CompanyServiceImpl implements CompanyService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<AdminCompanyVerificationRequestResponse> getAdminVerificationRequests(
-            CompanyVerificationRequestStatus status, Long companyId, String keyword, Pageable pageable) {
+            CompanyVerificationRequestStatus status, Long companyId, String keyword,
+            Instant submittedFrom, Instant submittedTo, Pageable pageable) {
+        org.backend.common.dto.BaseFilter.validateRange(submittedFrom, submittedTo, "submittedFrom/submittedTo");
         access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
         Specification<CompanyVerificationRequest> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (companyId != null) predicates.add(cb.equal(root.get("company").get("id"), companyId));
+            if (submittedFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.get("submittedAt"), submittedFrom));
+            if (submittedTo != null) predicates.add(cb.lessThan(root.get("submittedAt"), submittedTo));
             if (StringUtils.hasText(keyword)) {
                 String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%";
                 predicates.add(cb.or(cb.like(cb.lower(root.get("company").get("name")), pattern),

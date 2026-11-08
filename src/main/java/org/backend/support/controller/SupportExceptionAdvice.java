@@ -19,7 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class SupportExceptionAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(SupportException.class)
     public ResponseEntity<Object> support(SupportException error) {
-        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.error(error.getMessage(),error.status().value(),error.detail()));
+        return ResponseEntity.status(error.status()).contentType(MediaType.APPLICATION_JSON).body(ApiResponse.error(error.code(),error.getMessage(),error.status().value(),error.detail()));
     }
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> denied(AccessDeniedException error) {
@@ -28,6 +28,7 @@ public class SupportExceptionAdvice extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception ex,Object body,HttpHeaders headers,HttpStatusCode status,WebRequest request) {
         String message=status.value()==400?"Dữ liệu yêu cầu hỗ trợ không hợp lệ":"Không thể thực hiện yêu cầu hỗ trợ";
-        return new ResponseEntity<>(ApiResponse.error(message,status.value()),headers,status);
+        String code=status.value()==400?"SUPPORT_INVALID_INPUT":"SUPPORT_REQUEST_FAILED";
+        return new ResponseEntity<>(ApiResponse.error(code,message,status.value()),headers,status);
     }
 }

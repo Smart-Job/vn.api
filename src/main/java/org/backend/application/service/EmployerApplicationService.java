@@ -12,11 +12,13 @@ import org.backend.common.response.PageResponse;
 import org.backend.file.entity.CommonFile;
 import org.backend.resume.dto.response.ResumeContentResponse;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface EmployerApplicationService {
     PageResponse<ApplicationResponse> search(ApplicationFilterRequest request);
-    ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound);
+    ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound, String keyword,
+                                         Instant appliedFrom, Instant appliedTo);
     ApplicationResponse get(Long id);
     ResumeContentResponse resume(Long id);
     CommonFile sourceFile(Long id);

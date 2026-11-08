@@ -28,6 +28,7 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
             HttpServletResponse response,
             AccessDeniedException accessDeniedException) throws IOException {
         ApiResponse<Void> body = ApiResponse.error(
+                ErrorMessage.COMMON_FORBIDDEN.name(),
                 errorMessageLanguage.get(ErrorMessage.COMMON_FORBIDDEN.getMessage()),
                 HttpStatus.FORBIDDEN.value());
 

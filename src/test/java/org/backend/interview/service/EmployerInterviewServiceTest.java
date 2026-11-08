@@ -15,6 +15,7 @@ import org.backend.common.exception.ServiceUnavailableException;
 import org.backend.interview.config.InterviewProperties;
 import org.backend.interview.config.VideoSdkProperties;
 import org.backend.interview.dto.request.InterviewRequest;
+import org.backend.interview.dto.request.InterviewFilterRequest;
 import org.backend.interview.dto.request.InterviewFeedbackRequest;
 import org.backend.interview.dto.response.InterviewFeedbackResponse;
 import org.backend.interview.entity.Interview;
@@ -36,6 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
@@ -92,6 +97,21 @@ class EmployerInterviewServiceTest {
             address.setDetailAddress(invocation.<AddressRequest>getArgument(0).getDetailAddress().trim());
             return address;
         });
+    }
+
+    @Test
+    void upcomingSearchUsesNearestFirstSort() {
+        when(interviews.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+        InterviewFilterRequest filter = new InterviewFilterRequest();
+        filter.setUpcoming(true);
+
+        service.search(filter);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(interviews).findAll(any(Specification.class), pageable.capture());
+        assertEquals(Sort.Direction.ASC, pageable.getValue().getSort().getOrderFor("scheduledAt").getDirection());
+        assertEquals(true, filter.getUpcoming());
     }
 
     @Test

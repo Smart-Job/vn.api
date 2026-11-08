@@ -122,7 +122,6 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         InterviewFilterRequest filter = request == null ? new InterviewFilterRequest() : request;
         filter.setEmployerId(userService.getCurrentUserLogin().getId());
         filter.setCandidateId(null);
-        filter.setUpcoming(null);
         Instant now = Instant.now();
         filter.setNow(now);
         Page<Interview> page = interviewRepository.findAll(filter.toSpecification(), filter.toPageable());

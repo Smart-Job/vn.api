@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequiredArgsConstructor
@@ -36,9 +37,11 @@ public class PublicCompanyController {
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<Page<PublicCompanyCardResponse>>> search(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return ResponseEntity.ok(ApiResponse.success(publicCompanyService.search(keyword, page, size),
+        return ResponseEntity.ok(ApiResponse.success(publicCompanyService.search(keyword, createdFrom, createdTo, page, size),
                 "PUBLIC_COMPANY_LIST_SUCCESS"));
     }
 
@@ -52,9 +55,13 @@ public class PublicCompanyController {
     @GetMapping("/{id}/posts")
     public ResponseEntity<ApiResponse<Page<EmployerPostResponse>>> getOpenPosts(
             @PathVariable Long id,
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo,
+            @RequestParam(required = false) Instant postedFrom,
+            @RequestParam(required = false) Instant postedTo,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         return ResponseEntity.ok(ApiResponse.success(
-                publicCompanyService.getOpenPosts(id, page, size), "PUBLIC_POST_LIST_SUCCESS"));
+                publicCompanyService.getOpenPosts(id, createdFrom, createdTo, postedFrom, postedTo, page, size), "PUBLIC_POST_LIST_SUCCESS"));
     }
 }

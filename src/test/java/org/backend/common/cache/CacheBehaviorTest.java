@@ -5,6 +5,7 @@ import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.lookup.service.LookupService;
 import org.backend.lookup.service.impl.LookupServiceImpl;
 import org.backend.post.dto.request.PublicPostFilterRequest;
+import org.backend.resume.dto.request.ResumeTemplateFilterRequest;
 import org.backend.resume.entity.ResumeTemplate;
 import org.backend.resume.repository.ResumeTemplateRepository;
 import org.backend.resume.repository.ResumeTemplateRevisionRepository;
@@ -52,6 +53,7 @@ import java.util.Locale;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -106,6 +108,18 @@ class CacheBehaviorTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(http));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         Object first = CacheKeys.publicPostSearch(request);
+
+        request.setCreatedFrom(Instant.parse("2026-11-01T00:00:00Z"));
+        assertNotEquals(first, CacheKeys.publicPostSearch(request));
+        request.setCreatedFrom(null);
+        request.setPostedTo(Instant.parse("2026-11-08T00:00:00Z"));
+        assertNotEquals(first, CacheKeys.publicPostSearch(request));
+        request.setPostedTo(null);
+
+        var template = new ResumeTemplateFilterRequest();
+        Object templateKey = CacheKeys.publicTemplateSearch(template);
+        template.setCreatedFrom(Instant.parse("2026-11-01T00:00:00Z"));
+        assertNotEquals(templateKey, CacheKeys.publicTemplateSearch(template));
 
         request.setKeyword("Kotlin");
         assertNotEquals(first, CacheKeys.publicPostSearch(request));

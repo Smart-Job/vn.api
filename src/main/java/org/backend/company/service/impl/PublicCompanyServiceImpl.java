@@ -44,10 +44,15 @@ public class PublicCompanyServiceImpl implements PublicCompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PublicCompanyCardResponse> search(String keyword, Integer page, Integer size) {
+    public Page<PublicCompanyCardResponse> search(String keyword, Instant createdFrom, Instant createdTo, Integer page, Integer size) {
+        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         int safePage = page == null || page < 0 ? 0 : page;
         int safeSize = size == null || size < 1 ? 20 : Math.min(size, 100);
-        return companyQueries.search(keyword, PageRequest.of(safePage, safeSize), clock.instant());
+        return companyQueries.search(keyword, createdFrom, createdTo, PageRequest.of(safePage, safeSize), clock.instant());
+    }
+
+    public Page<PublicCompanyCardResponse> search(String keyword, Integer page, Integer size) {
+        return search(keyword, null, null, page, size);
     }
 
     @Override
@@ -61,14 +66,23 @@ public class PublicCompanyServiceImpl implements PublicCompanyService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<EmployerPostResponse> getOpenPosts(Long id, Integer page, Integer size) {
+    public Page<EmployerPostResponse> getOpenPosts(Long id, Instant createdFrom, Instant createdTo,
+            Instant postedFrom, Instant postedTo, Integer page, Integer size) {
         requirePublicCompany(id);
         PublicPostFilterRequest filter = new PublicPostFilterRequest();
         filter.setCompanyId(id);
         filter.setPage(page);
         filter.setSize(size);
         filter.setSort(PublicPostFilterRequest.PublicPostSort.NEWEST);
+        filter.setCreatedFrom(createdFrom);
+        filter.setCreatedTo(createdTo);
+        filter.setPostedFrom(postedFrom);
+        filter.setPostedTo(postedTo);
         return postService.searchPublicPosts(filter);
+    }
+
+    public Page<EmployerPostResponse> getOpenPosts(Long id, Integer page, Integer size) {
+        return getOpenPosts(id, null, null, null, null, page, size);
     }
 
     private Company requirePublicCompany(Long id) {

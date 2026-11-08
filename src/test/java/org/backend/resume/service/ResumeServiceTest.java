@@ -28,6 +28,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,10 +60,14 @@ class ResumeServiceTest {
         ResumeFilterRequest filter = new ResumeFilterRequest();
         filter.setKeyword(" Backend ");
         filter.setPrimary(true);
+        filter.setResumeSource(ResumeSource.UPLOADED);
+        filter.setCreatedFrom(Instant.parse("2026-11-01T00:00:00Z"));
+        filter.setCreatedTo(Instant.parse("2026-11-08T00:00:00Z"));
         filter.setPage(1);
         filter.setSize(2);
         when(users.getCurrentUserLogin()).thenReturn(user);
-        when(resumes.searchOwned(eq(7L), eq("backend"), eq(true), isNull(), any(Pageable.class)))
+        when(resumes.searchOwned(eq(7L), eq("backend"), eq(true), isNull(), eq(ResumeSource.UPLOADED),
+                eq(filter.getCreatedFrom()), eq(filter.getCreatedTo()), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(resume), PageRequest.of(1, 2), 3));
 
         var result = service.search(filter);
@@ -73,6 +78,15 @@ class ResumeServiceTest {
         assertEquals(ResumeSource.UPLOADED, result.getItems().getFirst().getResumeSource());
         assertNull(result.getItems().getFirst().getTemplateCode());
         assertEquals(80L, result.getItems().getFirst().getAvatarFileId());
+    }
+
+    @Test
+    void searchRejectsReversedCreationRange() {
+        ResumeFilterRequest filter = new ResumeFilterRequest();
+        filter.setCreatedFrom(Instant.parse("2026-11-08T00:00:00Z"));
+        filter.setCreatedTo(Instant.parse("2026-11-01T00:00:00Z"));
+        assertThrows(BadRequestException.class, () -> service.search(filter));
+        verifyNoInteractions(resumes);
     }
 
     @Test

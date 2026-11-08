@@ -32,11 +32,15 @@ public class AdminPostModerationService {
     private final AdminAuditService audit;
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
-    public PageResponse<PostModerationResponse> queue(PostModerationStatus status,Long companyId,String keyword,Pageable pageable) {
+    public PageResponse<PostModerationResponse> queue(PostModerationStatus status,Long companyId,String keyword,
+            java.time.Instant createdFrom,java.time.Instant createdTo,Pageable pageable) {
+        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         access.requireAdmin(PostPermission.POST_ADMIN_READ);
         Specification<EmployerPost> spec=AdminPostReadService.status(status).and((root,q,cb)->{
             var list=new ArrayList<jakarta.persistence.criteria.Predicate>();
             if(companyId!=null)list.add(cb.equal(root.get("company").get("id"),companyId));
+            if(createdFrom!=null)list.add(cb.greaterThanOrEqualTo(root.get("createdAt"),createdFrom));
+            if(createdTo!=null)list.add(cb.lessThan(root.get("createdAt"),createdTo));
             if(StringUtils.hasText(keyword))list.add(cb.like(cb.lower(root.get("title")),"%"+keyword.trim().toLowerCase(Locale.ROOT).replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%",'\\'));
             return cb.and(list.toArray(jakarta.persistence.criteria.Predicate[]::new));
         });
@@ -44,11 +48,26 @@ public class AdminPostModerationService {
         var page=posts.findAll(spec,order);var states=content.readAll(page.getContent().stream().map(EmployerPost::getId).toList());
         return PageResponse.from(page.map(p->PostModerationResponse.from(p,states.get(p.getId()).state())));
     }
+    public PageResponse<PostModerationResponse> queue(PostModerationStatus status,Long companyId,String keyword,Pageable pageable) {
+        return queue(status,companyId,keyword,null,null,pageable);
+    }
     @Transactional(readOnly=true)
-    public PageResponse<PostModerationEvent> histories(Long id,Pageable pageable) {
+    public PageResponse<PostModerationEvent> histories(Long id,java.time.Instant occurredFrom,java.time.Instant occurredTo,Pageable pageable) {
+        org.backend.common.dto.BaseFilter.validateRange(occurredFrom, occurredTo, "occurredFrom/occurredTo");
         access.requireAdmin(PostPermission.POST_ADMIN_READ);
         if(!posts.existsById(id))throw new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND);
-        return PageResponse.from(events.findByPostIdOrderByOccurredAtDescIdDesc(id,pageable));
+        if(occurredFrom==null&&occurredTo==null)
+            return PageResponse.from(events.findByPostIdOrderByOccurredAtDescIdDesc(id,pageable));
+        return PageResponse.from(events.findAll((root,query,cb)->{
+            var predicates=new ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(cb.equal(root.get("postId"),id));
+            if(occurredFrom!=null)predicates.add(cb.greaterThanOrEqualTo(root.get("occurredAt"),occurredFrom));
+            if(occurredTo!=null)predicates.add(cb.lessThan(root.get("occurredAt"),occurredTo));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        },PageRequest.of(pageable.getPageNumber(),pageable.getPageSize(),Sort.by(Sort.Direction.DESC,"occurredAt","id"))));
+    }
+    public PageResponse<PostModerationEvent> histories(Long id,Pageable pageable) {
+        return histories(id,null,null,pageable);
     }
     @Transactional @CacheEvict(cacheNames={CacheConfig.PUBLIC_POST_SEARCH,CacheConfig.PUBLIC_POST_DETAIL},allEntries=true)
     public PostModerationResponse approve(Long id,PostReviewRequest r){return decide(id,r,null,PostModerationStatus.APPROVED);}

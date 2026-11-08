@@ -12,6 +12,7 @@ import org.backend.support.model.SupportTypes.*;
 import org.backend.support.service.SupportService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.time.Instant;
 
 @RestController
 @SupportEnabled
@@ -25,8 +26,9 @@ public class SupportRequesterController {
     @GetMapping("/conversations")
     @Operation(summary="List my support conversations",description="Owner scope; lastActivityAt DESC/id DESC. Reading does not mark messages read.")
     public ApiResponse<PageResponse<RequesterConversation>> list(@RequestParam(defaultValue="ALL") StatusGroup statusGroup,@RequestParam(required=false) Category category,
+        @RequestParam(required=false) Instant activityFrom,@RequestParam(required=false) Instant activityTo,
         @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ApiResponse.success(service.requesterList(statusGroup,category,page,size));
+        return ApiResponse.success(service.requesterList(statusGroup,category,activityFrom,activityTo,page,size));
     }
     @PostMapping("/conversations")
     @Operation(summary="Open a support request",description="Atomically saves the first message and CREATED event. At most one unresolved request per account. Preserve commandId for retries.")

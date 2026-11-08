@@ -4,6 +4,7 @@ import org.backend.common.exception.BaseException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.interview.config.InterviewProperties;
 import org.backend.interview.dto.request.DeclineInterviewRequest;
+import org.backend.interview.dto.request.InterviewFilterRequest;
 import org.backend.interview.dto.request.RescheduleRequestCreateRequest;
 import org.backend.interview.entity.Interview;
 import org.backend.interview.entity.InterviewRescheduleRequest;
@@ -19,6 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
@@ -56,6 +60,42 @@ class InterviewServiceTest {
         when(users.getCurrentUserLogin()).thenReturn(CANDIDATE);
         when(interviews.findByIdAndCandidate_Id(31L, 7L)).thenReturn(Optional.of(interview));
         when(interviews.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void candidateSearchKeepsKeywordAndNeedsActionAndReturnsActionFlag() {
+        interview.setStatus(InterviewStatus.SCHEDULED);
+        when(interviews.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(interview)));
+        when(requests.findByInterview_IdInAndStatus(any(), eq(RescheduleRequestStatus.PENDING)))
+                .thenReturn(List.of());
+        when(requests.countByInterviewIds(any())).thenReturn(List.of());
+        InterviewFilterRequest filter = new InterviewFilterRequest();
+        filter.setKeyword("Smart Co");
+        filter.setNeedsAction(true);
+
+        var result = service.search(filter);
+
+        assertEquals("Smart Co", filter.getKeyword());
+        assertEquals(true, filter.getNeedsAction());
+        assertEquals(true, result.getItems().getFirst().getNeedsAction());
+    }
+
+    @Test
+    void candidateDetailNeedsActionExcludesPendingRescheduleAndConfirmedInterview() {
+        interview.setStatus(InterviewStatus.SCHEDULED);
+        assertEquals(true, service.get(31L).getNeedsAction());
+
+        InterviewRescheduleRequest pending = InterviewRescheduleRequest.builder()
+                .id(5L).interview(interview).status(RescheduleRequestStatus.PENDING).build();
+        when(requests.findFirstByInterview_IdAndStatus(31L, RescheduleRequestStatus.PENDING))
+                .thenReturn(Optional.of(pending));
+        assertEquals(false, service.get(31L).getNeedsAction());
+
+        when(requests.findFirstByInterview_IdAndStatus(31L, RescheduleRequestStatus.PENDING))
+                .thenReturn(Optional.empty());
+        interview.setStatus(InterviewStatus.CONFIRMED);
+        assertEquals(false, service.get(31L).getNeedsAction());
     }
 
     @Test

@@ -21,11 +21,18 @@ import org.backend.company.enums.CompanyVerificationStatus;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.time.Instant;
 
 public interface CompanyService {
 
     PageResponse<AdminCompanyVerificationRequestResponse> getAdminVerificationRequests(
-            CompanyVerificationRequestStatus status, Long companyId, String keyword, Pageable pageable);
+            CompanyVerificationRequestStatus status, Long companyId, String keyword,
+            Instant submittedFrom, Instant submittedTo, Pageable pageable);
+
+    default PageResponse<AdminCompanyVerificationRequestResponse> getAdminVerificationRequests(
+            CompanyVerificationRequestStatus status, Long companyId, String keyword, Pageable pageable) {
+        return getAdminVerificationRequests(status, companyId, keyword, null, null, pageable);
+    }
 
     AdminCompanyVerificationDetailResponse getAdminVerificationRequest(Long requestId);
 
@@ -45,6 +52,8 @@ public interface CompanyService {
             CompanyType companyType,
             Long ownerUserId,
             Long provinceCode,
+            Instant createdFrom,
+            Instant createdTo,
             Pageable pageable);
 
     AdminCompanyDetailResponse getAdminCompanyById(Long companyId);

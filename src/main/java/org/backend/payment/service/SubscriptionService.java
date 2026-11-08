@@ -226,10 +226,24 @@ public class SubscriptionService {
     }
 
     @Transactional(readOnly = true)
-    public List<CompanySubscriptionResponse> history() {
+    public List<CompanySubscriptionResponse> history(Instant createdFrom, Instant createdTo) {
+        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         PaymentAccess.Actor actor = access.currentEmployer();
-        return subscriptionRepository.findAllByCompanyIdOrderByStartsAtDescIdDesc(actor.companyId()).stream()
+        var subscriptions = createdFrom == null && createdTo == null
+                ? subscriptionRepository.findAllByCompanyIdOrderByStartsAtDescIdDesc(actor.companyId())
+                : subscriptionRepository.findAll((root, query, cb) -> {
+                    var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+                    predicates.add(cb.equal(root.get("companyId"), actor.companyId()));
+                    if (createdFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
+                    if (createdTo != null) predicates.add(cb.lessThan(root.get("createdAt"), createdTo));
+                    return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+                }, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "startsAt", "id"));
+        return subscriptions.stream()
                 .map(CompanySubscriptionResponse::from).toList();
+    }
+
+    public List<CompanySubscriptionResponse> history() {
+        return history(null, null);
     }
 
     // ---------------------------------------------------------------- kích hoạt / tặng / hết hạn
