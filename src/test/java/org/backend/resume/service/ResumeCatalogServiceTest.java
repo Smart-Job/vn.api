@@ -93,7 +93,7 @@ class ResumeCatalogServiceTest {
         filter.setPage(1);
         filter.setSize(1);
         ResumeTemplate template = ResumeTemplate.builder().id(4L).code("basic").name("Basic").active(true).build();
-        when(templates.search(eq("basic"), eq(true), any(Pageable.class)))
+        when(templates.search(eq("basic"), eq(true), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(template), PageRequest.of(1, 1), 2));
 
         var result = service.searchTemplates(false, filter);
@@ -102,20 +102,20 @@ class ResumeCatalogServiceTest {
         assertEquals(2, result.getTotalItems());
         assertEquals("basic", result.getItems().getFirst().getCode());
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(templates).search(eq("basic"), eq(true), pageable.capture());
+        verify(templates).search(eq("basic"), eq(true), isNull(), isNull(), pageable.capture());
         assertEquals(1, pageable.getValue().getPageNumber());
         assertEquals(1, pageable.getValue().getPageSize());
     }
 
     @Test
     void adminTemplateSearchWithoutActiveFilterSearchesAllTemplates() {
-        when(templates.search(isNull(), isNull(), any(Pageable.class)))
+        when(templates.search(isNull(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         var result = service.searchTemplates(true, new ResumeTemplateFilterRequest());
 
         assertEquals(0, result.getTotalItems());
-        verify(templates).search(isNull(), isNull(), any(Pageable.class));
+        verify(templates).search(isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
     }
 
     @Test

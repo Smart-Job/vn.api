@@ -37,6 +37,7 @@ public final class CacheKeys {
                 filter.getWardCode(), filter.getCompanyId(), filter.getSalaryMin(), filter.getSalaryMax(),
                 upper(filter.getCurrency()), filter.getSalaryMode(), filter.getIncludeNegotiable(),
                 filter.getExperienceYears(), filter.getPostedWithinDays(), filter.getFeaturedOnly(), filter.getSort(),
+                filter.getCreatedFrom(), filter.getCreatedTo(), filter.getPostedFrom(), filter.getPostedTo(),
                 language().getTag(), origin());
     }
 
@@ -51,7 +52,8 @@ public final class CacheKeys {
     public static String publicTemplateSearch(ResumeTemplateFilterRequest request) {
         ResumeTemplateFilterRequest filter = request == null ? new ResumeTemplateFilterRequest() : request;
         var page = ResumePagination.pageable(filter, org.springframework.data.domain.Sort.unsorted());
-        return key(page.getPageNumber(), page.getPageSize(), ResumePagination.keyword(filter.getKeyword()), origin());
+        return key(page.getPageNumber(), page.getPageSize(), ResumePagination.keyword(filter.getKeyword()),
+                filter.getCreatedFrom(), filter.getCreatedTo(), origin());
     }
 
     private static Language language() {

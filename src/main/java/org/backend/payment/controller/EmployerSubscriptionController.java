@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.Instant;
 
 /** Gói VIP của công ty: xem gói & hạn mức, báo giá, mua / gia hạn / nâng cấp; dùng lượt nổi bật và xem hiệu quả tin. */
 @RestController
@@ -70,8 +71,10 @@ public class EmployerSubscriptionController {
     }
 
     @GetMapping("/subscription/history")
-    public ResponseEntity<ApiResponse<List<CompanySubscriptionResponse>>> history() {
-        return ResponseEntity.ok(ApiResponse.success(subscriptionService.history(), "SUBSCRIPTION_HISTORY_SUCCESS"));
+    public ResponseEntity<ApiResponse<List<CompanySubscriptionResponse>>> history(
+            @RequestParam(required = false) Instant createdFrom,
+            @RequestParam(required = false) Instant createdTo) {
+        return ResponseEntity.ok(ApiResponse.success(subscriptionService.history(createdFrom, createdTo), "SUBSCRIPTION_HISTORY_SUCCESS"));
     }
 
     @Operation(summary = "Feature post", description = "Uses one featured slot of the current cycle")

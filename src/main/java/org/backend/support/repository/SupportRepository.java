@@ -156,7 +156,7 @@ public class SupportRepository {
     private static final String ASSIGNEE_ELIGIBLE="EXISTS(SELECT 1 FROM users au WHERE au.id=c.assigned_admin_id AND "+ELIGIBLE_ADMIN+")";
     private static final String REASSIGNMENT="(c.status='IN_PROGRESS' AND NOT "+ASSIGNEE_ELIGIBLE+")";
     private record Filter(String clause,MapSqlParameterSource params,String sort) { }
-    private Filter filter(Mode mode,long actor,View view,StatusGroup statusGroup,UserRole type,Category category,String keyword,int page,int size) {
+    private Filter filter(Mode mode,long actor,View view,StatusGroup statusGroup,UserRole type,Category category,String keyword,Instant activityFrom,Instant activityTo,int page,int size) {
         var params=p("actor",actor,"limit",size,"offset",Math.multiplyExact((long)page,size));
         var where=new StringBuilder(" WHERE true");
         String sort="c.last_activity_at DESC,c.id DESC";
@@ -179,16 +179,21 @@ public class SupportRepository {
             }
         }
         if(category!=null) { where.append(" AND c.category=:category");params.addValue("category",category.name()); }
+        if(activityFrom!=null) { where.append(" AND c.last_activity_at>=:activityFrom");params.addValue("activityFrom",activityFrom); }
+        if(activityTo!=null) { where.append(" AND c.last_activity_at<:activityTo");params.addValue("activityTo",activityTo); }
         return new Filter(where.toString(),params,sort);
     }
     private static String like(String keyword) { return "%"+keyword.replace("!","!!").replace("%","!%").replace("_","!_")+"%"; }
     public record ConversationPage(List<Conversation> items,long total) { }
-    public ConversationPage list(Mode mode,long actor,View view,StatusGroup statusGroup,UserRole type,Category category,String keyword,int page,int size) {
-        Filter f=filter(mode,actor,view,statusGroup,type,category,keyword,page,size);
+    public ConversationPage list(Mode mode,long actor,View view,StatusGroup statusGroup,UserRole type,Category category,String keyword,Instant activityFrom,Instant activityTo,int page,int size) {
+        Filter f=filter(mode,actor,view,statusGroup,type,category,keyword,activityFrom,activityTo,page,size);
         String from=" FROM support_conversations c LEFT JOIN users u ON u.id=c.requester_id";
         Long total=jdbc.queryForObject("SELECT count(*)"+from+f.clause(),f.params(),Long.class);
         List<Conversation> items=jdbc.query("SELECT c.*"+from+f.clause()+" ORDER BY "+f.sort()+" LIMIT :limit OFFSET :offset",f.params(),CONVERSATION);
         return new ConversationPage(items,Objects.requireNonNull(total));
+    }
+    public ConversationPage list(Mode mode,long actor,View view,StatusGroup statusGroup,UserRole type,Category category,String keyword,int page,int size) {
+        return list(mode,actor,view,statusGroup,type,category,keyword,null,null,page,size);
     }
 
     public Map<Long,ReadState> readStates(Collection<Long> ids,long reader,Mode mode) {

@@ -20,6 +20,7 @@ public class ApiResponse<T> {
 
     private T data;
     private List<String> errors;
+    private String code;
     private String message;
     private Integer statusCode;
     private boolean success;
@@ -45,16 +46,18 @@ public class ApiResponse<T> {
                 .build();
     }
 
-    public static <T> ApiResponse<T> error(String message, Integer statusCode) {
+    public static <T> ApiResponse<T> error(String code, String message, Integer statusCode) {
         return ApiResponse.<T>builder()
+                .code(code)
                 .message(resolve(message))
                 .statusCode(statusCode)
                 .success(false)
                 .build();
     }
 
-    public static <T> ApiResponse<T> error(String message, Integer statusCode, T data) {
+    public static <T> ApiResponse<T> error(String code, String message, Integer statusCode, T data) {
         return ApiResponse.<T>builder()
+                .code(code)
                 .message(resolve(message))
                 .statusCode(statusCode)
                 .data(data)
@@ -62,8 +65,9 @@ public class ApiResponse<T> {
                 .build();
     }
 
-    public static <T> ApiResponse<T> error(String message, Integer statusCode, List<String> errors) {
+    public static <T> ApiResponse<T> error(String code, String message, Integer statusCode, List<String> errors) {
         return ApiResponse.<T>builder()
+                .code(code)
                 .message(resolve(message))
                 .statusCode(statusCode)
                 .errors(errors)

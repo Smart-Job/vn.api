@@ -44,9 +44,11 @@ public class ResumeCatalogServiceImpl implements ResumeCatalogService {
             key = "T(org.backend.common.cache.CacheKeys).publicTemplateSearch(#p1)")
     public PageResponse<ResumeTemplateSummaryResponse> searchTemplates(boolean admin, ResumeTemplateFilterRequest request) {
         ResumeTemplateFilterRequest filter = request == null ? new ResumeTemplateFilterRequest() : request;
+        org.backend.common.dto.BaseFilter.validateRange(filter.getCreatedFrom(), filter.getCreatedTo(), "createdFrom/createdTo");
         Boolean active = admin ? filter.getActive() : Boolean.TRUE;
         return PageResponse.from(templateRepository.search(
                 ResumePagination.keyword(filter.getKeyword()), active,
+                filter.getCreatedFrom(), filter.getCreatedTo(),
                 ResumePagination.pageable(filter, Sort.by(Sort.Direction.ASC, "id")))
                 .map(ResumeTemplateSummaryResponse::from));
     }

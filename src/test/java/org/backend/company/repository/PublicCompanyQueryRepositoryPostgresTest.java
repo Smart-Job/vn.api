@@ -35,7 +35,8 @@ class PublicCompanyQueryRepositoryPostgresTest {
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema='public'", Integer.class));
         jdbc.execute("""
                 CREATE TABLE companies(id bigint PRIMARY KEY, name text, trade_name text, logo_url text,
-                    address_id bigint, verification_status text, is_deleted boolean NOT NULL DEFAULT false);
+                    address_id bigint, verification_status text, is_deleted boolean NOT NULL DEFAULT false,
+                    created_at timestamptz NOT NULL DEFAULT '2026-11-01');
                 CREATE TABLE addresses(id bigint PRIMARY KEY, province_code bigint, is_deleted boolean NOT NULL DEFAULT false);
                 CREATE TABLE address_provinces(code bigint PRIMARY KEY, name text);
                 CREATE TABLE company_subscriptions(company_id bigint, plan_code text, plan_name text, badge_label text,
@@ -50,7 +51,7 @@ class PublicCompanyQueryRepositoryPostgresTest {
                 INSERT INTO subscription_plans VALUES ('FREE','Free',NULL,0,true,false);
                 INSERT INTO address_provinces VALUES (79,'Ho Chi Minh City');
                 INSERT INTO addresses VALUES (1,79,false);
-                INSERT INTO companies VALUES
+                INSERT INTO companies(id,name,trade_name,logo_url,address_id,verification_status,is_deleted) VALUES
                   (1,'Alpha','100%_IT','/logo/1',1,'VERIFIED',false),
                   (2,'Beta',NULL,NULL,NULL,'VERIFIED',false),
                   (3,'Gamma',NULL,NULL,NULL,'VERIFIED',false),
@@ -58,6 +59,7 @@ class PublicCompanyQueryRepositoryPostgresTest {
                   (5,'Private',NULL,NULL,NULL,'PENDING',false),
                   (6,'Hidden',NULL,NULL,NULL,'VERIFIED',false),
                   (7,'Deleted',NULL,NULL,NULL,'VERIFIED',true);
+                UPDATE companies SET created_at='2026-11-04' WHERE id=4;
                 INSERT INTO company_subscriptions VALUES
                   (1,'VIP','VIP','VIP',1,'2026-11-01','2026-12-01','ACTIVE'),
                   (3,'SUPER_VIP','Super VIP','Super VIP',2,'2026-10-01','2026-11-04','ACTIVE'),
@@ -97,5 +99,8 @@ class PublicCompanyQueryRepositoryPostgresTest {
         assertEquals(List.of(1L), queries.search("100%_it", PageRequest.of(0, 20), NOW)
                 .map(card -> card.id()).getContent());
         assertEquals(0, queries.search("no match", PageRequest.of(0, 20), NOW).getTotalElements());
+        var recent = queries.search(null, Instant.parse("2026-11-03T00:00:00Z"),
+                Instant.parse("2026-11-05T00:00:00Z"), PageRequest.of(0, 20), NOW);
+        assertEquals(List.of(4L), recent.map(card -> card.id()).getContent());
     }
 }

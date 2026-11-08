@@ -147,7 +147,7 @@ Ví dụ chỉ ghi field chính; `company` thực tế có dữ liệu công ty.
 
 ### 3.3. Thống kê cùng đợt
 
-**`GET /employer/applications/overview?postId=42&recruitmentRound=2`** không có body. `postId` tùy chọn; bỏ là toàn bộ bài của NTD. `recruitmentRound` tùy chọn; bỏ là gộp mọi đợt. Nên truyền cùng `postId`/`recruitmentRound` với API danh sách.
+**`GET /employer/applications/overview?postId=42&recruitmentRound=2&keyword=Nguyen&appliedFrom=2026-09-01T00:00:00Z&appliedTo=2026-09-30T23:59:59Z`** không có body. `postId` tùy chọn; bỏ là toàn bộ bài của NTD. `recruitmentRound` tùy chọn; bỏ là gộp mọi đợt. `keyword`, `appliedFrom`, `appliedTo` lọc giống API tìm đơn; FE nên truyền cùng các giá trị này để số đếm khớp danh sách.
 
 ```json
 {
@@ -164,7 +164,7 @@ Ví dụ chỉ ghi field chính; `company` thực tế có dữ liệu công ty.
 }
 ```
 
-Đây là ví dụ phần `data`. `total` đếm **đơn**, còn `byStatus.HIRED` là số người đã nhận offer trong phạm vi lọc. Các trạng thái không có đơn vẫn trả 0. Bộ lọc `statuses`/`keyword`/thời gian của API search **không áp dụng** cho overview.
+Đây là ví dụ phần `data`. `total` đếm **đơn**, còn `byStatus.HIRED` là số người đã nhận offer trong phạm vi lọc. Các trạng thái không có đơn vẫn trả 0. Chỉ `statuses` của API search không áp dụng cho overview vì cần số đếm của mọi cột.
 
 ### 3.4. Đóng/mở lại bài và xem đơn cũ
 

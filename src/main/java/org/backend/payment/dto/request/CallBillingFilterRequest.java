@@ -21,12 +21,13 @@ public class CallBillingFilterRequest extends BaseFilter<InterviewCallBilling> {
 
     @Override
     public Specification<InterviewCallBilling> toSpecification() {
-        return (root, query, cb) -> {
+        Specification<InterviewCallBilling> created = createdAtSpecification();
+        return created.and((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
             if (companyId != null) predicates.add(cb.equal(root.get("companyId"), companyId));
             if (Boolean.TRUE.equals(shortfallOnly)) predicates.add(cb.greaterThan(root.get("shortfallMinutes"), 0));
             return cb.and(predicates.toArray(Predicate[]::new));
-        };
+        });
     }
 }

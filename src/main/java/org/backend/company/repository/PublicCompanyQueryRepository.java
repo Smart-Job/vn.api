@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 
@@ -24,6 +26,8 @@ public class PublicCompanyQueryRepository {
               SELECT c.id, c.name, c.trade_name, c.logo_url, c.address_id
               FROM companies c
               WHERE NOT c.is_deleted AND c.verification_status = 'VERIFIED'
+                AND (:createdFrom IS NULL OR c.created_at >= :createdFrom)
+                AND (:createdTo IS NULL OR c.created_at < :createdTo)
                 AND (:keyword IS NULL OR c.name ILIKE :keyword ESCAPE '\\'
                      OR c.trade_name ILIKE :keyword ESCAPE '\\')
             )
@@ -69,13 +73,13 @@ public class PublicCompanyQueryRepository {
     private final NamedParameterJdbcTemplate jdbc;
 
     public List<PublicCompanyCardResponse> featured(int limit, Instant now) {
-        var params = parameters(null, now).addValue("limit", limit).addValue("offset", 0);
+        var params = parameters(null, null, null, now).addValue("limit", limit).addValue("offset", 0);
         return jdbc.query(RANKED_COMPANIES + "WHERE post_counts.open_post_count > 0\n" + RANKING,
                 params, (rs, row) -> map(rs));
     }
 
-    public Page<PublicCompanyCardResponse> search(String keyword, Pageable pageable, Instant now) {
-        var params = parameters(keyword, now)
+    public Page<PublicCompanyCardResponse> search(String keyword, Instant createdFrom, Instant createdTo, Pageable pageable, Instant now) {
+        var params = parameters(keyword, createdFrom, createdTo, now)
                 .addValue("limit", pageable.getPageSize()).addValue("offset", pageable.getOffset());
         long total = jdbc.queryForObject(MATCHED_COMPANIES + "SELECT count(*) FROM matched_companies",
                 params, Long.class);
@@ -86,11 +90,17 @@ public class PublicCompanyQueryRepository {
         return new PageImpl<>(content, pageable, total);
     }
 
-    private static MapSqlParameterSource parameters(String keyword, Instant now) {
+    public Page<PublicCompanyCardResponse> search(String keyword, Pageable pageable, Instant now) {
+        return search(keyword, null, null, pageable, now);
+    }
+
+    private static MapSqlParameterSource parameters(String keyword, Instant createdFrom, Instant createdTo, Instant now) {
         String trimmed = keyword == null ? null : keyword.strip();
         String pattern = trimmed == null || trimmed.isEmpty() ? null : "%" + trimmed.toLowerCase(Locale.ROOT)
                 .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         return new MapSqlParameterSource().addValue("keyword", pattern, Types.VARCHAR)
+                .addValue("createdFrom", createdFrom == null ? null : OffsetDateTime.ofInstant(createdFrom, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("createdTo", createdTo == null ? null : OffsetDateTime.ofInstant(createdTo, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("now", Timestamp.from(now));
     }
 

@@ -56,11 +56,19 @@ public class EmployerApplicationController {
     public ResponseEntity<ApiResponse<PageResponse<ApplicationResponse>>> byPost(
             @PathVariable Long postId,
             @RequestParam(required = false) Integer recruitmentRound,
+            @RequestParam(required = false) java.util.List<org.backend.application.enums.ApplicationStatus> statuses,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) java.time.Instant appliedFrom,
+            @RequestParam(required = false) java.time.Instant appliedTo,
             @RequestParam(defaultValue = "0") Integer page,
             @RequestParam(defaultValue = "20") Integer size) {
         ApplicationFilterRequest filter = new ApplicationFilterRequest();
         filter.setPostId(postId);
         filter.setRecruitmentRound(recruitmentRound);
+        filter.setStatuses(statuses);
+        filter.setKeyword(keyword);
+        filter.setAppliedFrom(appliedFrom);
+        filter.setAppliedTo(appliedTo);
         filter.setPage(page);
         filter.setSize(size);
         return ResponseEntity.ok(ApiResponse.success(service.search(filter), "APPLICATION_LIST_SUCCESS"));
@@ -69,8 +77,13 @@ public class EmployerApplicationController {
     @GetMapping("/overview")
     public ResponseEntity<ApiResponse<ApplicationOverviewResponse>> overview(
             @RequestParam(required = false) Long postId,
-            @RequestParam(required = false) Integer recruitmentRound) {
-        return ResponseEntity.ok(ApiResponse.success(service.overview(postId, recruitmentRound), "APPLICATION_OVERVIEW_SUCCESS"));
+            @RequestParam(required = false) Integer recruitmentRound,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) java.time.Instant appliedFrom,
+            @RequestParam(required = false) java.time.Instant appliedTo) {
+        return ResponseEntity.ok(ApiResponse.success(
+                service.overview(postId, recruitmentRound, keyword, appliedFrom, appliedTo),
+                "APPLICATION_OVERVIEW_SUCCESS"));
     }
 
     @GetMapping("/{id}")

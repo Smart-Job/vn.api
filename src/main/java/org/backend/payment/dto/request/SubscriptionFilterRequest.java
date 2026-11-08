@@ -25,7 +25,8 @@ public class SubscriptionFilterRequest extends BaseFilter<CompanySubscription> {
 
     @Override
     public Specification<CompanySubscription> toSpecification() {
-        return (root, query, cb) -> {
+        Specification<CompanySubscription> created = createdAtSpecification();
+        return created.and((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (companyId != null) predicates.add(cb.equal(root.get("companyId"), companyId));
             if (StringUtils.hasText(planCode)) predicates.add(cb.equal(root.get("planCode"), planCode.trim().toUpperCase()));
@@ -37,6 +38,6 @@ public class SubscriptionFilterRequest extends BaseFilter<CompanySubscription> {
                 predicates.add(cb.lessThanOrEqualTo(root.get("endsAt"), now.plus(expiringWithinDays, ChronoUnit.DAYS)));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
-        };
+        });
     }
 }

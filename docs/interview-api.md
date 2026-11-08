@@ -311,7 +311,7 @@ Một DTO chung cho hai phía; số trường có mặt khác nhau tùy API:
 | `serverTime` | ISO | luôn | Giờ server lúc trả response |
 | `pendingRescheduleRequest` | `RescheduleRequestResponse` | khi `RESCHEDULE_REQUESTED` | Đề xuất đang chờ |
 | `rescheduleRequestsLeft` | number | UV-list, UV-detail | Số lượt đề xuất còn lại (tối đa 2/buổi, lượt đã rút vẫn tính) |
-| `needsAction` | boolean | NTD-list, NTD-detail | `true` khi chờ NTD chọn giờ đề xuất, hoặc buổi đang mở mà đã quá `endsAt` (quên bấm hoàn thành) |
+| `needsAction` | boolean | NTD-list/detail, UV-list/detail | NTD: chờ chọn giờ đề xuất hoặc buổi đang mở đã quá `endsAt`. UV: lịch `SCHEDULED` chưa xác nhận, chưa hết giờ và không có đề xuất dời lịch đang chờ |
 | `rescheduleRequests` | `RescheduleRequestResponse[]` | NTD-detail | Lịch sử đề xuất, cũ trước mới sau (có thể rỗng) |
 | `employerJoinedAt` | ISO | NTD-detail, khi có | Lần đầu NTD bấm vào phòng |
 | `candidateJoinedAt` | ISO | NTD-detail, khi có | Lần đầu UV bấm vào phòng |
@@ -325,7 +325,7 @@ Một DTO chung cho hai phía; số trường có mặt khác nhau tùy API:
 | `callEvents` | `CallEventResponse[]` | NTD-detail | Nhật ký vào / rời phòng (có thể rỗng) |
 | `feedback` | `InterviewFeedbackResponse` | NTD-detail, khi đã đánh giá | |
 
-Ứng viên **không bao giờ** nhận được đánh giá, nhật ký phòng, số liệu có mặt, `needsAction`.
+Ứng viên **không bao giờ** nhận được đánh giá, nhật ký phòng và số liệu có mặt của NTD.
 
 Ví dụ NTD-detail (buổi online đã hoàn thành, đã đánh giá):
 
@@ -620,12 +620,13 @@ FE hiện hộp thoại liệt kê các buổi trùng ("Bạn có buổi với T
 | --- | --- |
 | `statuses` | Lọc theo trạng thái buổi |
 | `needsAction` | `true`: chỉ buổi "chờ bạn xử lý" — đang chờ chọn giờ đề xuất, hoặc đang mở mà đã quá `endsAt` |
+| `upcoming` | `true`: chỉ buổi đang mở chưa kết thúc (`endsAt > now`), sắp xếp `scheduledAt` tăng dần (gần nhất trước) |
 | `postId` | Theo tin tuyển dụng |
 | `applicationId` | Các buổi của một đơn (dùng cho tab "Phỏng vấn" trong chi tiết đơn) |
 | `from`, `to` | Theo `scheduledAt` (bao gồm hai đầu). Dùng cho chế độ lịch tuần / tháng |
 | `keyword` | ≤ 150, không phân biệt hoa thường: tên / email UV trên đơn, tiêu đề tin |
 
-Sắp xếp: `scheduledAt` **giảm dần** (mới nhất trước). Trường `upcoming` bị bỏ qua ở phía NTD — muốn xem "sắp tới" thì gửi `statuses` đang mở + `from = now`.
+Mặc định sắp xếp `scheduledAt` giảm dần. Khi `upcoming = true`, sắp xếp tăng dần để buổi gần nhất đứng trước.
 
 Mỗi item là NTD-list: có `needsAction`, `pendingRescheduleRequest`; không có `rescheduleRequests`, `callEvents`, số liệu gọi, `feedback`.
 
@@ -634,7 +635,7 @@ Gợi ý tab:
 | Tab | Body |
 | --- | --- |
 | Chờ bạn xử lý | `{ "needsAction": true }` |
-| Sắp tới | `{ "statuses": ["SCHEDULED","CONFIRMED","RESCHEDULE_REQUESTED"], "from": "<now>" }` |
+| Sắp tới | `{ "upcoming": true }` |
 | Đã kết thúc | `{ "statuses": ["COMPLETED","NO_SHOW","DECLINED","CANCELLED"] }` |
 | Lịch tháng | `{ "from": "<đầu tháng>", "to": "<cuối tháng>", "size": 100 }` |
 
@@ -831,11 +832,13 @@ Role `JOB_SEEKER`. Chỉ thấy buổi của chính mình.
 
 ```json
 {
-  "statuses": ["COMPLETED"],
+  "statuses": ["SCHEDULED"],
   "applicationId": 15,
   "from": "2026-10-01T00:00:00Z",
   "to": "2026-10-31T23:59:59Z",
   "upcoming": true,
+  "keyword": "Smart Co",
+  "needsAction": true,
   "page": 0,
   "size": 20
 }
@@ -844,9 +847,11 @@ Role `JOB_SEEKER`. Chỉ thấy buổi của chính mình.
 | Trường | Ý nghĩa |
 | --- | --- |
 | `upcoming` | `true`: chỉ buổi đang mở chưa kết thúc (`endsAt > now`), **sắp xếp gần nhất trước**. Khác: sắp xếp `scheduledAt` giảm dần |
+| `needsAction` | `true`: chỉ lịch `SCHEDULED` chưa xác nhận, chưa hết giờ và không có đề xuất dời lịch đang chờ. Item danh sách/chi tiết cũng có cờ này |
+| `keyword` | Tìm theo tiêu đề tin hoặc tên công ty, không phân biệt hoa thường, tối đa 150 ký tự |
 | `statuses`, `applicationId`, `from`, `to` | Như phía NTD |
 
-`keyword`, `needsAction`, `postId` bị bỏ qua ở phía UV (riêng `postId` vẫn lọc được nhưng không cần).
+`postId` cũng lọc được ở phía UV. Có thể kết hợp các filter; ví dụ màn "Cần tôi trả lời" gửi `{"needsAction":true}`.
 
 Gợi ý tab: **Sắp tới** `{ "upcoming": true }` · **Đã qua** `{ "statuses": ["COMPLETED","NO_SHOW","DECLINED","CANCELLED"] }`. Ở chi tiết đơn ứng tuyển: `{ "applicationId": 15 }`.
 
@@ -1397,7 +1402,7 @@ export interface InterviewResponse {
   pendingRescheduleRequest?: RescheduleRequestResponse;
   // chỉ phía ứng viên
   rescheduleRequestsLeft?: number;
-  // chỉ phía NTD
+  // cả NTD và ứng viên, ý nghĩa tùy vai trò
   needsAction?: boolean;
   // chỉ chi tiết phía NTD
   rescheduleRequests?: RescheduleRequestResponse[];
@@ -1458,13 +1463,13 @@ export interface InterviewRequest {
 
 export interface InterviewFilterRequest {
   statuses?: InterviewStatus[];
-  needsAction?: boolean;        // chỉ NTD
-  upcoming?: boolean;           // chỉ ứng viên
+  needsAction?: boolean;        // cả hai vai trò, quy tắc khác nhau
+  upcoming?: boolean;           // cả hai vai trò, gần nhất trước
   postId?: number;
   applicationId?: number;
   from?: ISO;
   to?: ISO;
-  keyword?: string;             // chỉ NTD, ≤ 150
+  keyword?: string;             // NTD: ứng viên/tin; UV: tin/công ty, ≤ 150
   page?: number;
   size?: number;
 }

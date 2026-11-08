@@ -18,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.time.Instant;
 
 @RestController
 @RequiredArgsConstructor
@@ -31,10 +32,12 @@ public class AdminPostModerationController {
     public ResponseEntity<ApiResponse<PageResponse<PostModerationResponse>>> queue(
             @RequestParam(defaultValue = "PENDING") PostModerationStatus status,
             @RequestParam(required = false) Long companyId, @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Instant createdFrom, @RequestParam(required = false) Instant createdTo,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)),
                 Sort.by("reviewSubmittedAt").ascending().and(Sort.by("id")));
-        return ResponseEntity.ok(ApiResponse.success(moderation.queue(status, companyId, keyword, pageable), "POST_MODERATION_QUEUE_SUCCESS"));
+        return ResponseEntity.ok(ApiResponse.success(moderation.queue(status, companyId, keyword,
+                createdFrom, createdTo, pageable), "POST_MODERATION_QUEUE_SUCCESS"));
     }
 
     @Operation(summary = "Approve post content", description = "Requires expectedVersion and expectedContentRevision from current detail. Company must be verified. Reconsidering REJECTED requires a note. Approval-before-publication is not enforced by this Admin-only change.")
@@ -69,8 +72,11 @@ public class AdminPostModerationController {
     @GetMapping("/{id}/moderation-histories")
     @PreAuthorize("hasAuthority('post_admin_read')")
     public ResponseEntity<ApiResponse<PageResponse<PostModerationEvent>>> histories(
-            @PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(moderation.histories(id,
+            @PathVariable Long id,
+            @RequestParam(required = false) Instant occurredFrom,
+            @RequestParam(required = false) Instant occurredTo,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success(moderation.histories(id, occurredFrom, occurredTo,
                 PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)))), "POST_MODERATION_HISTORY_SUCCESS"));
     }
 }

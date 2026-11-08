@@ -35,7 +35,9 @@ public class AdminLookupService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<AdminLookupResponse> search(String type, Boolean active, String keyword, Pageable pageable) {
+    public PageResponse<AdminLookupResponse> search(String type, Boolean active, String keyword,
+            java.time.Instant createdFrom, java.time.Instant createdTo, Pageable pageable) {
+        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         access.requireAdmin(LookupPermission.LOOKUP_ADMIN_READ);
         String normalizedType = StringUtils.hasText(type) ? LookupTypes.requireKnown(type) : null;
         if (keyword != null && keyword.length() > 100) throw new BadRequestException(ErrorMessage.LOOKUP_INVALID);
@@ -43,6 +45,8 @@ public class AdminLookupService {
             var predicates = new ArrayList<jakarta.persistence.criteria.Predicate>();
             if (normalizedType != null) predicates.add(cb.equal(root.get("type"), normalizedType));
             if (active != null) predicates.add(cb.equal(root.get("active"), active));
+            if (createdFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
+            if (createdTo != null) predicates.add(cb.lessThan(root.get("createdAt"), createdTo));
             if (StringUtils.hasText(keyword)) {
                 String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT)
                         .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -52,6 +56,10 @@ public class AdminLookupService {
             return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
         return PageResponse.from(values.findAll(spec, pageable).map(this::response));
+    }
+
+    public PageResponse<AdminLookupResponse> search(String type, Boolean active, String keyword, Pageable pageable) {
+        return search(type, active, keyword, null, null, pageable);
     }
 
     @Transactional(readOnly = true)

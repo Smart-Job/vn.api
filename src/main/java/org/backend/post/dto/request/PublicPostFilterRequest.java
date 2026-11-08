@@ -1,6 +1,7 @@
 package org.backend.post.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
@@ -69,6 +70,12 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
     /** Candidate's years of experience; the post's [minExperience, maxExperience] must contain it. */
     private Integer experienceYears;
     private Integer postedWithinDays;
+    /** Inclusive publication instant; falls back to creation for older posts. */
+    @Schema(description = "Inclusive publication timestamp (ISO-8601 with timezone).")
+    private Instant postedFrom;
+    /** Exclusive publication instant. */
+    @Schema(description = "Exclusive publication timestamp (ISO-8601 with timezone).")
+    private Instant postedTo;
     private Boolean featuredOnly;
     private PublicPostSort sort;
 
@@ -88,6 +95,7 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
 
     @Override
     public Specification<EmployerPost> toSpecification() {
+        validateRange(postedFrom, postedTo, "postedFrom/postedTo");
         Instant now = Instant.now();
         Condition condition = new Condition()
                 .append(new Where("status", PostStatus.ACTIVE))
@@ -101,6 +109,7 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
                 .append(new Where("location.ward.code", wardCode))
                 .append(new Where("company.id", companyId));
         return SpecificationUtil.<EmployerPost>bySearchQuery(condition)
+                .and(createdAtSpecification())
                 .and(org.backend.post.service.PostPublicationPolicy.openSpecification(now))
                 .and(SpecificationUtil.likeIgnoreCase(keyword, "title", "company.name"))
                 .and(containsAny("skillCodes", upperAll(skillCode, skillCodes)))
@@ -108,6 +117,7 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
                 .and(salaryMatches())
                 .and(experienceFits())
                 .and(postedSince(now))
+                .and(postedRange())
                 .and(featured(now));
     }
 
@@ -176,6 +186,16 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
         Instant since = now.minus(Duration.ofDays(Math.min(postedWithinDays, MAX_POSTED_WITHIN_DAYS)));
         return (root, query, cb) -> cb.greaterThanOrEqualTo(
                 cb.coalesce(root.<Instant>get("activeDate"), root.<Instant>get(CREATED_AT)), since);
+    }
+
+    private Specification<EmployerPost> postedRange() {
+        if (postedFrom == null && postedTo == null) return null;
+        return (root, query, cb) -> {
+            var postedAt = cb.coalesce(root.<Instant>get("activeDate"), root.<Instant>get(CREATED_AT));
+            if (postedFrom == null) return cb.lessThan(postedAt, postedTo);
+            if (postedTo == null) return cb.greaterThanOrEqualTo(postedAt, postedFrom);
+            return cb.and(cb.greaterThanOrEqualTo(postedAt, postedFrom), cb.lessThan(postedAt, postedTo));
+        };
     }
 
     private Specification<EmployerPost> featured(Instant now) {

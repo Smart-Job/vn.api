@@ -81,7 +81,7 @@ public class AdminOpenApiConfiguration {
             operation.setDescription(description + "\n\n" + authorization
                     + (eventStream
                     ? " Use an access token, not a refresh token. This endpoint streams SSE invalidations; fetch REST resources to read current state."
-                    : " Use an access token, not a refresh token. JSON responses use success/statusCode/message/data; null fields may be omitted."));
+                    : " Use an access token, not a refresh token. JSON responses use success/statusCode/code/message/data; null fields may be omitted."));
             if (permissions.size() == 1) {
                 operation.addExtension("x-admin-permission", permissions.iterator().next());
             } else {
@@ -124,13 +124,22 @@ public class AdminOpenApiConfiguration {
             operation.getResponses().addApiResponse(code, response);
         }
         if (response.getContent() == null || response.getContent().isEmpty()) {
+            String errorCode = switch (code) {
+                case "400" -> "COMMON_BAD_REQUEST";
+                case "401" -> "COMMON_UNAUTHORIZED";
+                case "403" -> "COMMON_FORBIDDEN";
+                case "404" -> "COMMON_RESOURCE_NOT_FOUND";
+                case "409" -> "COMMON_CONFLICT";
+                default -> "COMMON_INTERNAL_SERVER_ERROR";
+            };
             var schema = new ObjectSchema().addProperty("success", new BooleanSchema().example(false))
                     .addProperty("statusCode", new IntegerSchema().example(Integer.valueOf(code)))
+                    .addProperty("code", new StringSchema().example(errorCode))
                     .addProperty("message", new StringSchema())
                     .addProperty("errors", new ArraySchema().items(new StringSchema()))
                     .addProperty("data", new ObjectSchema().description("Optional error detail; omitted when absent."));
             response.setContent(new Content().addMediaType("application/json", new MediaType().schema(schema)
-                    .example(Map.of("success", false, "statusCode", Integer.valueOf(code), "message", description))));
+                    .example(Map.of("success", false, "statusCode", Integer.valueOf(code), "code", errorCode, "message", description))));
         }
     }
 

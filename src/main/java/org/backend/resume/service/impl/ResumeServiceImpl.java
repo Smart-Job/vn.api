@@ -61,10 +61,12 @@ public class ResumeServiceImpl implements ResumeService {
     @Transactional(readOnly = true)
     public PageResponse<ResumeSummaryResponse> search(ResumeFilterRequest request) {
         ResumeFilterRequest filter = request == null ? new ResumeFilterRequest() : request;
+        org.backend.common.dto.BaseFilter.validateRange(filter.getCreatedFrom(), filter.getCreatedTo(), "createdFrom/createdTo");
         String templateCode = filter.getTemplateCode() == null || filter.getTemplateCode().isBlank()
                 ? null : filter.getTemplateCode().trim().toLowerCase(Locale.ROOT);
         return PageResponse.from(resumeRepository.searchOwned(
                 currentUserId(), ResumePagination.keyword(filter.getKeyword()), filter.getPrimary(), templateCode,
+                filter.getResumeSource(), filter.getCreatedFrom(), filter.getCreatedTo(),
                 ResumePagination.pageable(filter, Sort.by(Sort.Direction.DESC, "lastModifiedAt", "id")))
                 .map(ResumeSummaryResponse::from));
     }

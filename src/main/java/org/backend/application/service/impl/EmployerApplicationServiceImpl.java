@@ -46,6 +46,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -91,10 +93,19 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
 
     @Override
     @Transactional(readOnly = true)
-    public ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound) {
+    public ApplicationOverviewResponse overview(Long postId, Integer recruitmentRound, String keyword,
+                                                Instant appliedFrom, Instant appliedTo) {
+        if (appliedFrom != null && appliedTo != null && appliedFrom.isAfter(appliedTo)) {
+            throw new BadRequestException("appliedFrom/appliedTo must have from before or equal to to");
+        }
+        if (keyword != null && keyword.length() > 150) {
+            throw new BadRequestException("APPLICATION_VALID_KEYWORD_MAX_150");
+        }
+        String searchTerm = StringUtils.hasText(keyword) ? "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%" : null;
         Map<ApplicationStatus, Long> byStatus = new EnumMap<>(ApplicationStatus.class);
         for (ApplicationStatus status : ApplicationStatus.values()) byStatus.put(status, 0L);
-        applicationRepository.countByStatus(userService.getCurrentUserLogin().getId(), postId, recruitmentRound)
+        applicationRepository.countByStatus(userService.getCurrentUserLogin().getId(), postId, recruitmentRound,
+                        searchTerm, appliedFrom, appliedTo)
                 .forEach(row -> byStatus.put((ApplicationStatus) row[0], (Long) row[1]));
         return ApplicationOverviewResponse.builder()
                 .total(byStatus.values().stream().mapToLong(Long::longValue).sum())

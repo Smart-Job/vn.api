@@ -13,6 +13,7 @@ import org.backend.support.service.SupportService;
 import org.backend.user.enums.UserRole;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.time.Instant;
 
 @RestController
 @SupportEnabled
@@ -25,8 +26,10 @@ public class SupportAdminController {
     @PreAuthorize("hasAuthority('support_read')")
     @Operation(summary="List the support inbox",description="OPEN orders oldest queue entry first; other views newest activity first. MINE is own IN_PROGRESS. Unread covers unassigned OPEN requests for every Admin and IN_PROGRESS requests assigned to this Admin.")
     public ApiResponse<PageResponse<AdminConversation>> list(@RequestParam(defaultValue="ALL") View view,@RequestParam(required=false) UserRole requesterType,
-        @RequestParam(required=false) Category category,@RequestParam(required=false) String keyword,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ApiResponse.success(service.adminList(view,requesterType,category,keyword,page,size));
+        @RequestParam(required=false) Category category,@RequestParam(required=false) String keyword,
+        @RequestParam(required=false) Instant activityFrom,@RequestParam(required=false) Instant activityTo,
+        @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
+        return ApiResponse.success(service.adminList(view,requesterType,category,keyword,activityFrom,activityTo,page,size));
     }
     @GetMapping("/conversations/{conversationId}")
     @PreAuthorize("hasAuthority('support_read')")

@@ -40,6 +40,8 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
 
     @Override
     public Specification<Application> toSpecification() {
+        if (appliedFrom != null && appliedTo != null && appliedFrom.isAfter(appliedTo))
+            throw new org.backend.common.exception.BadRequestException("appliedFrom/appliedTo must have from before or equal to to");
         Condition condition = new Condition()
                 .append(new Where("post.id", postId))
                 .append(new Where("recruitmentRound", recruitmentRound))
@@ -50,6 +52,7 @@ public class ApplicationFilterRequest extends BaseFilter<Application> {
                 .append(new Where(CREATED_AT, Operator.GREATER_THAN_OR_EQUAL, appliedFrom))
                 .append(new Where(CREATED_AT, Operator.LESS_THAN_OR_EQUAL, appliedTo));
         return SpecificationUtil.<Application>bySearchQuery(condition)
+                .and(createdAtSpecification())
                 .and(SpecificationUtil.likeIgnoreCase(keyword,
                         "fullName", "email", "phone", "post.title", "post.company.name"));
     }

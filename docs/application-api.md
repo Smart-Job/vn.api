@@ -590,7 +590,7 @@ Response: `PageResponse<ApplicationResponse>` dạng rút gọn, giống 5.3.
 
 ### 6.2. `GET /employer/applications/overview?postId=1`
 
-`postId` để trống thì đếm trên mọi tin. Thêm `recruitmentRound=2` để chỉ đếm đợt 2 của tin. "Chưa xem" chính là số đơn `APPLIED`.
+`postId` để trống thì đếm trên mọi tin. Thêm `recruitmentRound=2` để chỉ đếm đợt 2 của tin. Có thể truyền thêm `keyword`, `appliedFrom`, `appliedTo` giống API tìm đơn để số đếm khớp bộ lọc từ khóa/khoảng ngày; thời gian là `createdAt` của đơn và hai mốc đều được tính. `statuses` không áp dụng vì response cần số đếm của mọi cột. "Chưa xem" chính là số đơn `APPLIED`.
 
 ```json
 {

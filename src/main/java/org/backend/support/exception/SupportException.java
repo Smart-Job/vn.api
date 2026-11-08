@@ -6,17 +6,20 @@ import java.util.Map;
 
 public final class SupportException extends RuntimeException {
     private final HttpStatus status;
+    private final String code;
     private final Map<String, Object> detail;
 
     public SupportException(HttpStatus status, String code, String message, Map<String, ?> extra) {
         super(message);
         this.status = status;
+        this.code = code;
         var data = new LinkedHashMap<String, Object>();
         data.put("code", code);
         data.putAll(extra);
         detail = Map.copyOf(data);
     }
     public HttpStatus status() { return status; }
+    public String code() { return code; }
     public Map<String, Object> detail() { return detail; }
     public static SupportException badInput(String message) {
         return new SupportException(HttpStatus.BAD_REQUEST, "SUPPORT_INVALID_INPUT", message, Map.of());
