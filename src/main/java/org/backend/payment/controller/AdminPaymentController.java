@@ -6,7 +6,9 @@ import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.payment.dto.request.CallBillingFilterRequest;
-import org.backend.payment.dto.request.PaymentOrderFilterRequest;
+import org.backend.payment.dto.request.AdminPaymentOrderFilterRequest;
+import org.backend.common.exception.BadRequestException;
+import org.backend.dashboard.DashboardPeriod;
 import org.backend.payment.dto.response.CallBillingResponse;
 import org.backend.payment.dto.response.PaymentOrderResponse;
 import org.backend.payment.dto.response.PaymentReconciliationResponse;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /** Đơn thanh toán, phút gọi, thống kê, đối soát. Gói & đăng ký ở {@link AdminSubscriptionController}. Service kiểm lại quyền. */
 @RestController
@@ -36,7 +39,7 @@ public class AdminPaymentController {
     @Operation(summary = "Search payment orders", description = "All companies; filter by companyId, status, gateway, code, created range and reviewRequired. Page is zero-based; size is clamped to 1..100.")
     @PostMapping("/orders/search") @PreAuthorize("hasAuthority('payment_admin_read')")
     public ResponseEntity<ApiResponse<PageResponse<PaymentOrderResponse>>> searchOrders(
-            @RequestBody(required = false) PaymentOrderFilterRequest request) {
+            @RequestBody(required = false) AdminPaymentOrderFilterRequest request) {
         return ResponseEntity.ok(ApiResponse.success(paymentService.searchOrders(request), "PAYMENT_ORDER_LIST_SUCCESS"));
     }
 
@@ -71,11 +74,19 @@ public class AdminPaymentController {
         return ResponseEntity.ok(ApiResponse.success(paymentService.settle(interviewId), "CALL_BILLING_SETTLE_SUCCESS"));
     }
 
-    @Operation(summary = "Payment statistics", description = "Sandbox revenue by day / plan / purchase type, orders by status and quota usage in from..to (default last 30 days); companies per plan and current figures.")
+    @Operation(summary = "Payment statistics", description = "Dashboard: use dateFrom/dateTo (inclusive Vietnam dates) or groupBy=DAY/MONTH for a zero-filled revenueSeries; each point's count is VND. planPerformance includes on-sale paid plans with zero orders. activeCompaniesNow and ordersNeedingAttentionNow are current. Open /admin/payments/orders/search with needsAttention=true for the queue. Legacy from/to are instants [from,to) and cannot be mixed with calendar parameters.")
     @GetMapping("/stats") @PreAuthorize("hasAuthority('payment_admin_read')")
     public ResponseEntity<ApiResponse<PaymentStatsResponse>> stats(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) DashboardPeriod.GroupBy groupBy) {
+        if (dateFrom != null || dateTo != null || groupBy != null) {
+            if (from != null || to != null) throw new BadRequestException("Choose calendar dates or instants, not both");
+            return ResponseEntity.ok(ApiResponse.success(paymentService.dashboardStats(dateFrom, dateTo, groupBy),
+                    "PAYMENT_STATS_SUCCESS"));
+        }
         return ResponseEntity.ok(ApiResponse.success(paymentService.stats(from, to), "PAYMENT_STATS_SUCCESS"));
     }
 }

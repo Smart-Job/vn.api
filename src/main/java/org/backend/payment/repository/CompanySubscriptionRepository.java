@@ -62,8 +62,8 @@ public interface CompanySubscriptionRepository extends JpaRepository<CompanySubs
     long countByStatusAndEndsAtBetween(SubscriptionStatus status, Instant from, Instant to);
 
     @Query("""
-            select s.planCode as planCode, count(s) as companies from CompanySubscription s
-            where s.status = org.backend.payment.enums.SubscriptionStatus.ACTIVE and s.endsAt > :now
+            select s.planCode as planCode, count(distinct s.companyId) as companies from CompanySubscription s
+            where s.status = org.backend.payment.enums.SubscriptionStatus.ACTIVE and s.startsAt <= :now and s.endsAt > :now
             group by s.planCode order by s.planCode
             """)
     List<PlanCompanies> countActiveByPlan(@Param("now") Instant now);

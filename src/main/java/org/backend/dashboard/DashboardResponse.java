@@ -30,7 +30,7 @@ public record DashboardResponse<T>(Instant generatedAt, Period period, T summary
     public record Posts(long total, Map<PostStatus, Long> byStatus, long newInPeriod,
                         long visibleNow, Map<PostModerationStatus, Long> byModerationStatus,
                         long pendingReview, List<PendingPost> oldestPendingByCreatedAt,
-                        long publicationHeld, long legacyRejectionHeld) { }
+                        long publicationHeld, long legacyRejectionHeld, long visibleHighRiskNow) { }
     public record PendingPost(long postId, String title, long companyId, String companyName,
                               Instant createdAt, String detailPath) { }
     /** cohortByStatus is the CURRENT status of non-deleted applications CREATED in the selected period. */

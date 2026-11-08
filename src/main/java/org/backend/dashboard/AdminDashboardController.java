@@ -45,7 +45,8 @@ public class AdminDashboardController {
 
     @GetMapping("/posts")
     @PreAuthorize("hasAuthority('post_admin_read')")
-    @Operation(summary = "Post totals, visible posts, creation trend and current moderation backlog")
+    @Operation(summary = "Post totals, visible posts, creation trend and current moderation backlog",
+            description = "newInPeriod and series count newly created posts, including drafts. Reopening a recruitment round does not create a post. visibleHighRiskNow counts public posts assessed HIGH; open /admin/posts/search with visibleHighRiskOnly=true.")
     public ResponseEntity<ApiResponse<DashboardResponse<DashboardResponse.Posts>>> posts(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,

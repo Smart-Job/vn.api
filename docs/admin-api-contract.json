@@ -1,5 +1,5 @@
 {
-  "contractVersion" : "ADMIN-WEB-COMPATIBILITY-2026-10-29",
+  "contractVersion" : "ADMIN-SCOPE-STEP-3-ADMIN-ONLY",
   "actor" : "ADMIN (CurrentUserPrincipal.role, not a granted role name)",
   "endpoints" : [ {
     "method" : "GET",
@@ -392,6 +392,21 @@
       "name" : "to",
       "required" : false,
       "type" : "java.time.Instant"
+    }, {
+      "in" : "query",
+      "name" : "dateFrom",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "dateTo",
+      "required" : false,
+      "type" : "java.time.LocalDate"
+    }, {
+      "in" : "query",
+      "name" : "groupBy",
+      "required" : false,
+      "type" : "org.backend.dashboard.DashboardPeriod$GroupBy"
     } ],
     "responseDataType" : "org.backend.payment.dto.response.PaymentStatsResponse"
   }, {
@@ -769,7 +784,7 @@
       "in" : "body",
       "required" : false,
       "validated" : false,
-      "type" : "org.backend.payment.dto.request.PaymentOrderFilterRequest"
+      "type" : "org.backend.payment.dto.request.AdminPaymentOrderFilterRequest"
     } ],
     "responseDataType" : "org.backend.common.response.PageResponse<org.backend.payment.dto.response.PaymentOrderResponse>"
   }, {
@@ -1389,6 +1404,7 @@
         "pendingReview" : "long",
         "publicationHeld" : "long",
         "total" : "long",
+        "visibleHighRiskNow" : "long",
         "visibleNow" : "long"
       }
     },
@@ -1534,12 +1550,13 @@
         "status" : "org.backend.payment.enums.CallBillingStatus"
       }
     },
-    "org.backend.payment.dto.request.PaymentOrderFilterRequest" : {
+    "org.backend.payment.dto.request.AdminPaymentOrderFilterRequest" : {
       "properties" : {
         "code" : "java.lang.String",
         "companyId" : "java.lang.Long",
         "from" : "java.time.Instant",
         "gateway" : "org.backend.payment.enums.PaymentGatewayType",
+        "needsAttention" : "java.lang.Boolean",
         "page" : "java.lang.Integer",
         "reviewRequired" : "java.lang.Boolean",
         "size" : "java.lang.Integer",
@@ -1727,8 +1744,12 @@
         "from" : "java.time.Instant",
         "label" : "java.lang.String",
         "ordersByStatus" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$StatusCount>",
+        "ordersNeedingAttentionNow" : "long",
+        "planPerformance" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$PlanPerformance>",
         "revenueByDay" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$DailyRevenue>",
         "revenueByPlan" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$PlanRevenue>",
+        "revenueSeries" : "java.util.List<org.backend.dashboard.DashboardResponse$TrendPoint>",
+        "revenueVnd" : "long",
         "to" : "java.time.Instant",
         "usageByFeature" : "java.util.List<org.backend.payment.dto.response.PaymentStatsResponse$FeatureUsage>"
       }
@@ -1760,6 +1781,15 @@
       "properties" : {
         "companies" : "long",
         "planCode" : "java.lang.String"
+      }
+    },
+    "org.backend.payment.dto.response.PaymentStatsResponse$PlanPerformance" : {
+      "properties" : {
+        "activeCompaniesNow" : "long",
+        "planCode" : "java.lang.String",
+        "planName" : "java.lang.String",
+        "revenueVnd" : "long",
+        "successfulOrders" : "long"
       }
     },
     "org.backend.payment.dto.response.PaymentStatsResponse$PlanRevenue" : {
@@ -1871,7 +1901,8 @@
         "page" : "java.lang.Integer",
         "publicationHeld" : "java.lang.Boolean",
         "size" : "java.lang.Integer",
-        "status" : "org.backend.post.enums.PostStatus"
+        "status" : "org.backend.post.enums.PostStatus",
+        "visibleHighRiskOnly" : "java.lang.Boolean"
       }
     },
     "org.backend.post.dto.request.admin.PostModerateRequest" : {

@@ -8,6 +8,7 @@ import org.backend.permission.permissions.UserPermission;
 import org.backend.post.permissions.PostPermission;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.service.PostPublicationPolicy;
+import org.backend.post.service.AdminPostRiskSpecification;
 import org.backend.role.service.AdminAccessPolicy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -50,7 +51,8 @@ public class AdminDashboardService {
         var period = DashboardPeriod.resolve(from, to, groupBy, now);
         // Reuse the actual publication predicate instead of treating ACTIVE as publicly visible.
         long visible = posts.count(PostPublicationPolicy.openSpecification(now));
-        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.posts(period, pendingLimit, visible),
+        long highRisk = posts.count(AdminPostRiskSpecification.visibleHighRisk(now));
+        return new DashboardResponse<>(now, DashboardResponse.Period.from(period), repository.posts(period, pendingLimit, visible, highRisk),
                 period.series(repository.trend(AdminDashboardRepository.Resource.POSTS, period)));
     }
 

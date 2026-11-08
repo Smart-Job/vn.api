@@ -29,6 +29,10 @@ public record DashboardPeriod(LocalDate from, LocalDate to, GroupBy groupBy) {
     public Instant toExclusive() { return to.plusDays(1).atStartOfDay(ZONE).toInstant(); }
     public String zoneId() { return ZONE.getId(); }
 
+    public LocalDate bucketStart(LocalDate day) {
+        return groupBy == GroupBy.MONTH ? day.withDayOfMonth(1) : day;
+    }
+
     public List<DashboardResponse.TrendPoint> series(Map<LocalDate, Long> counts) {
         List<DashboardResponse.TrendPoint> result = new ArrayList<>();
         LocalDate end = to.plusDays(1);

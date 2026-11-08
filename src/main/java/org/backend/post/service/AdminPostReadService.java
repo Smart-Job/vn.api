@@ -33,8 +33,11 @@ public class AdminPostReadService {
     public Page<AdminPostResponse> searchAdminPosts(AdminPostFilterRequest request) {
         access.requireAdmin(PostPermission.POST_ADMIN_READ);
         var filter=request==null?new AdminPostFilterRequest():request;
-        var page=posts.findAll(filter.toSpecification().and(status(filter.getModerationStatus()))
-                .and(held(filter.getPublicationHeld())),filter.toPageable());
+        var spec=filter.toSpecification().and(status(filter.getModerationStatus())).and(held(filter.getPublicationHeld()));
+        if (Boolean.TRUE.equals(filter.getVisibleHighRiskOnly())) {
+            spec = spec.and(AdminPostRiskSpecification.visibleHighRisk(java.time.Instant.now()));
+        }
+        var page=posts.findAll(spec,filter.toPageable());
         var details=content.readAll(page.getContent().stream().map(EmployerPost::getId).toList());
         var risk=risks(page.getContent().stream().map(EmployerPost::getId).toList());
         return page.map(p->response(p,details.get(p.getId()),risk.get(p.getId())));

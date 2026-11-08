@@ -79,7 +79,7 @@ public class AdminDashboardRepository {
         return new DashboardResponse.Companies(sum(totals), totals, newCount, pending, oldest);
     }
 
-    public DashboardResponse.Posts posts(DashboardPeriod period, int limit, long visibleNow) {
+    public DashboardResponse.Posts posts(DashboardPeriod period, int limit, long visibleNow, long visibleHighRiskNow) {
         var totals = zeros(PostStatus.class);
         long newCount = 0;
         for (var row : counts(Resource.POSTS, "status", period)) {
@@ -100,7 +100,7 @@ public class AdminDashboardRepository {
         return new DashboardResponse.Posts(sum(totals), totals, newCount, visibleNow, moderation,
                 moderation.get(PostModerationStatus.PENDING), oldest,
                 moderation.get(PostModerationStatus.HIDDEN)+moderation.get(PostModerationStatus.REJECTED),
-                moderation.get(PostModerationStatus.REJECTED));
+                moderation.get(PostModerationStatus.REJECTED), visibleHighRiskNow);
     }
 
     public DashboardResponse.Applications applications(DashboardPeriod period) {

@@ -22,6 +22,13 @@ public class PaymentStatsResponse {
     private List<PlanCompanies> companiesByPlan;
     private List<FeatureUsage> usageByFeature;
     private Current current;
+    private long revenueVnd;
+    private long ordersNeedingAttentionNow;
+    private List<PlanPerformance> planPerformance;
+    private List<org.backend.dashboard.DashboardResponse.TrendPoint> revenueSeries;
+
+    public record PlanPerformance(String planCode, String planName, long successfulOrders,
+                                  long revenueVnd, long activeCompaniesNow) {}
 
     /** @param day {@code yyyy-MM-dd} theo giờ Việt Nam */
     public record DailyRevenue(String day, long orders, long revenue) {

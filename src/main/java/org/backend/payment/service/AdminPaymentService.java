@@ -9,6 +9,9 @@ import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.payment.dto.request.CallBillingFilterRequest;
 import org.backend.payment.dto.request.PaymentOrderFilterRequest;
+import org.backend.payment.dto.request.AdminPaymentOrderFilterRequest;
+import org.backend.dashboard.DashboardPeriod;
+import org.backend.payment.repository.SubscriptionPlanRepository;
 import org.backend.payment.dto.response.CallBillingResponse;
 import org.backend.payment.dto.response.GatewayLogResponse;
 import org.backend.payment.dto.response.PaymentOrderResponse;
@@ -50,6 +53,7 @@ public class AdminPaymentService {
     private static final int RECONCILE_LIMIT = 100;
 
     private final PaymentOrderRepository orderRepository;
+    private final SubscriptionPlanRepository planRepository;
     private final PaymentGatewayLogRepository logRepository;
     private final InterviewCallBillingRepository billingRepository;
     private final CompanySubscriptionRepository subscriptionRepository;
@@ -133,20 +137,36 @@ public class AdminPaymentService {
         Instant end = to == null ? clock.instant() : to;
         Instant start = from == null ? end.minus(30, ChronoUnit.DAYS) : from;
         Instant now = clock.instant();
+        return buildStats(start, end, now, null);
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public PaymentStatsResponse dashboardStats(java.time.LocalDate from, java.time.LocalDate to, DashboardPeriod.GroupBy groupBy) {
+        access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_READ);
+        Instant now = clock.instant();
+        var period = DashboardPeriod.resolve(from, to, groupBy, now);
+        return buildStats(period.fromInclusive(), period.toExclusive(), now, period);
+    }
+
+    private PaymentStatsResponse buildStats(Instant start, Instant end, Instant now, DashboardPeriod period) {
+        var days = orderRepository.sumRevenueByDay(start, end).stream()
+                .map(row -> new PaymentStatsResponse.DailyRevenue(row.getDay(), row.getOrders(), row.getRevenue())).toList();
+        var sales = orderRepository.sumRevenueByPlan(start, end).stream()
+                .map(row -> new PaymentStatsResponse.PlanRevenue(row.getPlanCode(), row.getPurchaseType(),
+                        row.getOrders(), row.getRevenue(), row.getDiscount(), row.getCredit())).toList();
+        var companies = subscriptionRepository.countActiveByPlan(now).stream()
+                .map(row -> new PaymentStatsResponse.PlanCompanies(row.getPlanCode(), row.getCompanies())).toList();
         return PaymentStatsResponse.builder()
                 .label("Doanh thu sandbox mô phỏng").from(start).to(end)
-                .revenueByDay(orderRepository.sumRevenueByDay(start, end).stream()
-                        .map(row -> new PaymentStatsResponse.DailyRevenue(row.getDay(), row.getOrders(), row.getRevenue()))
-                        .toList())
-                .revenueByPlan(orderRepository.sumRevenueByPlan(start, end).stream()
-                        .map(row -> new PaymentStatsResponse.PlanRevenue(row.getPlanCode(), row.getPurchaseType(),
-                                row.getOrders(), row.getRevenue(), row.getDiscount(), row.getCredit()))
-                        .toList())
+                .revenueByDay(days).revenueByPlan(sales).companiesByPlan(companies)
+                .revenueVnd(days.stream().mapToLong(PaymentStatsResponse.DailyRevenue::revenue).sum())
+                .ordersNeedingAttentionNow(orderRepository.count(AdminPaymentOrderFilterRequest.attentionQueue()))
+                .planPerformance(planPerformance(sales, companies))
+                .revenueSeries(period == null ? null : period.series(days.stream().collect(Collectors.toMap(
+                        row -> period.bucketStart(java.time.LocalDate.parse(row.day())),
+                        PaymentStatsResponse.DailyRevenue::revenue, Long::sum))))
                 .ordersByStatus(orderRepository.countByStatus(start, end).stream()
                         .map(row -> new PaymentStatsResponse.StatusCount(row.getStatus(), row.getOrders()))
-                        .toList())
-                .companiesByPlan(subscriptionRepository.countActiveByPlan(now).stream()
-                        .map(row -> new PaymentStatsResponse.PlanCompanies(row.getPlanCode(), row.getCompanies()))
                         .toList())
                 .usageByFeature(usageRepository.sumByFeature(start, end).stream()
                         .map(row -> new PaymentStatsResponse.FeatureUsage(row.getFeature(), row.getUses(), row.getQuantity()))
@@ -159,6 +179,30 @@ public class AdminPaymentService {
                         postRepository.countByFeaturedUntilAfter(now),
                         billingRepository.countByShortfallMinutesGreaterThan(0)))
                 .build();
+    }
+
+    private List<PaymentStatsResponse.PlanPerformance> planPerformance(List<PaymentStatsResponse.PlanRevenue> sales,
+                                                                     List<PaymentStatsResponse.PlanCompanies> companies) {
+        var names = new java.util.LinkedHashMap<String, String>();
+        for (var plan : planRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc()) {
+            if (!plan.isFree()) names.put(plan.getCode(), plan.getName());
+        }
+        Map<String, Long> orders = new java.util.HashMap<>();
+        Map<String, Long> revenue = new java.util.HashMap<>();
+        for (var sale : sales) {
+            if (sale.planCode() == null) continue;
+            names.putIfAbsent(sale.planCode(), sale.planCode());
+            orders.merge(sale.planCode(), sale.orders(), Long::sum);
+            revenue.merge(sale.planCode(), sale.revenue(), Long::sum);
+        }
+        Map<String, Long> active = new java.util.HashMap<>();
+        for (var plan : companies) {
+            names.putIfAbsent(plan.planCode(), plan.planCode());
+            active.put(plan.planCode(), plan.companies());
+        }
+        return names.entrySet().stream().map(plan -> new PaymentStatsResponse.PlanPerformance(
+                plan.getKey(), plan.getValue(), orders.getOrDefault(plan.getKey(), 0L),
+                revenue.getOrDefault(plan.getKey(), 0L), active.getOrDefault(plan.getKey(), 0L))).toList();
     }
 
     /** Đối soát: đơn SUCCESS ↔ đăng ký, lượt dùng ↔ kỳ đăng / kỳ nổi bật / phút gọi, đăng ký quá hạn mà job chưa xử lý. */
