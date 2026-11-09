@@ -35,6 +35,8 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
 
     private Long postId;
 
+    private Integer recruitmentRound;
+
     private Long applicationId;
 
     private Instant from;
@@ -62,6 +64,7 @@ public class InterviewFilterRequest extends BaseFilter<Interview> {
                 .append(new Where("candidate.id", candidateId))
                 .append(new Where("application.id", applicationId))
                 .append(new Where("application.post.id", postId))
+                .append(new Where("application.recruitmentRound", recruitmentRound))
                 .append(new Where("status", Operator.IN, statuses))
                 .append(new Where(SCHEDULED_AT, Operator.GREATER_THAN_OR_EQUAL, from))
                 .append(new Where(SCHEDULED_AT, Operator.LESS_THAN_OR_EQUAL, to));

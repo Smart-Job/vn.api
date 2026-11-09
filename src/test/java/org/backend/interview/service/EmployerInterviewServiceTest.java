@@ -117,12 +117,14 @@ class EmployerInterviewServiceTest {
     @Test
     void createNumbersRoundFromCompletedInterviewsAndMovesApplicationSilently() {
         Application application = InterviewFixtures.application(ApplicationStatus.REVIEWING);
+        application.setRecruitmentRound(3);
         when(applications.findByIdAndPost_Employer_Id(15L, 4L)).thenReturn(Optional.of(application));
         when(interviews.countByApplication_IdAndStatus(15L, InterviewStatus.COMPLETED)).thenReturn(1L);
 
         var response = service.create(15L, onsite(Instant.now().plus(2, ChronoUnit.DAYS)));
 
         assertEquals(2, response.getRoundNo());
+        assertEquals(3, response.getRecruitmentRound());
         assertEquals(InterviewStatus.SCHEDULED, response.getStatus());
         verify(statusService).change(application, ApplicationStatus.INTERVIEW, ApplicationActorType.EMPLOYER, EMPLOYER,
                 null, null, false, false);
