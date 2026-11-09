@@ -24,6 +24,7 @@ import java.util.List;
 public class InterviewResponse {
     private Long id;
     private Long applicationId;
+    private Integer recruitmentRound;
     private Integer roundNo;
     private String roundTitle;
     private InterviewType type;
@@ -81,6 +82,7 @@ public class InterviewResponse {
         return InterviewResponse.builder()
                 .id(interview.getId())
                 .applicationId(application.getId())
+                .recruitmentRound(application.getRecruitmentRound())
                 .roundNo(interview.getRoundNo())
                 .roundTitle(interview.getRoundTitle())
                 .type(interview.getType())
