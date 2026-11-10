@@ -102,5 +102,11 @@ class PublicCompanyQueryRepositoryPostgresTest {
         var recent = queries.search(null, Instant.parse("2026-11-03T00:00:00Z"),
                 Instant.parse("2026-11-05T00:00:00Z"), PageRequest.of(0, 20), NOW);
         assertEquals(List.of(4L), recent.map(card -> card.id()).getContent());
+        var fromOnly = queries.search(null, Instant.parse("2026-11-03T00:00:00Z"),
+                null, PageRequest.of(0, 20), NOW);
+        assertEquals(List.of(4L), fromOnly.map(card -> card.id()).getContent());
+        var toOnly = queries.search(null, null, Instant.parse("2026-11-03T00:00:00Z"),
+                PageRequest.of(0, 20), NOW);
+        assertEquals(List.of(1L, 2L, 3L, 6L), toOnly.map(card -> card.id()).getContent());
     }
 }
