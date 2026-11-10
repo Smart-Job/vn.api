@@ -752,7 +752,7 @@ Envelope response, phân trang, `BaseFilter` giống module `application`.
 | Method | Path | Mô tả |
 | --- | --- | --- |
 | `POST` | `/api/v1/employer/applications/{applicationId}/interviews` | Tạo lịch |
-| `POST` | `/api/v1/employer/interviews/search` | Lọc: `status[]`, `needsAction`, `postId`, `applicationId`, `from`, `to`, `keyword` (tên/email ứng viên, tiêu đề tin) |
+| `POST` | `/api/v1/employer/interviews/search` | Lọc: `status[]`, `needsAction`, `postId`, `recruitmentRound` (đợt tuyển của đơn), `applicationId`, `from`, `to`, `keyword` (tên/email ứng viên, tiêu đề tin) |
 | `GET` | `/api/v1/employer/interviews/{id}` | Chi tiết (kèm `feedback`, `rescheduleRequests`, `callEvents`) |
 | `PUT` | `/api/v1/employer/interviews/{id}` | Sửa / dời lịch (body như tạo) |
 | `POST` | `/api/v1/employer/interviews/{id}/cancel` | `{reason}` |
@@ -881,7 +881,7 @@ POST /api/v1/interviews/31/reschedule-request
 
 `InterviewResponse` — một DTO cho cả hai vai trò, `@JsonInclude(NON_NULL)`:
 
-`id`, `applicationId`, `roundNo`, `roundTitle`, `type`, `status`, `scheduledAt`, `durationMinutes`, `address`, `contactInfo`, `noteForCandidate`, `confirmedAt`, `declineReason`, `cancelledBy`, `cancelReason`, `post {id, title}`, `company {id, name, logoUrl}`, `candidate {id, fullName, email, phone}` (lấy từ đơn), `canJoin`, `joinOpensAt`, `joinClosesAt`, `serverTime`, `pendingRescheduleRequest`, `rescheduleRequestsLeft` (ứng viên); riêng NTD: `needsAction`, `rescheduleRequests` (lịch sử), `employerJoinedAt`, `candidateJoinedAt`, `callDurationSeconds`, `employerAttendedSeconds`, `candidateAttendedSeconds`, `bothAttendedSeconds`, `callSyncedAt`, `callEvents` (chỉ ở chi tiết), `feedback`.
+`id`, `applicationId`, `recruitmentRound` (đợt tuyển của đơn, khác `roundNo`), `roundNo`, `roundTitle`, `type`, `status`, `scheduledAt`, `durationMinutes`, `address`, `contactInfo`, `noteForCandidate`, `confirmedAt`, `declineReason`, `cancelledBy`, `cancelReason`, `post {id, title}`, `company {id, name, logoUrl}`, `candidate {id, fullName, email, phone}` (lấy từ đơn), `canJoin`, `joinOpensAt`, `joinClosesAt`, `serverTime`, `pendingRescheduleRequest`, `rescheduleRequestsLeft` (ứng viên); riêng NTD: `needsAction`, `rescheduleRequests` (lịch sử), `employerJoinedAt`, `candidateJoinedAt`, `callDurationSeconds`, `employerAttendedSeconds`, `candidateAttendedSeconds`, `bothAttendedSeconds`, `callSyncedAt`, `callEvents` (chỉ ở chi tiết), `feedback`.
 
 `RescheduleRequestResponse`: `id`, `proposedTimes`, `reason`, `originalScheduledAt`, `status`, `selectedTime`, `responseNote`, `createdAt`, `respondedAt`.
 

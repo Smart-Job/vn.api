@@ -11,11 +11,11 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
+public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application>,
+        ApplicationStatusCountRepository {
 
     interface DailyApplications {
         String getDay(); Long getApplications();
@@ -64,24 +64,6 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
     long countByPost_Company_Id(Long companyId);
 
     boolean existsByPost_Id(Long postId);
-
-    @Query("""
-            SELECT a.status, COUNT(a) FROM Application a
-            WHERE a.post.employer.id = :employerId
-              AND (:postId IS NULL OR a.post.id = :postId)
-              AND (:recruitmentRound IS NULL OR a.recruitmentRound = :recruitmentRound)
-              AND (:keyword IS NULL OR LOWER(a.fullName) LIKE :keyword
-                   OR LOWER(a.email) LIKE :keyword OR LOWER(a.phone) LIKE :keyword
-                   OR LOWER(a.post.title) LIKE :keyword OR LOWER(a.post.company.name) LIKE :keyword)
-              AND (:appliedFrom IS NULL OR a.createdAt >= :appliedFrom)
-              AND (:appliedTo IS NULL OR a.createdAt <= :appliedTo)
-            GROUP BY a.status
-            """)
-    List<Object[]> countByStatus(@Param("employerId") Long employerId, @Param("postId") Long postId,
-                                 @Param("recruitmentRound") Integer recruitmentRound,
-                                 @Param("keyword") String keyword,
-                                 @Param("appliedFrom") Instant appliedFrom,
-                                 @Param("appliedTo") Instant appliedTo);
 
     @Query("""
             SELECT a.status, COUNT(a) FROM Application a

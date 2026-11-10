@@ -8,6 +8,7 @@ import org.backend.application.dto.request.RespondOfferRequest;
 import org.backend.application.dto.request.SubmitApplicationRequest;
 import org.backend.application.dto.request.WithdrawApplicationRequest;
 import org.backend.application.dto.response.ApplicationHistoryResponse;
+import org.backend.application.dto.response.ApplicationAiAssessmentResponse;
 import org.backend.application.dto.response.ApplicationOfferResponse;
 import org.backend.application.dto.response.ApplicationResponse;
 import org.backend.application.dto.response.ApplyEligibilityResponse;
@@ -20,6 +21,7 @@ import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.enums.ApplyIneligibleReason;
 import org.backend.application.event.ApplicationEvent;
 import org.backend.application.repository.ApplicationOfferRepository;
+import org.backend.application.repository.ApplicationAiAssessmentRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
 import org.backend.application.service.ApplicationService;
@@ -43,6 +45,7 @@ import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,7 +54,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -72,6 +77,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final ApplicationStatusService statusService;
     private final ApplicationOfferRepository offerRepository;
     private final RecruitmentRoundRepository recruitmentRoundRepository;
+    private final ApplicationAiAssessmentRepository aiAssessmentRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -136,8 +142,13 @@ public class ApplicationServiceImpl implements ApplicationService {
     public PageResponse<ApplicationResponse> search(ApplicationFilterRequest request) {
         ApplicationFilterRequest filter = request == null ? new ApplicationFilterRequest() : request;
         filter.setCandidateId(userService.getCurrentUserLogin().getId());
-        return PageResponse.from(applicationRepository.findAll(filter.toSpecification(), filter.toPageable())
-                .map(ApplicationResponse::from));
+        Page<Application> page = applicationRepository.findAll(filter.toSpecification(), filter.toPageable());
+        Map<Long, ApplicationAiAssessmentResponse> assessments = page.isEmpty() ? Map.of()
+                : aiAssessmentRepository.findByApplicationIdIn(page.getContent().stream().map(Application::getId).toList())
+                .stream().collect(Collectors.toMap(a -> a.getApplicationId(),
+                        a -> ApplicationAiAssessmentResponse.from(a, false)));
+        return PageResponse.from(page.map(application -> ApplicationResponse.from(application).toBuilder()
+                .aiAssessment(assessments.get(application.getId())).build()));
     }
 
     @Override
@@ -252,6 +263,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         Instant now = Instant.now();
         ApplicationOffer offer = offerRepository.findByApplication_Id(application.getId()).orElse(null);
         return ApplicationResponse.from(application).toBuilder()
+                .aiAssessment(ApplicationAiAssessmentResponse.from(
+                        aiAssessmentRepository.findById(application.getId()).orElse(null), true))
                 .coverLetter(application.getCoverLetter())
                 .rejectionReasonCode(shared ? application.getRejectionReasonCode() : null)
                 .rejectionNote(shared ? application.getRejectionNote() : null)

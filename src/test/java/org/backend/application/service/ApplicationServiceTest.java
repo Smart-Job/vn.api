@@ -1,12 +1,16 @@
 package org.backend.application.service;
 
 import org.backend.application.config.ApplicationProperties;
+import org.backend.application.dto.request.ApplicationFilterRequest;
 import org.backend.application.dto.request.ChangeApplicationResumeRequest;
 import org.backend.application.dto.request.SubmitApplicationRequest;
 import org.backend.application.dto.request.UpdateApplicationStatusRequest;
 import org.backend.application.entity.Application;
+import org.backend.application.entity.ApplicationAiAssessment;
+import org.backend.application.enums.ApplicationAiStatus;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationNoteRepository;
+import org.backend.application.repository.ApplicationAiAssessmentRepository;
 import org.backend.application.repository.ApplicationOfferRepository;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.application.repository.ApplicationStatusHistoryRepository;
@@ -41,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -69,6 +74,7 @@ class ApplicationServiceTest {
         verify(applications, never()).saveAndFlush(any());
     }
     private final ApplicationRepository applications = mock(ApplicationRepository.class);
+    private final ApplicationAiAssessmentRepository aiAssessments = mock(ApplicationAiAssessmentRepository.class);
     private final ApplicationStatusHistoryRepository histories = mock(ApplicationStatusHistoryRepository.class);
     private final EmployerPostRepository posts = mock(EmployerPostRepository.class);
     private final ResumeRepository resumes = mock(ResumeRepository.class);
@@ -78,7 +84,8 @@ class ApplicationServiceTest {
     private final org.backend.post.service.PostPublicationPolicy publication = mock(org.backend.post.service.PostPublicationPolicy.class);
     private final ApplicationService service = new ApplicationServiceImpl(publication, applications, histories, posts, resumes,
             resumeService, users, properties, mock(ApplicationEventPublisher.class), mock(ApplicationStatusService.class),
-            mock(ApplicationOfferRepository.class), mock(org.backend.post.repository.RecruitmentRoundRepository.class));
+            mock(ApplicationOfferRepository.class), mock(org.backend.post.repository.RecruitmentRoundRepository.class),
+            aiAssessments);
     private final User candidate = User.builder().id(7L).fullName("A").email("a@mail.local").build();
     private final SubmitApplicationRequest request = new SubmitApplicationRequest(null, 3L, "A",
             "a@mail.local", "0912345678", null);
@@ -140,6 +147,49 @@ class ApplicationServiceTest {
         assertEquals("{\"html\":\"<div></div>\"}", saved.getValue().getResumeSnapshot());
         assertEquals(3L, response.getResumeId());
         assertEquals(1, saved.getValue().getRecruitmentRound());
+    }
+
+    @Test
+    void candidateSearchIncludesSummaryForOwnApplicationsOnly() {
+        givenOpenPost();
+        Application application = givenApplication();
+        ApplicationFilterRequest filter = new ApplicationFilterRequest();
+        filter.setCandidateId(999L);
+        when(applications.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(application)));
+        when(aiAssessments.findByApplicationIdIn(List.of(9L))).thenReturn(List.of(
+                assessment(9L)));
+
+        var response = service.search(filter);
+
+        assertEquals(7L, filter.getCandidateId());
+        assertEquals(84, response.getItems().getFirst().getAiAssessment().score());
+        assertNull(response.getItems().getFirst().getAiAssessment().reviews());
+        verify(aiAssessments).findByApplicationIdIn(List.of(9L));
+    }
+
+    @Test
+    void candidateDetailIncludesCvReviewsOnlyAfterOwnershipCheck() {
+        givenOpenPost();
+        givenApplication();
+        when(aiAssessments.findById(9L)).thenReturn(Optional.of(assessment(9L)));
+
+        var response = service.get(9L);
+
+        assertEquals("skills:0", response.getAiAssessment().reviews().getFirst().key());
+        assertEquals("Improve Java examples", response.getAiAssessment().reviews().getFirst().suggestion());
+        assertThrows(ResourceNotFoundException.class, () -> service.get(10L));
+        verify(aiAssessments, never()).findById(10L);
+    }
+
+    private ApplicationAiAssessment assessment(Long applicationId) {
+        return ApplicationAiAssessment.builder().applicationId(applicationId)
+                .status(ApplicationAiStatus.COMPLETED).score(84).note("Good fit")
+                .reviewsJson("[{\"key\":\"skills:0\",\"section\":\"SKILL\",\"title\":\"Java\","
+                        + "\"score\":84,\"strengths\":\"Spring\",\"gaps\":\"Examples\","
+                        + "\"suggestion\":\"Improve Java examples\"}]")
+                .build();
     }
 
     @Test

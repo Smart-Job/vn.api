@@ -21,19 +21,14 @@ import java.util.Locale;
 @Repository
 @RequiredArgsConstructor
 public class PublicCompanyQueryRepository {
-    private static final String MATCHED_COMPANIES = """
+    private static final String MATCHED_COMPANIES_BASE = """
             WITH matched_companies AS (
               SELECT c.id, c.name, c.trade_name, c.logo_url, c.address_id
               FROM companies c
               WHERE NOT c.is_deleted AND c.verification_status = 'VERIFIED'
-                AND (:createdFrom IS NULL OR c.created_at >= :createdFrom)
-                AND (:createdTo IS NULL OR c.created_at < :createdTo)
-                AND (:keyword IS NULL OR c.name ILIKE :keyword ESCAPE '\\'
-                     OR c.trade_name ILIKE :keyword ESCAPE '\\')
-            )
             """;
 
-    private static final String RANKED_COMPANIES = MATCHED_COMPANIES + """
+    private static final String RANKED_COMPANIES = """
             , open_post_counts AS (
               SELECT p.company_id, count(*) AS open_post_count
               FROM employer_posts p
@@ -74,24 +69,35 @@ public class PublicCompanyQueryRepository {
 
     public List<PublicCompanyCardResponse> featured(int limit, Instant now) {
         var params = parameters(null, null, null, now).addValue("limit", limit).addValue("offset", 0);
-        return jdbc.query(RANKED_COMPANIES + "WHERE post_counts.open_post_count > 0\n" + RANKING,
+        return jdbc.query(matchedCompanies(false, false, false) + RANKED_COMPANIES
+                        + "WHERE post_counts.open_post_count > 0\n" + RANKING,
                 params, (rs, row) -> map(rs));
     }
 
     public Page<PublicCompanyCardResponse> search(String keyword, Instant createdFrom, Instant createdTo, Pageable pageable, Instant now) {
         var params = parameters(keyword, createdFrom, createdTo, now)
                 .addValue("limit", pageable.getPageSize()).addValue("offset", pageable.getOffset());
-        long total = jdbc.queryForObject(MATCHED_COMPANIES + "SELECT count(*) FROM matched_companies",
+        String matched = matchedCompanies(params.getValue("keyword") != null, createdFrom != null, createdTo != null);
+        long total = jdbc.queryForObject(matched + "SELECT count(*) FROM matched_companies",
                 params, Long.class);
         if (total == 0 || pageable.getOffset() >= total) {
             return new PageImpl<>(List.of(), pageable, total);
         }
-        var content = jdbc.query(RANKED_COMPANIES + RANKING, params, (rs, row) -> map(rs));
+        var content = jdbc.query(matched + RANKED_COMPANIES + RANKING, params, (rs, row) -> map(rs));
         return new PageImpl<>(content, pageable, total);
     }
 
     public Page<PublicCompanyCardResponse> search(String keyword, Pageable pageable, Instant now) {
         return search(keyword, null, null, pageable, now);
+    }
+
+    private static String matchedCompanies(boolean keyword, boolean createdFrom, boolean createdTo) {
+        StringBuilder sql = new StringBuilder(MATCHED_COMPANIES_BASE);
+        if (createdFrom) sql.append(" AND c.created_at >= :createdFrom\n");
+        if (createdTo) sql.append(" AND c.created_at < :createdTo\n");
+        if (keyword) sql.append(" AND (c.name ILIKE :keyword ESCAPE '\\'\n"
+                + " OR c.trade_name ILIKE :keyword ESCAPE '\\')\n");
+        return sql.append(")\n").toString();
     }
 
     private static MapSqlParameterSource parameters(String keyword, Instant createdFrom, Instant createdTo, Instant now) {

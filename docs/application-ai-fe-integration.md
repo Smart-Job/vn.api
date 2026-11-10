@@ -224,6 +224,8 @@ interface ApiResponse<T> {
 
 ## 6. Phạm vi hiển thị
 
-`aiAssessment` hiện chỉ có trong API **employer**. `POST /api/v1/applications/search` và `GET /api/v1/applications/{id}` của ứng viên không trả điểm hay nhận xét AI. Không dùng token ứng viên để gọi các endpoint employer ở trên.
+Job seeker dùng `POST /api/v1/applications/search` để xem trạng thái chấm, điểm và nhận xét tổng quan trên các đơn của mình. Dùng `GET /api/v1/applications/{id}` để xem thêm `reviews` từng mục; `GET /api/v1/applications/{id}/resume` trả đúng bản CV đã nộp để gắn `reviews.key`. Các endpoint này yêu cầu token `JOB_SEEKER` và chỉ đọc đơn của người đăng nhập. Không dùng token ứng viên để gọi các endpoint employer ở trên.
 
-Tham khảo thêm: [API ứng tuyển](application-api.md), [API CV](resume-api.md).
+Kết quả AI được lưu chung cho hai phía. `suggestion` trong các kết quả đã chấm trước thay đổi này có thể dùng cách nói hướng tới nhà tuyển dụng (ví dụ “Hỏi ứng viên…”); FE có thể giữ nguyên nội dung dưới nhãn “Điểm cần làm rõ”. Kết quả chấm mới yêu cầu gợi ý mà ứng viên có thể dùng để cải thiện CV hoặc chuẩn bị phỏng vấn.
+
+Tham khảo thêm: [API ứng tuyển](application-api.md), [API CV](resume-api.md), [hướng dẫn FE job seeker](application-ai-job-seeker-fe-integration.md).

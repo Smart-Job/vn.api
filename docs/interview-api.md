@@ -285,6 +285,7 @@ Một DTO chung cho hai phía; số trường có mặt khác nhau tùy API:
 | --- | --- | --- | --- |
 | `id` | number | luôn | Id buổi |
 | `applicationId` | number | luôn | Id đơn ứng tuyển |
+| `recruitmentRound` | number | luôn | Đợt tuyển của đơn ứng tuyển trong tin; khác với `roundNo` |
 | `roundNo` | number | luôn | Vòng thứ mấy (1, 2, …) |
 | `roundTitle` | string | khi NTD nhập | Tên vòng, vd "Phỏng vấn kỹ thuật" |
 | `type` | `InterviewType` | luôn | |
@@ -333,6 +334,7 @@ Ví dụ NTD-detail (buổi online đã hoàn thành, đã đánh giá):
 {
   "id": 31,
   "applicationId": 15,
+  "recruitmentRound": 2,
   "roundNo": 1,
   "roundTitle": "Phỏng vấn HR",
   "type": "ONLINE",
@@ -393,6 +395,7 @@ Ví dụ UV-detail (buổi đang chờ NTD chọn giờ đề xuất):
 {
   "id": 31,
   "applicationId": 15,
+  "recruitmentRound": 2,
   "roundNo": 1,
   "roundTitle": "Phỏng vấn HR",
   "type": "ONSITE",
@@ -607,6 +610,7 @@ FE hiện hộp thoại liệt kê các buổi trùng ("Bạn có buổi với T
   "statuses": ["SCHEDULED", "CONFIRMED", "RESCHEDULE_REQUESTED"],
   "needsAction": true,
   "postId": 1,
+  "recruitmentRound": 2,
   "applicationId": 15,
   "from": "2026-10-01T00:00:00Z",
   "to": "2026-10-31T23:59:59Z",
@@ -622,11 +626,14 @@ FE hiện hộp thoại liệt kê các buổi trùng ("Bạn có buổi với T
 | `needsAction` | `true`: chỉ buổi "chờ bạn xử lý" — đang chờ chọn giờ đề xuất, hoặc đang mở mà đã quá `endsAt` |
 | `upcoming` | `true`: chỉ buổi đang mở chưa kết thúc (`endsAt > now`), sắp xếp `scheduledAt` tăng dần (gần nhất trước) |
 | `postId` | Theo tin tuyển dụng |
+| `recruitmentRound` | Theo đợt tuyển gắn với đơn ứng tuyển; bỏ field để lấy mọi đợt. Nên kết hợp `postId` vì số đợt chỉ có ý nghĩa trong từng tin |
 | `applicationId` | Các buổi của một đơn (dùng cho tab "Phỏng vấn" trong chi tiết đơn) |
 | `from`, `to` | Theo `scheduledAt` (bao gồm hai đầu). Dùng cho chế độ lịch tuần / tháng |
 | `keyword` | ≤ 150, không phân biệt hoa thường: tên / email UV trên đơn, tiêu đề tin |
 
 Mặc định sắp xếp `scheduledAt` giảm dần. Khi `upcoming = true`, sắp xếp tăng dần để buổi gần nhất đứng trước.
+
+FE trang lịch phỏng vấn có thể lấy lựa chọn đợt từ `GET /employer/posts/{postId}/recruitment-rounds`, gửi cùng `postId` và `recruitmentRound` vào request tìm lịch, và hiển thị nhãn `Đợt N` từ từng `InterviewResponse.recruitmentRound`. `roundNo` vẫn là vòng phỏng vấn của đơn. Khi xem tất cả tin hoặc tất cả đợt, bỏ `recruitmentRound` khỏi request.
 
 Mỗi item là NTD-list: có `needsAction`, `pendingRescheduleRequest`; không có `rescheduleRequests`, `callEvents`, số liệu gọi, `feedback`.
 
@@ -852,6 +859,7 @@ Role `JOB_SEEKER`. Chỉ thấy buổi của chính mình.
 | `statuses`, `applicationId`, `from`, `to` | Như phía NTD |
 
 `postId` cũng lọc được ở phía UV. Có thể kết hợp các filter; ví dụ màn "Cần tôi trả lời" gửi `{"needsAction":true}`.
+`recruitmentRound` cũng dùng được ở phía UV; khi bỏ field, API trả lịch thuộc mọi đợt. Mỗi item vẫn trả số đợt của đơn.
 
 Gợi ý tab: **Sắp tới** `{ "upcoming": true }` · **Đã qua** `{ "statuses": ["COMPLETED","NO_SHOW","DECLINED","CANCELLED"] }`. Ở chi tiết đơn ứng tuyển: `{ "applicationId": 15 }`.
 
@@ -1182,7 +1190,7 @@ FE nên validate trước các ràng buộc trên ở form (độ dài, khoảng
 | Chi tiết đơn → tab "Phỏng vấn" | `POST /employer/interviews/search { applicationId }` | Timeline các vòng |
 | Modal tạo / sửa lịch | 6.1 / 6.4 | Picker giờ: min = now + 15', max = now + 60 ngày; thời lượng 15–240 (bước 15); `ONSITE` hiện ô địa điểm |
 | Hộp thoại trùng lịch | 409 + `data.conflicts` | "Đổi giờ" / "Vẫn tạo" |
-| Trang "Lịch phỏng vấn" | 6.2 (tabs + lịch tháng) | Badge `needsAction` |
+| Trang "Lịch phỏng vấn" | 6.2 (tabs + lịch tháng) | Badge `needsAction`; chọn tin/đợt tuyển và hiển thị `recruitmentRound` |
 | Chi tiết buổi `/employer/interviews/{id}` | 6.3 | Link email trỏ tới đây. Nút theo 4.2 |
 | Khối đề xuất giờ | `pendingRescheduleRequest` | Radio chọn giờ + "Giữ giờ cũ" kèm lời nhắn |
 | Khối số liệu phòng online | các trường `*JoinedAt`, `*Seconds`, `callEvents` | Hiện sau khi buổi kết thúc |
@@ -1375,6 +1383,7 @@ export interface CallEventResponse {
 export interface InterviewResponse {
   id: number;
   applicationId: number;
+  recruitmentRound: number;     // đợt tuyển của đơn, khác roundNo
   roundNo: number;
   roundTitle?: string;
   type: InterviewType;
@@ -1466,6 +1475,7 @@ export interface InterviewFilterRequest {
   needsAction?: boolean;        // cả hai vai trò, quy tắc khác nhau
   upcoming?: boolean;           // cả hai vai trò, gần nhất trước
   postId?: number;
+  recruitmentRound?: number;    // bỏ field = mọi đợt
   applicationId?: number;
   from?: ISO;
   to?: ISO;
