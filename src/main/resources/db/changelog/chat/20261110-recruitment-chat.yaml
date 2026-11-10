@@ -1,0 +1,42 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261110-recruitment-chat-v1
+      author: smart-job
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE recruitment_chat_conversations (
+                id BIGSERIAL PRIMARY KEY,
+                employer_id BIGINT NOT NULL REFERENCES users(id),
+                candidate_id BIGINT NOT NULL REFERENCES users(id),
+                company_id BIGINT NOT NULL REFERENCES companies(id),
+                source_application_id BIGINT NOT NULL REFERENCES applications(id),
+                last_sequence BIGINT NOT NULL DEFAULT 0,
+                employer_read_sequence BIGINT NOT NULL DEFAULT 0,
+                candidate_read_sequence BIGINT NOT NULL DEFAULT 0,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uk_recruitment_chat_pair UNIQUE (employer_id,candidate_id),
+                CONSTRAINT ck_recruitment_chat_distinct_users CHECK(employer_id<>candidate_id),
+                CONSTRAINT ck_recruitment_chat_read_sequences CHECK(
+                  last_sequence>=0 AND employer_read_sequence BETWEEN 0 AND last_sequence
+                  AND candidate_read_sequence BETWEEN 0 AND last_sequence)
+              );
+              CREATE TABLE recruitment_chat_messages (
+                id BIGSERIAL PRIMARY KEY,
+                conversation_id BIGINT NOT NULL REFERENCES recruitment_chat_conversations(id),
+                sequence BIGINT NOT NULL CHECK(sequence>0),
+                sender_id BIGINT NOT NULL REFERENCES users(id),
+                client_message_id UUID NOT NULL,
+                content TEXT NOT NULL CHECK(length(btrim(content)) BETWEEN 1 AND 4000),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uk_recruitment_chat_sequence UNIQUE(conversation_id,sequence),
+                CONSTRAINT uk_recruitment_chat_retry UNIQUE(conversation_id,sender_id,client_message_id)
+              );
+              CREATE INDEX idx_recruitment_chat_employer_inbox
+                ON recruitment_chat_conversations(employer_id,updated_at DESC,id DESC);
+              CREATE INDEX idx_recruitment_chat_candidate_inbox
+                ON recruitment_chat_conversations(candidate_id,updated_at DESC,id DESC);
+              CREATE INDEX idx_recruitment_chat_unread
+                ON recruitment_chat_messages(conversation_id,sender_id,sequence);
+            splitStatements: true

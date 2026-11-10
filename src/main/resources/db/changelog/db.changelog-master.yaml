@@ -3,3 +3,5 @@ databaseChangeLog:
       file: db/changelog/db.changelog-business.yaml
   - include:
       file: db/changelog/db.changelog-admin.yaml
+  - include:
+      file: db/changelog/chat/db.changelog-chat.yaml
