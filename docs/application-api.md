@@ -319,7 +319,12 @@ Response: mỗi phần tử là `ApplicationResponse` dạng rút gọn:
         "fullName": "TranB",
         "email": "b@mail.local",
         "phone": "0912345678",
-        "resumeId": 2
+        "resumeId": 2,
+        "aiAssessment": {
+          "status": "COMPLETED", "score": 82,
+          "note": "Kinh nghiệm Java phù hợp; CV chưa thể hiện AWS.",
+          "scoredAt": "2026-11-05T08:00:00Z"
+        }
       }
     ],
     "page": 0, "size": 20, "totalItems": 3, "totalPages": 1, "first": true, "last": true
@@ -358,6 +363,16 @@ Response — `ApplicationResponse` dạng chi tiết. Field `null` không đư�
     "reapplyAvailableAt": "2026-10-23T10:11:27Z",
     "canChangeResume": false,
     "canWithdraw": false,
+    "aiAssessment": {
+      "status": "COMPLETED", "score": 82,
+      "note": "Kinh nghiệm Java phù hợp; CV chưa thể hiện AWS.",
+      "scoredAt": "2026-11-05T08:00:00Z",
+      "reviews": [
+        { "key": "skills:0", "section": "SKILL", "title": "Java", "score": 90,
+          "strengths": "Có kỹ năng Java phù hợp.", "gaps": "Chưa thể hiện mức độ thành thạo.",
+          "suggestion": "Bổ sung phiên bản Java và dự án đã áp dụng." }
+      ]
+    },
     "histories": [
       { "id": 2, "action": "SUBMITTED", "toStatus": "APPLIED", "actorType": "CANDIDATE",
         "createdAt": "2026-10-09T10:10:48Z" },
@@ -378,6 +393,7 @@ Response — `ApplicationResponse` dạng chi tiết. Field `null` không đư�
 | `canWithdraw` | `true` khi đơn chưa kết thúc |
 | `offer` | Đề nghị làm việc (`ApplicationOfferResponse`, mục 5.8), có khi NTD đã gửi |
 | `canRespondOffer` | `true` khi đơn `OFFER`, offer `SENT` và chưa hết hạn: hiện nút Chấp nhận / Từ chối |
+| `aiAssessment` | Kết quả AI của CV đã nộp. Danh sách chỉ có trạng thái, điểm, nhận xét tổng quan và thời điểm chấm; chi tiết có thêm `reviews` từng mục. Đơn cũ chưa chấm không có trường này |
 | `histories[].actorName` | Không trả cho ứng viên |
 
 Đổi mã lý do sang tên: `GET /api/v1/lookups/APPLICATION_REJECTION_REASON` (API lookup có sẵn, công khai).
@@ -531,7 +547,7 @@ Request (mọi trường đều tùy chọn):
 - Mỗi `ApplicationResponse` có `recruitmentRound`. Đơn của đợt trước vẫn xem và xử lý được sau khi bài đóng. Mở lại tạo đợt mới; kiểm tra trùng đơn và thời gian chờ nộp lại chỉ áp dụng trong cùng đợt.
 - Khi số đơn `HIRED` của đợt hiện tại đạt `positions`, bài tự chuyển `CLOSED`, đợt có `closeReason = FILLED`, và không nhận thêm đơn. Tin `CLOSED` hoặc hết hạn cũng không nhận đơn mới. FE vẫn xem các đơn cũ theo đợt. Giảm `positions` xuống bằng hoặc dưới số `HIRED` hiện tại cũng đóng bài.
 - Bài/đơn trước migration được gán đợt 1 (`legacy: true`); các đợt mở lại trước đó không thể tách chính xác vì chưa lưu lịch sử. `openedAt`/`closedAt` của đợt legacy có thể là `null`. Bài cũ đang `ACTIVE` mà tổng số `HIRED` đã đủ `positions` được đóng khi migration chạy; nếu đó thực ra là các lần tuyển trước, NTD mở lại bài để bắt đầu đợt mới.
-- Mỗi đơn ở danh sách và chi tiết nhà tuyển dụng có `aiAssessment`:
+- Mỗi đơn ở danh sách và chi tiết nhà tuyển dụng, cũng như API ứng viên ở mục 5.3–5.4, có `aiAssessment`:
 
 ```json
 "aiAssessment": {
@@ -542,9 +558,9 @@ Request (mọi trường đều tùy chọn):
 }
 ```
 
-  `status` là `PENDING`, `COMPLETED`, `UNAVAILABLE` (AI chưa cấu hình/tắt) hoặc `FAILED`. Khi chưa hoàn thành, các trường `score`, `note`, `scoredAt` có thể vắng mặt. Đơn cũ chưa được chấm sẽ không có trường `aiAssessment`. Điểm và nhận xét chỉ xuất hiện trong API nhà tuyển dụng, không trả về API ứng viên. Đây là gợi ý để người tuyển dụng xem xét, không tự đổi trạng thái đơn.
+  `status` là `PENDING`, `COMPLETED`, `UNAVAILABLE` (AI chưa cấu hình/tắt) hoặc `FAILED`. Khi chưa hoàn thành, các trường `score`, `note`, `scoredAt` có thể vắng mặt. Đơn cũ chưa được chấm sẽ không có trường `aiAssessment`. Kết quả AI là gợi ý tham khảo, không tự đổi trạng thái đơn.
 
-  `GET /employer/applications/{id}` trả thêm `aiAssessment.reviews` sau khi chấm xong. Mỗi phần tử tương ứng đúng một mục CV đã nộp; danh sách phân trang chỉ trả điểm và nhận xét tổng quan để giữ payload nhỏ:
+  `GET /employer/applications/{id}` và `GET /applications/{id}` trả thêm `aiAssessment.reviews` sau khi chấm xong. Mỗi phần tử tương ứng đúng một mục CV đã nộp; danh sách phân trang chỉ trả điểm và nhận xét tổng quan để giữ payload nhỏ:
 
 ```json
 "reviews": [

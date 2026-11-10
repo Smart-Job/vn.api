@@ -85,7 +85,8 @@ class ApplicationOfferTest {
             users, events, offers, mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
     private final ApplicationServiceImpl candidateService = new ApplicationServiceImpl(publication,
             applications, histories, posts, mock(ResumeRepository.class),
-            mock(ResumeService.class), users, new ApplicationProperties(), events, statusService, offers, rounds);
+            mock(ResumeService.class), users, new ApplicationProperties(), events, statusService, offers, rounds,
+            mock(org.backend.application.repository.ApplicationAiAssessmentRepository.class));
 
     private final User employer = User.builder().id(4L).build();
     private final User candidate = User.builder().id(7L).build();

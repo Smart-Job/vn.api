@@ -60,7 +60,8 @@ public class ApplicationAiScorer {
             candidate.items chứa từng mục CV với key cố định; itemsToReview là những key PHẢI nhận xét trong lần này.
             Với MỖI key trong itemsToReview, chấm mức phù hợp 0..100 và viết 3 nhận xét cụ thể bằng tiếng Việt:
             strengths: bằng chứng phù hợp từ đúng mục CV đó; gaps: yêu cầu liên quan chưa được mục đó thể hiện;
-            suggestion: điều nhà tuyển dụng nên hỏi/xác minh thêm. Nêu kỹ năng, công việc, kết quả, học vấn,
+            suggestion: điều ứng viên nên bổ sung vào CV hoặc chuẩn bị giải thích khi phỏng vấn, diễn đạt để
+            cả ứng viên và nhà tuyển dụng đều hiểu. Nêu kỹ năng, công việc, kết quả, học vấn,
             chứng chỉ hay ngoại ngữ cụ thể khi dữ liệu có. Không dùng cùng một nhận xét chung cho mọi mục.
             Nếu mục quá ngắn, nói rõ thông tin nào chưa đủ; không suy đoán thành tích hay kỹ năng không có.
             score tổng thể 0..100 và note tổng quan phản ánh TOÀN BỘ CV (không chỉ itemsToReview).
