@@ -42,7 +42,7 @@ public class SearchJobsTool implements AgentTool {
     public static final String NAME = "search_jobs";
     private static final int RESULT_LIMIT = AgentContext.MAX_JOBS;
     private static final int POOL_SIZE = 30;
-    // Lương trong employer_post_salaries hiện đều là VND/tháng.
+    // Lương lưu cùng employer_posts hiện đều là VND/tháng.
     private static final String SALARY_CURRENCY = "VND";
     // Giá trị work_type/job_type đang lưu trong employer_posts.
     private static final List<String> WORK_TYPES = List.of("ONSITE", "HYBRID", "REMOTE");

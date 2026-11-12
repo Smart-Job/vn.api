@@ -116,6 +116,10 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         applyRequest(post, request, company, true);
         // IDENTITY: save() chèn ngay nên tin đã có id trước khi ghi kỳ đăng.
         EmployerPost savedPost = employerPostRepository.save(post);
+        // Salary is embedded in the post; use its ID for new salary responses.
+        if (savedPost.getSalary() != null && savedPost.getSalary().getId() == null) {
+            savedPost.getSalary().setId(savedPost.getId());
+        }
         // Đăng ngay khi tạo: hết lượt đăng tin thì rollback cả việc tạo tin.
         if (request.getStatus() != null && request.getStatus() != PostStatus.DRAFT) {
             applyStatus(savedPost, request.getStatus(), employer, true,

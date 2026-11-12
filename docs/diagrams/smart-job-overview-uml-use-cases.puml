@@ -1,0 +1,93 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecaseBackgroundColor #E8F1FC
+skinparam usecaseBorderColor #3468A0
+actor "Người tìm việc" as candidate
+actor "Google Identity" as google
+actor "Hệ thống AI" as ai
+actor "Nhà tuyển dụng" as employer
+actor "VNPay" as vnpay
+actor "VideoSDK" as videosdk
+actor "Quản trị viên" as admin
+rectangle "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB" {
+  usecase "Người tìm việc đăng ký tài khoản" as candidate_register
+  usecase "Nhà tuyển dụng đăng ký tài khoản" as employer_register
+  usecase "Người tìm việc xác minh email" as candidate_verify
+  usecase "Nhà tuyển dụng xác minh email" as employer_verify
+  usecase "Người tìm việc đăng nhập" as candidate_login
+  usecase "Nhà tuyển dụng đăng nhập" as employer_login
+  usecase "Quản trị viên đăng nhập" as admin_login
+  usecase "Đăng nhập bằng Google" as google_login
+  usecase "Người tìm việc đăng xuất" as candidate_logout
+  usecase "Nhà tuyển dụng đăng xuất" as employer_logout
+  usecase "Quản trị viên đăng xuất" as admin_logout
+  usecase "Quản lý tài khoản người tìm việc" as candidate_account
+  usecase "Quản lý tài khoản nhà tuyển dụng" as employer_account
+  usecase "Quản lý tài khoản quản trị viên" as admin_account
+  usecase "Tìm việc và công ty" as discover
+  usecase "Tư vấn và gợi ý việc bằng AI" as career_ai
+  usecase "Quản lý CV" as cv
+  usecase "Quản lý ứng tuyển" as applications
+  usecase "Người tìm việc tham gia phỏng vấn" as candidate_interview
+  usecase "Nhà tuyển dụng tham gia phỏng vấn" as employer_interview
+  usecase "Người tìm việc trao đổi tuyển dụng" as candidate_chat
+  usecase "Nhà tuyển dụng trao đổi tuyển dụng" as employer_chat
+  usecase "Người tìm việc gửi yêu cầu hỗ trợ" as candidate_support
+  usecase "Nhà tuyển dụng gửi yêu cầu hỗ trợ" as employer_support
+  usecase "Quản lý hồ sơ công ty" as company
+  usecase "Quản lý tin tuyển dụng" as posts
+  usecase "Quản lý ứng viên" as candidates
+  usecase "Quản lý phỏng vấn" as employer_interviews
+  usecase "Mua gói dịch vụ và thanh toán" as payment
+  usecase "Xem hiệu quả tuyển dụng" as recruitment_stats
+  usecase "Duyệt công ty và tin đăng" as moderation
+  usecase "Quản lý người dùng" as users
+  usecase "Quản lý gói và giao dịch" as admin_payment
+  usecase "Giải quyết yêu cầu hỗ trợ" as admin_support
+  usecase "Xem thống kê hệ thống" as admin_stats
+}
+candidate -- candidate_register
+employer_register -- employer
+candidate -- candidate_verify
+employer_verify -- employer
+candidate -- candidate_login
+employer_login -- employer
+admin_login -- admin
+candidate -- google_login
+google -- google_login
+candidate -- candidate_logout
+employer_logout -- employer
+admin_logout -- admin
+candidate -- candidate_account
+employer_account -- employer
+admin_account -- admin
+candidate -- discover
+candidate -- career_ai
+ai -- career_ai
+candidate -- cv
+candidate -- applications
+candidate -- candidate_interview
+candidate_interview -- videosdk
+employer_interview -- employer
+employer_interview -- videosdk
+candidate -- candidate_chat
+employer_chat -- employer
+candidate -- candidate_support
+employer_support -- employer
+company -- employer
+posts -- employer
+candidates -- employer
+ai -- candidates
+employer_interviews -- employer
+payment -- employer
+payment -- vnpay
+recruitment_stats -- employer
+moderation -- admin
+users -- admin
+admin_payment -- admin
+admin_support -- admin
+admin_stats -- admin
+google_login ..> candidate_login : <<extend>>
+@enduml

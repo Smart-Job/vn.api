@@ -8,7 +8,7 @@ import java.time.Instant;
 
 /** SQL read model used only by Admin predicates, before counting and pagination. */
 @Entity @Immutable @Subselect(PostAdditionalSql.PROJECTION)
-@Synchronize({"employer_posts","employer_post_salaries","addresses","post_moderation_reviews"})
+@Synchronize({"employer_posts","addresses","post_moderation_reviews"})
 public class AdminPostReviewProjection {
     @Id private Long id;
     @Column(name="moderation_status") @Enumerated(EnumType.STRING) private PostModerationStatus moderationStatus;

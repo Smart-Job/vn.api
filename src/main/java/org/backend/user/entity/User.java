@@ -5,6 +5,7 @@ import lombok.*;
 import org.backend.common.entity.SoftDeleteEntity;
 import org.backend.role.entity.Role;
 import org.backend.user.enums.UserRole;
+import org.backend.user.enums.Language;
 import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
@@ -47,6 +48,15 @@ public class User extends SoftDeleteEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private UserRole role;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Language language = Language.VI;
+
+    /** Legacy settings identifier retained for the existing response contract. */
+    @Column(name = "setting_id")
+    private Long settingId;
 
     @Builder.Default
     @Column(nullable = false)

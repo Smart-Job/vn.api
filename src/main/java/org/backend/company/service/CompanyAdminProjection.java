@@ -24,8 +24,6 @@ public class CompanyAdminProjection {
     static final String COMPANY_CONTENT = """
             to_jsonb(b.*)::text || '|' ||
             COALESCE((SELECT to_jsonb(a.*)::text FROM addresses a WHERE a.id = b.address_id), '') || '|' ||
-            COALESCE((SELECT jsonb_agg(to_jsonb(i.*) ORDER BY i.display_order)::text
-                      FROM company_images i WHERE i.company_id = b.id), '[]') || '|' ||
             COALESCE((SELECT jsonb_agg(to_jsonb(f.*) ORDER BY f.display_order)::text
                       FROM company_image_files f WHERE f.company_id = b.id), '[]') || '|' ||
             COALESCE((SELECT jsonb_agg(to_jsonb(q.*) ORDER BY q.id)::text
@@ -134,7 +132,6 @@ public class CompanyAdminProjection {
         // PostgreSQL's Hibernate lock can be FOR NO KEY UPDATE; explicitly block FK inserts too.
         jdbc.queryForList("SELECT id FROM companies WHERE id = :id FOR UPDATE", params);
         jdbc.queryForList("SELECT id FROM addresses WHERE id = (SELECT address_id FROM companies WHERE id = :id) FOR UPDATE", params);
-        jdbc.queryForList("SELECT company_id FROM company_images WHERE company_id = :id ORDER BY display_order FOR UPDATE", params);
         jdbc.queryForList("SELECT company_id FROM company_image_files WHERE company_id = :id ORDER BY display_order FOR UPDATE", params);
         jdbc.queryForList("SELECT id FROM company_verification_requests WHERE company_id = :id ORDER BY id FOR UPDATE", params);
         jdbc.queryForList("SELECT id FROM company_verification_request_histories WHERE company_id = :id ORDER BY id FOR UPDATE", params);

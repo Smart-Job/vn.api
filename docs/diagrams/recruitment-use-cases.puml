@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecaseBackgroundColor #E8F1FC
+skinparam usecaseBorderColor #3468A0
+actor "Ứng viên" as candidate
+actor "Nhà tuyển dụng" as employer
+rectangle "Smart Job - Tuyển dụng" {
+  usecase "Tìm kiếm việc làm" as search_posts
+  usecase "Tạo và quản lý CV" as manage_resume
+  usecase "Ứng tuyển" as apply
+  usecase "Theo dõi đơn ứng tuyển" as track_application
+  usecase "Rút đơn ứng tuyển" as withdraw
+  usecase "Xác nhận hoặc từ chối phỏng vấn" as respond_interview
+  usecase "Chấp nhận hoặc từ chối đề nghị" as respond_offer
+  usecase "Tạo và quản lý tin tuyển dụng" as manage_posts
+  usecase "Xem hồ sơ ứng viên" as review_applications
+  usecase "Cập nhật trạng thái đơn" as update_status
+  usecase "Lên lịch phỏng vấn" as schedule_interview
+  usecase "Ghi nhận đánh giá phỏng vấn" as interview_feedback
+  usecase "Gửi đề nghị tuyển dụng" as send_offer
+}
+candidate -- search_posts
+candidate -- manage_resume
+candidate -- apply
+candidate -- track_application
+candidate -- withdraw
+candidate -- respond_interview
+candidate -- respond_offer
+manage_posts -- employer
+review_applications -- employer
+update_status -- employer
+schedule_interview -- employer
+interview_feedback -- employer
+send_offer -- employer
+@enduml

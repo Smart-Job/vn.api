@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecaseBackgroundColor #E8F1FC
+skinparam usecaseBorderColor #3468A0
+actor "Hệ thống AI" as ai
+actor "Người tìm việc" as candidate
+actor "Nhà tuyển dụng" as employer
+actor "VNPay" as vnpay
+actor "VideoSDK" as videosdk
+actor "Quản trị viên" as admin
+rectangle "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB" {
+  usecase "Tìm việc và công ty" as discover_jobs
+  usecase "Tư vấn việc làm bằng AI" as ai_assistant
+  usecase "Quản lý hồ sơ và CV" as manage_cv
+  usecase "Ứng tuyển" as apply
+  usecase "Chọn CV ứng tuyển" as select_cv
+  usecase "Theo dõi / rút đơn ứng tuyển" as track_application
+  usecase "Tham gia phỏng vấn trực tuyến" as join_online_interview
+  usecase "Quản lý hồ sơ công ty" as manage_company
+  usecase "Quản lý tin tuyển dụng" as manage_posts
+  usecase "Làm nổi bật tin tuyển dụng" as feature_post
+  usecase "Mua gói VIP / thanh toán" as buy_vip
+  usecase "Xử lý đơn và gửi đề nghị" as process_applications
+  usecase "Lên lịch và đánh giá phỏng vấn" as manage_interviews
+  usecase "Duyệt công ty và tin đăng" as moderate
+  usecase "Quản lý người dùng" as manage_users
+  usecase "Quản lý gói và giao dịch" as manage_payments
+}
+candidate -- discover_jobs
+candidate -- ai_assistant
+ai -- ai_assistant
+candidate -- manage_cv
+candidate -- apply
+candidate -- track_application
+candidate -- join_online_interview
+join_online_interview -- employer
+join_online_interview -- videosdk
+manage_company -- employer
+manage_posts -- employer
+feature_post -- employer
+buy_vip -- employer
+buy_vip -- vnpay
+process_applications -- employer
+manage_interviews -- employer
+moderate -- admin
+manage_users -- admin
+manage_payments -- admin
+apply ..> select_cv : <<include>>
+feature_post ..> manage_posts : <<extend>>
+@enduml

@@ -7,7 +7,6 @@ import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -29,20 +28,7 @@ public class AdminOpenApiConfiguration {
 
     static boolean isAdminController(Class<?> controller) {
         var mapping = AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class);
-        if (mapping != null && Arrays.stream(mapping.value()).anyMatch(AdminOpenApiConfiguration::isAdminPath)) {
-            return true;
-        }
-        // The mixed support stream controller has Admin and requester routes on methods, not a class path.
-        // Require its explicit OpenAPI tag so method-only test probes remain outside the Admin group.
-        var tag = AnnotatedElementUtils.findMergedAnnotation(controller, Tag.class);
-        if (tag == null || !"Support - Realtime".equals(tag.name())) {
-            return false;
-        }
-        return Arrays.stream(controller.getDeclaredMethods())
-                .map(method -> AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class))
-                .filter(java.util.Objects::nonNull)
-                .flatMap(methodMapping -> Arrays.stream(methodMapping.value()))
-                .anyMatch(AdminOpenApiConfiguration::isAdminPath);
+        return mapping != null && Arrays.stream(mapping.value()).anyMatch(AdminOpenApiConfiguration::isAdminPath);
     }
 
     private static boolean isAdminPath(String path) {

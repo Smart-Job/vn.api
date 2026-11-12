@@ -217,6 +217,3 @@ app:
       timeout: ${VNPAY_TIMEOUT:10s}
       # Also confirm orders from the signed return URL (local only: VNPay cannot call IPN on localhost)
       confirm-from-return: ${VNPAY_CONFIRM_FROM_RETURN:false}
-
-support:
-  enabled: ${SUPPORT_ENABLED:false}

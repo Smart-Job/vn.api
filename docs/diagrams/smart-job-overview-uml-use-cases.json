@@ -1,0 +1,771 @@
+{
+  "slug": "smart-job-overview-uml-use-cases",
+  "title": "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB",
+  "layout": "wide",
+  "auth_style": "precondition",
+  "actors": [
+    {
+      "id": "candidate",
+      "label": "Người tìm việc",
+      "side": "left",
+      "y": 900
+    },
+    {
+      "id": "google",
+      "label": "Google Identity",
+      "side": "left",
+      "y": 380
+    },
+    {
+      "id": "ai",
+      "label": "Hệ thống AI",
+      "side": "left",
+      "y": 560
+    },
+    {
+      "id": "employer",
+      "label": "Nhà tuyển dụng",
+      "side": "right",
+      "y": 460
+    },
+    {
+      "id": "vnpay",
+      "label": "VNPay",
+      "side": "right",
+      "y": 650
+    },
+    {
+      "id": "videosdk",
+      "label": "VideoSDK",
+      "side": "right",
+      "y": 1240
+    },
+    {
+      "id": "admin",
+      "label": "Quản trị viên",
+      "side": "right",
+      "y": 1050
+    }
+  ],
+  "usecases": [
+    {
+      "id": "candidate_register",
+      "label": "Người tìm việc đăng ký tài khoản",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.register(request)"
+        }
+      ]
+    },
+    {
+      "id": "employer_register",
+      "label": "Nhà tuyển dụng đăng ký tài khoản",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.registerEmployer(request)"
+        }
+      ]
+    },
+    {
+      "id": "candidate_verify",
+      "label": "Người tìm việc xác minh email",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@GetMapping(\"/verify-email\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_verify",
+      "label": "Nhà tuyển dụng xác minh email",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@GetMapping(\"/verify-email\")"
+        }
+      ]
+    },
+    {
+      "id": "candidate_login",
+      "label": "Người tìm việc đăng nhập",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.login(request)"
+        }
+      ]
+    },
+    {
+      "id": "employer_login",
+      "label": "Nhà tuyển dụng đăng nhập",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.loginEmployer(request)"
+        }
+      ]
+    },
+    {
+      "id": "admin_login",
+      "label": "Quản trị viên đăng nhập",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.loginAdmin(request)"
+        }
+      ]
+    },
+    {
+      "id": "google_login",
+      "label": "Đăng nhập bằng Google",
+      "actors": [
+        "candidate",
+        "google"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.loginWithGoogle(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/auth/service/impl/AuthServiceImpl.java",
+          "find": "googleIdentityService.verifyIdToken(request.getIdToken())"
+        }
+      ]
+    },
+    {
+      "id": "candidate_logout",
+      "label": "Người tìm việc đăng xuất",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/logout\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_logout",
+      "label": "Nhà tuyển dụng đăng xuất",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/logout\")"
+        }
+      ]
+    },
+    {
+      "id": "admin_logout",
+      "label": "Quản trị viên đăng xuất",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/logout\")"
+        }
+      ]
+    },
+    {
+      "id": "candidate_account",
+      "label": "Quản lý tài khoản người tìm việc",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/controller/UserProfileController.java",
+          "find": "userProfileService.updateCurrentProfile(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/user/controller/UserSettingController.java",
+          "find": "userSettingService.updateCurrentUserSetting(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/change-password\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_account",
+      "label": "Quản lý tài khoản nhà tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/controller/UserProfileController.java",
+          "find": "userProfileService.updateCurrentProfile(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/user/controller/UserSettingController.java",
+          "find": "userSettingService.updateCurrentUserSetting(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/change-password\")"
+        }
+      ]
+    },
+    {
+      "id": "admin_account",
+      "label": "Quản lý tài khoản quản trị viên",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/controller/UserProfileController.java",
+          "find": "userProfileService.updateCurrentProfile(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/user/controller/UserSettingController.java",
+          "find": "userSettingService.updateCurrentUserSetting(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "@PostMapping(\"/change-password\")"
+        }
+      ]
+    },
+    {
+      "id": "discover",
+      "label": "Tìm việc và công ty",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/post/controller/PublicPostController.java",
+          "find": "@PostMapping(\"/search\")"
+        },
+        {
+          "path": "src/main/java/org/backend/company/controller/PublicCompanyController.java",
+          "find": "@GetMapping(\"/search\")"
+        }
+      ]
+    },
+    {
+      "id": "career_ai",
+      "label": "Tư vấn và gợi ý việc bằng AI",
+      "actors": [
+        "candidate",
+        "ai"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/agent/controller/AgentController.java",
+          "find": "agentService.chat(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/agent/llm/LlmClient.java",
+          "find": "public GenerateContentResponse generate("
+        },
+        {
+          "path": "src/main/java/org/backend/home/controller/HomeController.java",
+          "find": "homeService.getFeaturedJobs(limit, resumeId, ai)"
+        },
+        {
+          "path": "src/main/java/org/backend/home/service/ai/AiJobMatcher.java",
+          "find": "llmClient.generate("
+        }
+      ]
+    },
+    {
+      "id": "cv",
+      "label": "Quản lý CV",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/resume/controller/ResumeController.java",
+          "find": "service.create(request)"
+        }
+      ]
+    },
+    {
+      "id": "applications",
+      "label": "Quản lý ứng tuyển",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "service.submit(postId, request)"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/search\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/{id}/withdraw\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/{id}/offer/accept\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/{id}/offer/decline\")"
+        }
+      ]
+    },
+    {
+      "id": "candidate_interview",
+      "label": "Người tìm việc tham gia phỏng vấn",
+      "actors": [
+        "candidate",
+        "videosdk"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/interview/controller/InterviewController.java",
+          "find": "@PostMapping(\"/{id}/confirm\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/InterviewController.java",
+          "find": "@PostMapping(\"/{id}/reschedule-request\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/InterviewController.java",
+          "find": "@PostMapping(\"/{id}/join\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/VideoSdkWebhookController.java",
+          "find": "@PostMapping(\"/{secret}\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_interview",
+      "label": "Nhà tuyển dụng tham gia phỏng vấn",
+      "actors": [
+        "employer",
+        "videosdk"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PostMapping(\"/interviews/{id}/join\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/VideoSdkWebhookController.java",
+          "find": "@PostMapping(\"/{secret}\")"
+        }
+      ]
+    },
+    {
+      "id": "candidate_chat",
+      "label": "Người tìm việc trao đổi tuyển dụng",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/chat/ChatController.java",
+          "find": "@PostMapping(\"/{id}/messages\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_chat",
+      "label": "Nhà tuyển dụng trao đổi tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/chat/ChatController.java",
+          "find": "@PostMapping(\"/{id}/messages\")"
+        }
+      ]
+    },
+    {
+      "id": "candidate_support",
+      "label": "Người tìm việc gửi yêu cầu hỗ trợ",
+      "actors": [
+        "candidate"
+      ],
+      "role_owner": "candidate",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/support/controller/SupportRequesterController.java",
+          "find": "@PostMapping(\"/conversations\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_support",
+      "label": "Nhà tuyển dụng gửi yêu cầu hỗ trợ",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/support/controller/SupportRequesterController.java",
+          "find": "@PostMapping(\"/conversations\")"
+        }
+      ]
+    },
+    {
+      "id": "company",
+      "label": "Quản lý hồ sơ công ty",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/company/controller/CompanyController.java",
+          "find": "updateCurrentEmployerCompany("
+        },
+        {
+          "path": "src/main/java/org/backend/company/controller/CompanyController.java",
+          "find": "submitBusinessRegistration("
+        }
+      ]
+    },
+    {
+      "id": "posts",
+      "label": "Quản lý tin tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/post/controller/EmployerPostController.java",
+          "find": "createEmployerPost("
+        },
+        {
+          "path": "src/main/java/org/backend/post/controller/EmployerPostController.java",
+          "find": "updateEmployerPostStatus("
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@PostMapping(\"/posts/{id}/feature\")"
+        }
+      ]
+    },
+    {
+      "id": "candidates",
+      "label": "Quản lý ứng viên",
+      "actors": [
+        "employer",
+        "ai"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java",
+          "find": "@GetMapping(\"/{id}/resume\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/service/impl/EmployerApplicationServiceImpl.java",
+          "find": ".aiAssessment(assessments.get(application.getId()))"
+        },
+        {
+          "path": "src/main/java/org/backend/application/service/ApplicationAiScorer.java",
+          "find": "llmClient.generate("
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java",
+          "find": "@PatchMapping(\"/{id}/status\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java",
+          "find": "@PutMapping(\"/{id}/offer\")"
+        }
+      ]
+    },
+    {
+      "id": "employer_interviews",
+      "label": "Quản lý phỏng vấn",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PostMapping(\"/applications/{applicationId}/interviews\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PutMapping(\"/interviews/{id}/feedback\")"
+        }
+      ]
+    },
+    {
+      "id": "payment",
+      "label": "Mua gói dịch vụ và thanh toán",
+      "actors": [
+        "employer",
+        "vnpay"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@PostMapping(\"/subscription/orders\")"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/VnPayCallbackController.java",
+          "find": "@GetMapping(\"/api/v1/webhooks/vnpay/ipn\")"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@GetMapping(\"/subscription/quote\")"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/service/PaymentOrderService.java",
+          "find": "SubscriptionQuoteResponse quote = subscriptionService.quote(actor.companyId(), request.getPlanCode(), request.getMonths());"
+        }
+      ]
+    },
+    {
+      "id": "recruitment_stats",
+      "label": "Xem hiệu quả tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "role_owner": "employer",
+      "layout_side": "right",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/dashboard/EmployerDashboardController.java",
+          "find": "@GetMapping(\"/overview\")"
+        },
+        {
+          "path": "src/main/java/org/backend/dashboard/EmployerDashboardController.java",
+          "find": "@GetMapping(\"/posts\")"
+        }
+      ]
+    },
+    {
+      "id": "moderation",
+      "label": "Duyệt công ty và tin đăng",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/company/controller/AdminCompanyVerificationController.java",
+          "find": "@PostMapping(\"/{requestId}/approve\")"
+        },
+        {
+          "path": "src/main/java/org/backend/post/controller/AdminPostModerationController.java",
+          "find": "@PostMapping(\"/{id}/approve\")"
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "label": "Quản lý người dùng",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/admin/controller/AdminUserManagementController.java",
+          "find": "@PatchMapping(\"/{userId}/status\")"
+        }
+      ]
+    },
+    {
+      "id": "admin_payment",
+      "label": "Quản lý gói và giao dịch",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/AdminSubscriptionController.java",
+          "find": "hasAuthority('payment_admin_catalog_manage')"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/AdminPaymentController.java",
+          "find": "@GetMapping(\"/reconciliation\")"
+        }
+      ]
+    },
+    {
+      "id": "admin_support",
+      "label": "Giải quyết yêu cầu hỗ trợ",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/support/controller/SupportAdminController.java",
+          "find": "@PostMapping(\"/conversations/{conversationId}/resolve\")"
+        }
+      ]
+    },
+    {
+      "id": "admin_stats",
+      "label": "Xem thống kê hệ thống",
+      "actors": [
+        "admin"
+      ],
+      "role_owner": "admin",
+      "layout_side": "left",
+      "precondition": "Đã đăng nhập đúng vai trò",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/dashboard/AdminDashboardController.java",
+          "find": "@GetMapping(\"/accounts\")"
+        },
+        {
+          "path": "src/main/java/org/backend/dashboard/AdminDashboardController.java",
+          "find": "@GetMapping(\"/applications\")"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "extend",
+      "from": "google_login",
+      "to": "candidate_login",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/auth/controller/AuthController.java",
+          "find": "authService.loginWithGoogle(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/auth/service/impl/AuthServiceImpl.java",
+          "find": "googleIdentityService.verifyIdToken(request.getIdToken())"
+        }
+      ]
+    }
+  ]
+}

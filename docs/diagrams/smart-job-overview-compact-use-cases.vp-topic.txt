@@ -1,0 +1,36 @@
+Vẽ một UML use case diagram tổng quan cho hệ thống "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB".
+Chỉ dùng đúng các actor và use case dưới đây, giữ nguyên nhãn tiếng Việt, mỗi actor xuất hiện đúng một lần.
+Không thêm chữ Primary hoặc Secondary vào bất kỳ tên actor nào.
+Các actor: Hệ thống AI; Người tìm việc; Nhà tuyển dụng; VNPay; VideoSDK; Quản trị viên.
+Các use case:
+- Tìm việc và công ty.
+- Tư vấn việc làm bằng AI.
+- Quản lý hồ sơ và CV.
+- Ứng tuyển.
+- Chọn CV ứng tuyển.
+- Theo dõi / rút đơn ứng tuyển.
+- Tham gia phỏng vấn trực tuyến.
+- Quản lý hồ sơ công ty.
+- Quản lý tin tuyển dụng.
+- Làm nổi bật tin tuyển dụng.
+- Mua gói VIP / thanh toán.
+- Xử lý đơn và gửi đề nghị.
+- Lên lịch và đánh giá phỏng vấn.
+- Duyệt công ty và tin đăng.
+- Quản lý người dùng.
+- Quản lý gói và giao dịch.
+Liên kết actor với use case:
+- Hệ thống AI: Tư vấn việc làm bằng AI.
+- Người tìm việc: Tìm việc và công ty; Tư vấn việc làm bằng AI; Quản lý hồ sơ và CV; Ứng tuyển; Theo dõi / rút đơn ứng tuyển; Tham gia phỏng vấn trực tuyến.
+- Nhà tuyển dụng: Tham gia phỏng vấn trực tuyến; Quản lý hồ sơ công ty; Quản lý tin tuyển dụng; Làm nổi bật tin tuyển dụng; Mua gói VIP / thanh toán; Xử lý đơn và gửi đề nghị; Lên lịch và đánh giá phỏng vấn.
+- VNPay: Mua gói VIP / thanh toán.
+- VideoSDK: Tham gia phỏng vấn trực tuyến.
+- Quản trị viên: Duyệt công ty và tin đăng; Quản lý người dùng; Quản lý gói và giao dịch.
+Quan hệ UML giữa các use case:
+- Ứng tuyển Include Chọn CV ứng tuyển.
+- Làm nổi bật tin tuyển dụng Extend Quản lý tin tuyển dụng.
+Dùng connector UML Include/Extend gốc của Visual Paradigm cho từng quan hệ; để trống trường Name của connector.
+Mỗi quan hệ chỉ có một nhãn stereotype do Visual Paradigm tự hiển thị; không thêm nhãn văn bản thứ hai.
+Bố trí Người tìm việc bên trái, Nhà tuyển dụng bên phải, Quản trị viên ở góc phải dưới.
+Đặt mỗi actor hệ thống ngoài gần use case mà nó tham gia. Xếp các use case thành cụm theo actor, ưu tiên đường nối ngắn và hạn chế giao cắt.
+Không tạo thêm đường nối ngoài danh sách trên.

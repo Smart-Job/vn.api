@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0053-compact-unused-tables
+      author: smart-job
+      dbms: postgresql
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/0053-compact-unused-tables.sql
+            splitStatements: true

@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0052-resume-content-company-images-json
+      author: smart-job
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/0052-resume-content-company-images-json.sql
+            splitStatements: true

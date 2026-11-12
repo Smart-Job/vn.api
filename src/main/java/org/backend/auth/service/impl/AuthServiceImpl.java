@@ -25,10 +25,8 @@ import org.backend.company.dto.response.CompanyResponse;
 import org.backend.company.entity.Company;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -51,7 +49,6 @@ public class AuthServiceImpl implements AuthService {
     private final EmailVerificationService emailVerificationService;
     private final GoogleIdentityService googleIdentityService;
     private final UserAuthProviderRepository userAuthProviderRepository;
-    private final UserSettingRepository userSettingRepository;
     private final CompanyRepository companyRepository;
 
     public AuthServiceImpl(
@@ -63,7 +60,6 @@ public class AuthServiceImpl implements AuthService {
             EmailVerificationService emailVerificationService,
             GoogleIdentityService googleIdentityService,
             UserAuthProviderRepository userAuthProviderRepository,
-            UserSettingRepository userSettingRepository,
             CompanyRepository companyRepository) {
         this.userRepository = userRepository;
         this.userService = userService;
@@ -73,7 +69,6 @@ public class AuthServiceImpl implements AuthService {
         this.emailVerificationService = emailVerificationService;
         this.googleIdentityService = googleIdentityService;
         this.userAuthProviderRepository = userAuthProviderRepository;
-        this.userSettingRepository = userSettingRepository;
         this.companyRepository = companyRepository;
     }
 
@@ -86,7 +81,6 @@ public class AuthServiceImpl implements AuthService {
         validateEmailAvailable(email, UserRole.JOB_SEEKER);
 
         User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.JOB_SEEKER);
-        createDefaultUserSetting(user);
         linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
         emailVerificationService.sendVerificationEmail(user);
 
@@ -105,7 +99,6 @@ public class AuthServiceImpl implements AuthService {
 
         User user = createPasswordUser(email, request.getPassword(), request.getFullName(), UserRole.EMPLOYER);
         Company company = createCompanyForEmployer(user);
-        createDefaultUserSetting(user);
         linkAuthProvider(user, AuthProvider.PASSWORD, email, email);
         emailVerificationService.sendVerificationEmail(user);
 
@@ -329,18 +322,7 @@ public class AuthServiceImpl implements AuthService {
                 .active(true)
                 .emailVerified(true)
                 .build());
-        createDefaultUserSetting(user);
         return user;
-    }
-
-    private void createDefaultUserSetting(User user) {
-        if (userSettingRepository.existsByUserId(user.getId())) {
-            return;
-        }
-
-        userSettingRepository.save(UserSetting.builder()
-                .user(user)
-                .build());
     }
 
     private void linkAuthProvider(User user, AuthProvider provider, String providerUserId, String email) {

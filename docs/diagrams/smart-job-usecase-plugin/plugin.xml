@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin id="smartjob.usecase" name="Smart Job Use Case" description="Create Smart Job use case diagram" provider="Smart Job" class="smartjob.diagram.SmartJobUseCasePlugin">
+  <runtime><library path="lib/smart-job-usecase.jar" relativePath="true"/></runtime>
+  <actionSets><actionSet id="smartjob.usecase.actions">
+    <toolbar id="smartjob.usecase.toolbar" orientation="north" index="last"/>
+    <action id="smartjob.usecase.generate" actionType="generalAction" label="Tao Use Case Smart Job" tooltip="Create native Smart Job use case diagram" style="normal" toolbarPath="smartjob.usecase.toolbar/#">
+      <actionController class="smartjob.diagram.SmartJobUseCasePlugin"/>
+    </action>
+  </actionSet></actionSets>
+</plugin>

@@ -21,7 +21,6 @@ import org.backend.user.entity.User;
 import org.backend.user.repository.UserRepository;
 import org.backend.user.service.UserService;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -119,9 +118,7 @@ class ResumeServiceTest {
         assertEquals(ResumeSource.BUILDER, response.getResumeSource());
         assertEquals(80L, response.getAvatarFileId());
         assertEquals(80L, response.getVersion().getProfile().getAvatarFileId());
-        InOrder order = inOrder(children);
-        order.verify(children).deleteAll(9L);
-        order.verify(children).saveAll(eq(9L), same(request));
+        verify(children).saveAll(eq(9L), same(request));
         verify(resumes, never()).save(any());
     }
 

@@ -1,9 +1,9 @@
 package org.backend.post.entity;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -72,10 +72,23 @@ public class EmployerPost extends SoftDeleteEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
-    @NotFound(action = NotFoundAction.IGNORE)
-    @JoinColumn(name = "salary_id")
+    @Embedded
     private EmployerPostSalary salary;
+
+    @Column(name = "salary_is_deleted", nullable = false)
+    private boolean salaryDeleted;
+
+    public EmployerPostSalary getSalary() {
+        return salaryDeleted ? null : salary;
+    }
+
+    public void setSalary(EmployerPostSalary salary) {
+        this.salary = salary;
+        this.salaryDeleted = false;
+        if (salary != null && salary.getId() == null && id != null) {
+            salary.setId(id);
+        }
+    }
 
     private Integer positions;
 

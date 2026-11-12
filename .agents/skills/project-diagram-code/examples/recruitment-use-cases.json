@@ -1,0 +1,23 @@
+{
+  "slug": "recruitment-use-cases",
+  "title": "Smart Job - Tuyển dụng",
+  "actors": [
+    {"id": "candidate", "label": "Ứng viên", "side": "left"},
+    {"id": "employer", "label": "Nhà tuyển dụng", "side": "right"}
+  ],
+  "usecases": [
+    {"id": "search_posts", "label": "Tìm kiếm việc làm", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/post/controller/PublicPostController.java", "find": "@PostMapping(\"/search\")"}]},
+    {"id": "manage_resume", "label": "Tạo và quản lý CV", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/resume/controller/ResumeController.java", "find": "public ResponseEntity<ApiResponse<ResumeDetailResponse>> create("}, {"path": "src/main/java/org/backend/resume/controller/ResumeController.java", "find": "public ResponseEntity<ApiResponse<ResumeDetailResponse>> update("}]},
+    {"id": "apply", "label": "Ứng tuyển", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/posts/{postId}/applications\")"}]},
+    {"id": "track_application", "label": "Theo dõi đơn ứng tuyển", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/search\")"}]},
+    {"id": "withdraw", "label": "Rút đơn ứng tuyển", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/withdraw\")"}]},
+    {"id": "respond_interview", "label": "Xác nhận hoặc từ chối phỏng vấn", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/interview/controller/InterviewController.java", "find": "@PostMapping(\"/{id}/confirm\")"}, {"path": "src/main/java/org/backend/interview/controller/InterviewController.java", "find": "@PostMapping(\"/{id}/decline\")"}]},
+    {"id": "respond_offer", "label": "Chấp nhận hoặc từ chối đề nghị", "actors": ["candidate"], "evidence": [{"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/offer/accept\")"}, {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/offer/decline\")"}]},
+    {"id": "manage_posts", "label": "Tạo và quản lý tin tuyển dụng", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/post/controller/EmployerPostController.java", "find": "createEmployerPost"}, {"path": "src/main/java/org/backend/post/controller/EmployerPostController.java", "find": "updateEmployerPostStatus"}]},
+    {"id": "review_applications", "label": "Xem hồ sơ ứng viên", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "public ResponseEntity<ApiResponse<ResumeContentResponse>> resume"}]},
+    {"id": "update_status", "label": "Cập nhật trạng thái đơn", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "@PatchMapping(\"/{id}/status\")"}]},
+    {"id": "schedule_interview", "label": "Lên lịch phỏng vấn", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java", "find": "@PostMapping(\"/applications/{applicationId}/interviews\")"}]},
+    {"id": "interview_feedback", "label": "Ghi nhận đánh giá phỏng vấn", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java", "find": "@PutMapping(\"/interviews/{id}/feedback\")"}]},
+    {"id": "send_offer", "label": "Gửi đề nghị tuyển dụng", "actors": ["employer"], "evidence": [{"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "@PutMapping(\"/{id}/offer\")"}]}
+  ]
+}

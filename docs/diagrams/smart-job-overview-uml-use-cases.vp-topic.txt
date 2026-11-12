@@ -1,0 +1,65 @@
+Vẽ một UML use case diagram tổng quan cho hệ thống "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB".
+Chỉ dùng đúng 7 actor và 35 use case dưới đây; giữ nguyên nhãn tiếng Việt và mỗi actor xuất hiện đúng một lần.
+Tên actor chỉ gồm đúng phần chữ trong danh sách, không có hậu tố trong ngoặc.
+Các actor: Người tìm việc; Google Identity; Hệ thống AI; Nhà tuyển dụng; VNPay; VideoSDK; Quản trị viên.
+Các use case:
+- Người tìm việc đăng ký tài khoản.
+- Nhà tuyển dụng đăng ký tài khoản.
+- Người tìm việc xác minh email.
+- Nhà tuyển dụng xác minh email.
+- Người tìm việc đăng nhập.
+- Nhà tuyển dụng đăng nhập.
+- Quản trị viên đăng nhập.
+- Đăng nhập bằng Google.
+- Người tìm việc đăng xuất.
+- Nhà tuyển dụng đăng xuất.
+- Quản trị viên đăng xuất.
+- Quản lý tài khoản người tìm việc.
+- Quản lý tài khoản nhà tuyển dụng.
+- Quản lý tài khoản quản trị viên.
+- Tìm việc và công ty.
+- Tư vấn và gợi ý việc bằng AI.
+- Quản lý CV.
+- Quản lý ứng tuyển.
+- Người tìm việc tham gia phỏng vấn.
+- Nhà tuyển dụng tham gia phỏng vấn.
+- Người tìm việc trao đổi tuyển dụng.
+- Nhà tuyển dụng trao đổi tuyển dụng.
+- Người tìm việc gửi yêu cầu hỗ trợ.
+- Nhà tuyển dụng gửi yêu cầu hỗ trợ.
+- Quản lý hồ sơ công ty.
+- Quản lý tin tuyển dụng.
+- Quản lý ứng viên.
+- Quản lý phỏng vấn.
+- Mua gói dịch vụ và thanh toán.
+- Xem hiệu quả tuyển dụng.
+- Duyệt công ty và tin đăng.
+- Quản lý người dùng.
+- Quản lý gói và giao dịch.
+- Giải quyết yêu cầu hỗ trợ.
+- Xem thống kê hệ thống.
+Liên kết actor với use case:
+- Người tìm việc: Người tìm việc đăng ký tài khoản; Người tìm việc xác minh email; Người tìm việc đăng nhập; Đăng nhập bằng Google; Người tìm việc đăng xuất; Quản lý tài khoản người tìm việc; Tìm việc và công ty; Tư vấn và gợi ý việc bằng AI; Quản lý CV; Quản lý ứng tuyển; Người tìm việc tham gia phỏng vấn; Người tìm việc trao đổi tuyển dụng; Người tìm việc gửi yêu cầu hỗ trợ.
+- Google Identity: Đăng nhập bằng Google.
+- Hệ thống AI: Tư vấn và gợi ý việc bằng AI; Quản lý ứng viên.
+- Nhà tuyển dụng: Nhà tuyển dụng đăng ký tài khoản; Nhà tuyển dụng xác minh email; Nhà tuyển dụng đăng nhập; Nhà tuyển dụng đăng xuất; Quản lý tài khoản nhà tuyển dụng; Nhà tuyển dụng tham gia phỏng vấn; Nhà tuyển dụng trao đổi tuyển dụng; Nhà tuyển dụng gửi yêu cầu hỗ trợ; Quản lý hồ sơ công ty; Quản lý tin tuyển dụng; Quản lý ứng viên; Quản lý phỏng vấn; Mua gói dịch vụ và thanh toán; Xem hiệu quả tuyển dụng.
+- VNPay: Mua gói dịch vụ và thanh toán.
+- VideoSDK: Người tìm việc tham gia phỏng vấn; Nhà tuyển dụng tham gia phỏng vấn.
+- Quản trị viên: Quản trị viên đăng nhập; Quản trị viên đăng xuất; Quản lý tài khoản quản trị viên; Duyệt công ty và tin đăng; Quản lý người dùng; Quản lý gói và giao dịch; Giải quyết yêu cầu hỗ trợ; Xem thống kê hệ thống.
+Quan hệ UML giữa các use case:
+- Đăng nhập bằng Google Extend Người tìm việc đăng nhập.
+Chỉ vẽ các quan hệ Extend được liệt kê; không tạo quan hệ Include nào. Dùng connector UML Extend gốc của Visual Paradigm và để trống trường Name.
+Mỗi quan hệ chỉ có một nhãn stereotype do Visual Paradigm tự hiển thị; không thêm nhãn văn bản thứ hai.
+Chỉ vẽ đúng MỘT khung chữ nhật lớn có nhãn tên hệ thống. Mọi use case nằm trực tiếp trong khung đó, không lồng thêm khung chữ nhật nào.
+Không tạo Package, Group, Swimlane, Frame, container, vùng màu, dải tiêu đề hoặc hộp mang tên chức năng của một vai trò.
+Sắp các oval của Người tìm việc gần nhau ở phía trái; Nhà tuyển dụng gần nhau ở phía phải; Quản trị viên gần nhau ở phía dưới. Đây chỉ là vị trí trên cùng nền xanh, không có đường viền phân vùng.
+Đặt mỗi actor ở ngoài sát cạnh khung hệ thống, ngang hàng với các oval của vai trò mình để đường Association ngắn.
+Giữ ba oval đăng nhập riêng theo vai trò. Đăng nhập là một use case độc lập; không phải use case được thực hiện lại mỗi khi dùng chức năng đã bảo vệ.
+Nối actor với các use case ghi trong danh sách Association, đúng một đường cho mỗi cặp. Đây là các mục tiêu mà actor trực tiếp thực hiện.
+Không vẽ Include hoặc Extend từ các chức năng nghiệp vụ về Đăng nhập. Chức năng cần xác thực có tiền điều kiện: đã đăng nhập đúng vai trò.
+Không vẽ Note hoặc hộp ghi chú; tiền điều kiện đăng nhập chỉ nằm trong mô tả use case, không thành hình riêng trên sơ đồ.
+Những chức năng cùng loại đã được tách theo vai trò: quản lý tài khoản, đăng xuất, phỏng vấn, trao đổi tuyển dụng và hỗ trợ. Không nhập chúng trở lại thành một oval dùng chung.
+Đăng nhập bằng Google nối trực tiếp với Người tìm việc và Google Identity; riêng use case này Extend Người tìm việc đăng nhập như danh sách quan hệ.
+Không thêm actor cha Người dùng hoặc quan hệ Generalization/kế thừa. Không thêm use case điền email hay mật khẩu.
+Đặt các actor hệ thống ở ngoài gần oval liên quan. Ưu tiên đường nối ngắn, gấp khúc vuông góc và hạn chế giao cắt.
+Không thêm bất kỳ hình, đường nối hoặc nhãn nào ngoài danh sách trên.

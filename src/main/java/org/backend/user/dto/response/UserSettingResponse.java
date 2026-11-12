@@ -2,7 +2,7 @@ package org.backend.user.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
-import org.backend.user.entity.UserSetting;
+import org.backend.user.entity.User;
 import org.backend.user.enums.Language;
 
 @Getter
@@ -13,11 +13,11 @@ public class UserSettingResponse {
     private Long userId;
     private Language language;
 
-    public static UserSettingResponse from(UserSetting setting) {
+    public static UserSettingResponse from(User user) {
         return UserSettingResponse.builder()
-                .id(setting.getId())
-                .userId(setting.getUser().getId())
-                .language(setting.getLanguage())
+                .id(user.getSettingId() == null ? user.getId() : user.getSettingId())
+                .userId(user.getId())
+                .language(user.getLanguage())
                 .build();
     }
 }

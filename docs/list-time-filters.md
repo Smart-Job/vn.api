@@ -38,7 +38,6 @@ Ví dụ:
 | `GET /api/v1/admin/posts/moderation-queue`, `/api/v1/admin/lookups` | `createdFrom`, `createdTo` | Thời điểm tạo |
 | `GET /api/v1/admin/posts/{id}/moderation-histories` | `occurredFrom`, `occurredTo` | Thời điểm ghi lịch sử |
 | `GET /api/v1/employer/subscription/history` | `createdFrom`, `createdTo` | Thời điểm tạo đăng ký |
-| `GET /api/v1/support/conversations`, `/api/v1/admin/support/conversations` | `activityFrom`, `activityTo` | Hoạt động cuối (`lastActivityAt`) |
 | `GET /api/v1/employer/applications/posts/{postId}` | `appliedFrom`, `appliedTo` | Thời điểm nộp đơn; nhận thêm `statuses`, `keyword` |
 
 Các API `GET /api/v1/admin/users` đã hỗ trợ `createdFrom`/`createdTo`, `lastLoginFrom`/`lastLoginTo`; `GET /api/v1/admin/audit-logs` đã hỗ trợ `from`/`to`. Các khoảng cũ `appliedFrom`/`appliedTo`, `from`/`to` của phỏng vấn và audit log vẫn giữ quy tắc đầu mút cũ (bao gồm cả hai đầu mút). Danh mục tĩnh như `resume-sections`, loại lookup, gói cước và danh sách địa chỉ không có thời điểm tạo cho từng lựa chọn nên không nhận bộ lọc thời gian.

@@ -1,8 +1,0 @@
-# Additive support schema and permission definitions, loaded after the base users/permissions tables exist.
-databaseChangeLog:
-  - include:
-      file: 0001-support-schema.yaml
-      relativeToChangelogFile: true
-  - include:
-      file: 0002-support-permissions.yaml
-      relativeToChangelogFile: true

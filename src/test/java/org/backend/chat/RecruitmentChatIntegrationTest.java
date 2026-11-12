@@ -17,7 +17,6 @@ import org.backend.common.security.*;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -108,7 +107,6 @@ class RecruitmentChatIntegrationTest {
             });
             return repository;
         }
-        @Bean UserSettingRepository userSettingRepository() {return mock(UserSettingRepository.class);}
         @Bean UserService users(UserRepository repository) {
             var users=mock(UserService.class);
             when(users.getCurrentUserLogin()).thenAnswer(c->{

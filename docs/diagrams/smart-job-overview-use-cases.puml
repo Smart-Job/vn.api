@@ -1,0 +1,116 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecaseBackgroundColor #E8F1FC
+skinparam usecaseBorderColor #3468A0
+actor "Google Identity" as google
+actor "Hệ thống AI" as ai
+actor "Người tìm việc" as candidate
+actor "Nhà tuyển dụng" as employer
+actor "VNPay" as vnpay
+actor "VideoSDK" as videosdk
+actor "Quản trị viên" as admin
+rectangle "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB" {
+  usecase "Đăng ký tài khoản" as register_account
+  usecase "Đăng nhập" as login
+  usecase "Xác minh email" as verify_email
+  usecase "Đăng xuất" as logout
+  usecase "Đổi mật khẩu" as change_password
+  usecase "Đăng nhập bằng Google" as google_login
+  usecase "Tìm việc và công ty" as discover_jobs
+  usecase "Tư vấn việc làm bằng AI" as ai_assistant
+  usecase "Quản lý CV" as manage_cv
+  usecase "Quản lý thông tin tài khoản" as manage_account
+  usecase "Nhận gợi ý việc theo CV" as job_recommendations
+  usecase "Ứng tuyển" as apply
+  usecase "Kiểm tra điều kiện ứng tuyển" as check_eligibility
+  usecase "Chọn CV ứng tuyển" as select_cv
+  usecase "Theo dõi / rút đơn ứng tuyển" as track_application
+  usecase "Xác nhận / đổi lịch phỏng vấn" as respond_interview
+  usecase "Tham gia phỏng vấn trực tuyến" as join_online_interview
+  usecase "Phản hồi đề nghị tuyển dụng" as respond_offer
+  usecase "Trao đổi tuyển dụng" as recruitment_chat
+  usecase "Xem thông báo" as notifications
+  usecase "Yêu cầu hỗ trợ" as request_support
+  usecase "Quản lý hồ sơ công ty" as manage_company
+  usecase "Gửi hồ sơ xác minh công ty" as company_verification
+  usecase "Quản lý tin tuyển dụng" as manage_posts
+  usecase "Làm nổi bật tin tuyển dụng" as feature_post
+  usecase "Mua gói VIP / thanh toán" as buy_vip
+  usecase "Tính báo giá gói" as quote_plan
+  usecase "Xem CV ứng viên" as review_candidates
+  usecase "Xem kết quả đánh giá AI" as ai_assessment
+  usecase "Xử lý đơn và gửi đề nghị" as process_applications
+  usecase "Lên lịch và đánh giá phỏng vấn" as manage_interviews
+  usecase "Xem hiệu quả tuyển dụng" as employer_dashboard
+  usecase "Duyệt công ty và tin đăng" as moderate
+  usecase "Quản lý người dùng" as manage_users
+  usecase "Quản lý danh mục và mẫu CV" as manage_catalog
+  usecase "Quản lý gói và giao dịch" as manage_payments
+  usecase "Giải quyết yêu cầu hỗ trợ" as admin_support
+  usecase "Xem thống kê hệ thống" as admin_dashboard
+}
+candidate -- register_account
+register_account -- employer
+candidate -- login
+login -- employer
+login -- admin
+candidate -- verify_email
+verify_email -- employer
+candidate -- logout
+logout -- employer
+logout -- admin
+candidate -- change_password
+change_password -- employer
+change_password -- admin
+candidate -- google_login
+google -- google_login
+candidate -- discover_jobs
+candidate -- ai_assistant
+ai -- ai_assistant
+candidate -- manage_cv
+candidate -- manage_account
+manage_account -- employer
+manage_account -- admin
+candidate -- job_recommendations
+ai -- job_recommendations
+candidate -- apply
+candidate -- track_application
+candidate -- respond_interview
+candidate -- join_online_interview
+join_online_interview -- employer
+join_online_interview -- videosdk
+candidate -- respond_offer
+candidate -- recruitment_chat
+recruitment_chat -- employer
+candidate -- notifications
+notifications -- employer
+candidate -- request_support
+request_support -- employer
+manage_company -- employer
+company_verification -- employer
+manage_posts -- employer
+feature_post -- employer
+buy_vip -- employer
+buy_vip -- vnpay
+review_candidates -- employer
+ai_assessment -- employer
+ai -- ai_assessment
+process_applications -- employer
+manage_interviews -- employer
+employer_dashboard -- employer
+moderate -- admin
+manage_users -- admin
+manage_catalog -- admin
+manage_payments -- admin
+admin_support -- admin
+admin_dashboard -- admin
+google_login ..> login : <<extend>>
+apply ..> check_eligibility : <<include>>
+apply ..> select_cv : <<include>>
+company_verification ..> manage_company : <<extend>>
+feature_post ..> manage_posts : <<extend>>
+buy_vip ..> quote_plan : <<include>>
+ai_assessment ..> review_candidates : <<extend>>
+@enduml
