@@ -139,7 +139,7 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
             return null;
         }
         return (root, query, cb) -> {
-            Join<EmployerPost, EmployerPostSalary> salary = root.join("salary", JoinType.LEFT);
+            jakarta.persistence.criteria.Path<EmployerPostSalary> salary = root.get("salary");
             List<Predicate> predicates = new ArrayList<>();
             if (salaryMode != null) {
                 predicates.add(cb.equal(salary.get("salaryMode"), salaryMode));

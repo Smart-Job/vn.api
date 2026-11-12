@@ -277,9 +277,8 @@ public class ResumeServiceImpl implements ResumeService {
         resume.setLocationText(text(profile.getLocationText(), 150));
         resume.setAddressDetail(text(profile.getAddressDetail(), 255));
         resume.setSummary(profile.getSummary());
-        childStore.deleteAll(resume.getId());
         childStore.saveAll(resume.getId(), request);
-        // Child rows live outside the entity; touching the timestamp makes the save show up in lastSavedAt.
+        // The JSON content is written outside the entity; touching the timestamp makes the save show up in lastSavedAt.
         resume.setLastModifiedAt(Instant.now());
     }
 

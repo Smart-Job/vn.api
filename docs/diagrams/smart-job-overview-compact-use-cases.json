@@ -1,0 +1,327 @@
+{
+  "slug": "smart-job-overview-compact-use-cases",
+  "title": "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB",
+  "layout": "wide",
+  "actors": [
+    {
+      "id": "ai",
+      "label": "Hệ thống AI",
+      "side": "left",
+      "y": 460
+    },
+    {
+      "id": "candidate",
+      "label": "Người tìm việc",
+      "side": "left",
+      "y": 780
+    },
+    {
+      "id": "employer",
+      "label": "Nhà tuyển dụng",
+      "side": "right",
+      "y": 315
+    },
+    {
+      "id": "vnpay",
+      "label": "VNPay",
+      "side": "right",
+      "y": 500
+    },
+    {
+      "id": "videosdk",
+      "label": "VideoSDK",
+      "side": "right",
+      "y": 745
+    },
+    {
+      "id": "admin",
+      "label": "Quản trị viên",
+      "side": "right",
+      "y": 980
+    }
+  ],
+  "usecases": [
+    {
+      "id": "discover_jobs",
+      "label": "Tìm việc và công ty",
+      "actors": [
+        "candidate"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/post/controller/PublicPostController.java",
+          "find": "@PostMapping(\"/search\")"
+        },
+        {
+          "path": "src/main/java/org/backend/company/controller/PublicCompanyController.java",
+          "find": "@GetMapping(\"/search\")"
+        }
+      ]
+    },
+    {
+      "id": "ai_assistant",
+      "label": "Tư vấn việc làm bằng AI",
+      "actors": [
+        "candidate",
+        "ai"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/agent/controller/AgentController.java",
+          "find": "agentService.chat(request)"
+        },
+        {
+          "path": "src/main/java/org/backend/agent/llm/LlmClient.java",
+          "find": "public GenerateContentResponse generate("
+        }
+      ]
+    },
+    {
+      "id": "manage_cv",
+      "label": "Quản lý hồ sơ và CV",
+      "actors": [
+        "candidate"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/controller/UserProfileController.java",
+          "find": "updateCurrentProfile("
+        },
+        {
+          "path": "src/main/java/org/backend/resume/controller/ResumeController.java",
+          "find": "service.create(request)"
+        }
+      ]
+    },
+    {
+      "id": "apply",
+      "label": "Ứng tuyển",
+      "actors": [
+        "candidate"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "service.submit(postId, request)"
+        }
+      ]
+    },
+    {
+      "id": "select_cv",
+      "label": "Chọn CV ứng tuyển",
+      "actors": [],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java",
+          "find": "Resume resume = ownedResume(request.getResumeId(), candidate.getId());"
+        }
+      ]
+    },
+    {
+      "id": "track_application",
+      "label": "Theo dõi / rút đơn ứng tuyển",
+      "actors": [
+        "candidate"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/search\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/ApplicationController.java",
+          "find": "@PostMapping(\"/applications/{id}/withdraw\")"
+        }
+      ]
+    },
+    {
+      "id": "join_online_interview",
+      "label": "Tham gia phỏng vấn trực tuyến",
+      "actors": [
+        "candidate",
+        "employer",
+        "videosdk"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/interview/controller/InterviewController.java",
+          "find": "@PostMapping(\"/{id}/join\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PostMapping(\"/interviews/{id}/join\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/VideoSdkWebhookController.java",
+          "find": "@PostMapping(\"/{secret}\")"
+        }
+      ]
+    },
+    {
+      "id": "manage_company",
+      "label": "Quản lý hồ sơ công ty",
+      "actors": [
+        "employer"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/company/controller/CompanyController.java",
+          "find": "updateCurrentEmployerCompany("
+        }
+      ]
+    },
+    {
+      "id": "manage_posts",
+      "label": "Quản lý tin tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/post/controller/EmployerPostController.java",
+          "find": "createEmployerPost("
+        },
+        {
+          "path": "src/main/java/org/backend/post/controller/EmployerPostController.java",
+          "find": "updateEmployerPostStatus("
+        }
+      ]
+    },
+    {
+      "id": "feature_post",
+      "label": "Làm nổi bật tin tuyển dụng",
+      "actors": [
+        "employer"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@PostMapping(\"/posts/{id}/feature\")"
+        }
+      ]
+    },
+    {
+      "id": "buy_vip",
+      "label": "Mua gói VIP / thanh toán",
+      "actors": [
+        "employer",
+        "vnpay"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@PostMapping(\"/subscription/orders\")"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/VnPayCallbackController.java",
+          "find": "@GetMapping(\"/api/v1/webhooks/vnpay/ipn\")"
+        }
+      ]
+    },
+    {
+      "id": "process_applications",
+      "label": "Xử lý đơn và gửi đề nghị",
+      "actors": [
+        "employer"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java",
+          "find": "@PatchMapping(\"/{id}/status\")"
+        },
+        {
+          "path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java",
+          "find": "@PutMapping(\"/{id}/offer\")"
+        }
+      ]
+    },
+    {
+      "id": "manage_interviews",
+      "label": "Lên lịch và đánh giá phỏng vấn",
+      "actors": [
+        "employer"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PostMapping(\"/applications/{applicationId}/interviews\")"
+        },
+        {
+          "path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java",
+          "find": "@PutMapping(\"/interviews/{id}/feedback\")"
+        }
+      ]
+    },
+    {
+      "id": "moderate",
+      "label": "Duyệt công ty và tin đăng",
+      "actors": [
+        "admin"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/company/controller/AdminCompanyVerificationController.java",
+          "find": "@PostMapping(\"/{requestId}/approve\")"
+        },
+        {
+          "path": "src/main/java/org/backend/post/controller/AdminPostModerationController.java",
+          "find": "@PostMapping(\"/{id}/approve\")"
+        }
+      ]
+    },
+    {
+      "id": "manage_users",
+      "label": "Quản lý người dùng",
+      "actors": [
+        "admin"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/user/admin/controller/AdminUserManagementController.java",
+          "find": "@PatchMapping(\"/{userId}/status\")"
+        }
+      ]
+    },
+    {
+      "id": "manage_payments",
+      "label": "Quản lý gói và giao dịch",
+      "actors": [
+        "admin"
+      ],
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/AdminSubscriptionController.java",
+          "find": "hasAuthority('payment_admin_catalog_manage')"
+        },
+        {
+          "path": "src/main/java/org/backend/payment/controller/AdminPaymentController.java",
+          "find": "@GetMapping(\"/reconciliation\")"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "include",
+      "from": "apply",
+      "to": "select_cv",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java",
+          "find": "Resume resume = ownedResume(request.getResumeId(), candidate.getId());"
+        }
+      ]
+    },
+    {
+      "kind": "extend",
+      "from": "feature_post",
+      "to": "manage_posts",
+      "evidence": [
+        {
+          "path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java",
+          "find": "@PostMapping(\"/posts/{id}/feature\")"
+        }
+      ]
+    }
+  ]
+}

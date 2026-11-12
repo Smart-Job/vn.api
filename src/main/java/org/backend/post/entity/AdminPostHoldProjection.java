@@ -10,7 +10,7 @@ import org.hibernate.annotations.Synchronize;
 
 /** Admin hold filtering before pagination; no submission or approval workflow is inferred. */
 @Entity @Immutable @Subselect(PostAdditionalSql.PROJECTION)
-@Synchronize({"employer_posts","employer_post_salaries","addresses","post_moderation_reviews"})
+@Synchronize({"employer_posts","addresses","post_moderation_reviews"})
 public class AdminPostHoldProjection {
     @Id private Long id;
     @Column(name="publication_held") private Boolean publicationHeld;

@@ -23,9 +23,7 @@ import org.backend.payment.repository.CompanySubscriptionRepository;
 import org.backend.post.entity.EmployerPost;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.Language;
-import org.backend.user.repository.UserSettingRepository;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Async;
@@ -65,7 +63,6 @@ public class PaymentNotificationService {
     private final EmployerPostRepository postRepository;
     private final InterviewRepository interviewRepository;
     private final ApplicationRepository applicationRepository;
-    private final UserSettingRepository userSettingRepository;
     private final EmailService emailService;
     private final NotificationService notificationService;
     private final PostStatsService postStatsService;
@@ -237,8 +234,7 @@ public class PaymentNotificationService {
 
     private void send(User recipient, EmailTemplateCode code, Supplier<Map<String, String>> variables) {
         Locale previous = LocaleContextHolder.getLocale();
-        LocaleContextHolder.setLocale(userSettingRepository.findByUserId(recipient.getId())
-                .map(UserSetting::getLanguage).orElse(Language.VI).toLocale());
+        LocaleContextHolder.setLocale((recipient.getLanguage() == null ? Language.VI : recipient.getLanguage()).toLocale());
         try {
             Map<String, String> escaped = new HashMap<>();
             variables.get().forEach((key, value) ->

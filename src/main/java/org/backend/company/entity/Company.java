@@ -25,6 +25,8 @@ import org.backend.common.persistence.StringListJsonConverter;
 import org.backend.company.enums.CompanyType;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.user.entity.User;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,10 +116,8 @@ public class Company extends SoftDeleteEntity {
     private CompanyVerificationStatus verificationStatus = CompanyVerificationStatus.NOT_SUBMITTED;
 
     @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "company_images", joinColumns = @JoinColumn(name = "company_id"))
-    @OrderColumn(name = "display_order")
-    @Column(name = "image_url", length = 500, nullable = false)
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "image_urls", columnDefinition = "jsonb", nullable = false)
     private List<String> imageUrls = new ArrayList<>();
 
     @Builder.Default

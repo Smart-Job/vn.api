@@ -15,11 +15,9 @@ import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.i18n.LanguageContextFilter;
 import org.backend.company.repository.CompanyRepository;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.Language;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +41,6 @@ import static org.mockito.Mockito.*;
 class JwtAuthenticationFilterTest {
 
     private final UserRepository users = mock(UserRepository.class);
-    private final UserSettingRepository settings = mock(UserSettingRepository.class);
     private final RefreshTokenRepository refreshTokens = mock(RefreshTokenRepository.class);
     private final UserService userService = mock(UserService.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -64,10 +61,10 @@ class JwtAuthenticationFilterTest {
         properties.setAccessTokenExpirationMs(60_000);
         properties.setRefreshTokenExpirationMs(120_000);
         jwt = new JwtService(properties);
-        filter = new JwtAuthenticationFilter(jwt, users, settings, objectMapper, mock(ErrorMessageLanguage.class));
+        filter = new JwtAuthenticationFilter(jwt, users, objectMapper, mock(ErrorMessageLanguage.class));
         auth = new AuthServiceImpl(users, userService, refreshTokens, passwordEncoder, jwt,
                 mock(EmailVerificationService.class), mock(GoogleIdentityService.class),
-                mock(UserAuthProviderRepository.class), settings, mock(CompanyRepository.class));
+                mock(UserAuthProviderRepository.class), mock(CompanyRepository.class));
 
         when(users.findByEmailIgnoreCaseAndRole(admin.getEmail(), UserRole.ADMIN)).thenReturn(Optional.of(admin));
         when(users.findByIdWithRolesAndPermissions(admin.getId())).thenReturn(Optional.of(admin));
@@ -94,8 +91,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void accountLanguageIsAvailableToMvcWhenRequestHasNoHeader() throws Exception {
-        when(settings.findByUserId(admin.getId())).thenReturn(Optional.of(
-                UserSetting.builder().language(Language.EN).build()));
+        admin.setLanguage(Language.EN);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/notifications/unread-count");
         request.setServletPath("/api/v1/notifications/unread-count");
         request.addHeader("Authorization", "Bearer " + jwt.generateAccessToken(admin));
@@ -126,7 +122,7 @@ class JwtAuthenticationFilterTest {
     void refreshTokenIsRejectedBeforeUserLookup() throws Exception {
         assertApiRejects(jwt.generateRefreshToken(admin));
 
-        verifyNoInteractions(users, settings);
+        verifyNoInteractions(users);
     }
 
     @Test

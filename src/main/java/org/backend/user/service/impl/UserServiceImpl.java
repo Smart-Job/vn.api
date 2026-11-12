@@ -12,10 +12,8 @@ import org.backend.role.service.AdminRoleIdentity;
 import org.backend.permission.repository.PermissionRepository;
 import org.backend.user.config.AdminSeedProperties;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.backend.user.service.UserService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -36,7 +34,6 @@ public class UserServiceImpl implements UserService {
 
     private final AdminSeedProperties adminSeedProperties;
     private final UserRepository userRepository;
-    private final UserSettingRepository userSettingRepository;
     private final RoleRepository roleRepository;
     private final AdminMutationLock mutationLock;
     private final PasswordEncoder passwordEncoder;
@@ -59,7 +56,6 @@ public class UserServiceImpl implements UserService {
         String email = adminSeedProperties.getEmail().trim().toLowerCase();
         User existingAdmin = userRepository.findByEmailIgnoreCaseWithRolesAndPermissions(email, UserRole.ADMIN).orElse(null);
         if (existingAdmin != null) {
-            createDefaultUserSetting(existingAdmin);
             log.info("Admin seed account already exists; its privileges, password and status are preserved.");
             return;
         }
@@ -97,7 +93,6 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         userRepository.save(admin);
-        createDefaultUserSetting(admin);
         log.info("Admin account created: {}", email);
     }
 
@@ -121,16 +116,6 @@ public class UserServiceImpl implements UserService {
             return Optional.empty();
         }
         return userRepository.findByIdWithRolesAndPermissions(principal.id());
-    }
-
-    private void createDefaultUserSetting(User user) {
-        if (userSettingRepository.existsByUserId(user.getId())) {
-            return;
-        }
-
-        userSettingRepository.save(UserSetting.builder()
-                .user(user)
-                .build());
     }
 
 }

@@ -96,3 +96,7 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/changes/0051-post-recruitment-rounds.yaml
+  - include:
+      file: db/changelog/changes/0052-resume-content-company-images-json.yaml
+  - include:
+      file: db/changelog/changes/0053-compact-unused-tables.yaml

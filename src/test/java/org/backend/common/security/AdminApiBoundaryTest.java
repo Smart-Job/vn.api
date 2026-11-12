@@ -21,7 +21,6 @@ import org.backend.user.admin.service.AdminUserManagementService;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterAll;
@@ -310,7 +309,6 @@ class AdminApiBoundaryTest {
     static class TestConfig {
         @Bean ObjectMapper objectMapper() { return new ObjectMapper().findAndRegisterModules(); }
         @Bean UserRepository users() { return mock(UserRepository.class); }
-        @Bean UserSettingRepository settings() { return mock(UserSettingRepository.class); }
         @Bean AdminUserManagementService userManagement() { return mock(AdminUserManagementService.class); }
         @Bean org.backend.audit.AdminAuditRepository auditRepository() {
             var repository = mock(org.backend.audit.AdminAuditRepository.class);

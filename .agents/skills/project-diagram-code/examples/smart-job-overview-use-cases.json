@@ -1,0 +1,268 @@
+{
+  "slug": "smart-job-overview-use-cases",
+  "title": "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB",
+  "layout": "wide",
+  "actors": [
+    {"id": "google", "label": "Google Identity", "side": "left", "y": 380},
+    {"id": "ai", "label": "Hệ thống AI", "side": "left", "y": 560},
+    {"id": "candidate", "label": "Người tìm việc", "side": "left", "y": 900},
+    {"id": "employer", "label": "Nhà tuyển dụng", "side": "right", "y": 460},
+    {"id": "vnpay", "label": "VNPay", "side": "right", "y": 650},
+    {"id": "videosdk", "label": "VideoSDK", "side": "right", "y": 1240},
+    {"id": "admin", "label": "Quản trị viên", "side": "right", "y": 1050}
+  ],
+  "usecases": [
+    {
+      "id": "register_account", "label": "Đăng ký tài khoản", "actors": ["candidate", "employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.register(request)"},
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.registerEmployer(request)"}
+      ]
+    },
+    {
+      "id": "login", "label": "Đăng nhập", "actors": ["candidate", "employer", "admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.login(request)"},
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.loginEmployer(request)"},
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.loginAdmin(request)"}
+      ]
+    },
+    {
+      "id": "verify_email", "label": "Xác minh email", "actors": ["candidate", "employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "@GetMapping(\"/verify-email\")"}
+      ]
+    },
+    {
+      "id": "logout", "label": "Đăng xuất", "actors": ["candidate", "employer", "admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "@PostMapping(\"/logout\")"}
+      ]
+    },
+    {
+      "id": "change_password", "label": "Đổi mật khẩu", "actors": ["candidate", "employer", "admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "@PostMapping(\"/change-password\")"}
+      ]
+    },
+    {
+      "id": "google_login", "label": "Đăng nhập bằng Google", "actors": ["candidate", "google"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "authService.loginWithGoogle(request)"},
+        {"path": "src/main/java/org/backend/auth/service/impl/AuthServiceImpl.java", "find": "googleIdentityService.verifyIdToken(request.getIdToken())"}
+      ]
+    },
+    {
+      "id": "discover_jobs", "label": "Tìm việc và công ty", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/post/controller/PublicPostController.java", "find": "@PostMapping(\"/search\")"},
+        {"path": "src/main/java/org/backend/company/controller/PublicCompanyController.java", "find": "@GetMapping(\"/search\")"}
+      ]
+    },
+    {
+      "id": "ai_assistant", "label": "Tư vấn việc làm bằng AI", "actors": ["candidate", "ai"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/agent/controller/AgentController.java", "find": "agentService.chat(request)"},
+        {"path": "src/main/java/org/backend/agent/llm/LlmClient.java", "find": "public GenerateContentResponse generate("}
+      ]
+    },
+    {
+      "id": "manage_cv", "label": "Quản lý CV", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/resume/controller/ResumeController.java", "find": "service.create(request)"}
+      ]
+    },
+    {
+      "id": "manage_account", "label": "Quản lý thông tin tài khoản", "actors": ["candidate", "employer", "admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/user/controller/UserProfileController.java", "find": "userProfileService.updateCurrentProfile(request)"},
+        {"path": "src/main/java/org/backend/user/controller/UserSettingController.java", "find": "userSettingService.updateCurrentUserSetting(request)"}
+      ]
+    },
+    {
+      "id": "job_recommendations", "label": "Nhận gợi ý việc theo CV", "actors": ["candidate", "ai"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/home/controller/HomeController.java", "find": "homeService.getFeaturedJobs(limit, resumeId, ai)"},
+        {"path": "src/main/java/org/backend/home/service/ai/AiJobMatcher.java", "find": "llmClient.generate("}
+      ]
+    },
+    {
+      "id": "apply", "label": "Ứng tuyển", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "service.submit(postId, request)"}
+      ]
+    },
+    {
+      "id": "check_eligibility", "label": "Kiểm tra điều kiện ứng tuyển", "actors": [],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "service.checkEligibility(postId)"},
+        {"path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java", "find": "ApplyIneligibleReason reason = ineligibleReason(post, latest, now);"}
+      ]
+    },
+    {
+      "id": "select_cv", "label": "Chọn CV ứng tuyển", "actors": [],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java", "find": "Resume resume = ownedResume(request.getResumeId(), candidate.getId());"}
+      ]
+    },
+    {
+      "id": "track_application", "label": "Theo dõi / rút đơn ứng tuyển", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/search\")"},
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/withdraw\")"}
+      ]
+    },
+    {
+      "id": "respond_interview", "label": "Xác nhận / đổi lịch phỏng vấn", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/interview/controller/InterviewController.java", "find": "@PostMapping(\"/{id}/confirm\")"},
+        {"path": "src/main/java/org/backend/interview/controller/InterviewController.java", "find": "@PostMapping(\"/{id}/reschedule-request\")"}
+      ]
+    },
+    {
+      "id": "join_online_interview", "label": "Tham gia phỏng vấn trực tuyến", "actors": ["candidate", "employer", "videosdk"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/interview/controller/InterviewController.java", "find": "@PostMapping(\"/{id}/join\")"},
+        {"path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java", "find": "@PostMapping(\"/interviews/{id}/join\")"},
+        {"path": "src/main/java/org/backend/interview/controller/VideoSdkWebhookController.java", "find": "@PostMapping(\"/{secret}\")"}
+      ]
+    },
+    {
+      "id": "respond_offer", "label": "Phản hồi đề nghị tuyển dụng", "actors": ["candidate"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/offer/accept\")"},
+        {"path": "src/main/java/org/backend/application/controller/ApplicationController.java", "find": "@PostMapping(\"/applications/{id}/offer/decline\")"}
+      ]
+    },
+    {
+      "id": "recruitment_chat", "label": "Trao đổi tuyển dụng", "actors": ["candidate", "employer"],
+      "evidence": [{"path": "src/main/java/org/backend/chat/ChatController.java", "find": "@PostMapping(\"/{id}/messages\")"}]
+    },
+    {
+      "id": "notifications", "label": "Xem thông báo", "actors": ["candidate", "employer"],
+      "evidence": [{"path": "src/main/java/org/backend/notification/inapp/controller/NotificationController.java", "find": "@PostMapping(\"/search\")"}]
+    },
+    {
+      "id": "request_support", "label": "Yêu cầu hỗ trợ", "actors": ["candidate", "employer"],
+      "evidence": [{"path": "src/main/java/org/backend/support/controller/SupportRequesterController.java", "find": "@PostMapping(\"/conversations\")"}]
+    },
+    {
+      "id": "manage_company", "label": "Quản lý hồ sơ công ty", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/company/controller/CompanyController.java", "find": "updateCurrentEmployerCompany("}
+      ]
+    },
+    {
+      "id": "company_verification", "label": "Gửi hồ sơ xác minh công ty", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/company/controller/CompanyController.java", "find": "submitBusinessRegistration("}
+      ]
+    },
+    {
+      "id": "manage_posts", "label": "Quản lý tin tuyển dụng", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/post/controller/EmployerPostController.java", "find": "createEmployerPost("},
+        {"path": "src/main/java/org/backend/post/controller/EmployerPostController.java", "find": "updateEmployerPostStatus("}
+      ]
+    },
+    {
+      "id": "feature_post", "label": "Làm nổi bật tin tuyển dụng", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java", "find": "@PostMapping(\"/posts/{id}/feature\")"}
+      ]
+    },
+    {
+      "id": "buy_vip", "label": "Mua gói VIP / thanh toán", "actors": ["employer", "vnpay"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java", "find": "@PostMapping(\"/subscription/orders\")"},
+        {"path": "src/main/java/org/backend/payment/controller/VnPayCallbackController.java", "find": "@GetMapping(\"/api/v1/webhooks/vnpay/ipn\")"}
+      ]
+    },
+    {
+      "id": "quote_plan", "label": "Tính báo giá gói", "actors": [],
+      "evidence": [
+        {"path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java", "find": "@GetMapping(\"/subscription/quote\")"},
+        {"path": "src/main/java/org/backend/payment/service/PaymentOrderService.java", "find": "SubscriptionQuoteResponse quote = subscriptionService.quote(actor.companyId(), request.getPlanCode(), request.getMonths());"}
+      ]
+    },
+    {
+      "id": "review_candidates", "label": "Xem CV ứng viên", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "@GetMapping(\"/{id}/resume\")"}
+      ]
+    },
+    {
+      "id": "ai_assessment", "label": "Xem kết quả đánh giá AI", "actors": ["employer", "ai"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/service/impl/EmployerApplicationServiceImpl.java", "find": ".aiAssessment(assessments.get(application.getId()))"},
+        {"path": "src/main/java/org/backend/application/service/ApplicationAiScorer.java", "find": "llmClient.generate("}
+      ]
+    },
+    {
+      "id": "process_applications", "label": "Xử lý đơn và gửi đề nghị", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "@PatchMapping(\"/{id}/status\")"},
+        {"path": "src/main/java/org/backend/application/controller/EmployerApplicationController.java", "find": "@PutMapping(\"/{id}/offer\")"}
+      ]
+    },
+    {
+      "id": "manage_interviews", "label": "Lên lịch và đánh giá phỏng vấn", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java", "find": "@PostMapping(\"/applications/{applicationId}/interviews\")"},
+        {"path": "src/main/java/org/backend/interview/controller/EmployerInterviewController.java", "find": "@PutMapping(\"/interviews/{id}/feedback\")"}
+      ]
+    },
+    {
+      "id": "employer_dashboard", "label": "Xem hiệu quả tuyển dụng", "actors": ["employer"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/dashboard/EmployerDashboardController.java", "find": "@GetMapping(\"/overview\")"},
+        {"path": "src/main/java/org/backend/dashboard/EmployerDashboardController.java", "find": "@GetMapping(\"/posts\")"}
+      ]
+    },
+    {
+      "id": "moderate", "label": "Duyệt công ty và tin đăng", "actors": ["admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/company/controller/AdminCompanyVerificationController.java", "find": "@PostMapping(\"/{requestId}/approve\")"},
+        {"path": "src/main/java/org/backend/post/controller/AdminPostModerationController.java", "find": "@PostMapping(\"/{id}/approve\")"}
+      ]
+    },
+    {
+      "id": "manage_users", "label": "Quản lý người dùng", "actors": ["admin"],
+      "evidence": [{"path": "src/main/java/org/backend/user/admin/controller/AdminUserManagementController.java", "find": "@PatchMapping(\"/{userId}/status\")"}]
+    },
+    {
+      "id": "manage_catalog", "label": "Quản lý danh mục và mẫu CV", "actors": ["admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/lookup/controller/AdminLookupController.java", "find": "hasAuthority('lookup_admin_manage')"},
+        {"path": "src/main/java/org/backend/resume/controller/AdminResumeTemplateController.java", "find": "hasAuthority('resume_template_manage')"}
+      ]
+    },
+    {
+      "id": "manage_payments", "label": "Quản lý gói và giao dịch", "actors": ["admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/payment/controller/AdminSubscriptionController.java", "find": "hasAuthority('payment_admin_catalog_manage')"},
+        {"path": "src/main/java/org/backend/payment/controller/AdminPaymentController.java", "find": "@GetMapping(\"/reconciliation\")"}
+      ]
+    },
+    {
+      "id": "admin_support", "label": "Giải quyết yêu cầu hỗ trợ", "actors": ["admin"],
+      "evidence": [{"path": "src/main/java/org/backend/support/controller/SupportAdminController.java", "find": "@PostMapping(\"/conversations/{conversationId}/resolve\")"}]
+    },
+    {
+      "id": "admin_dashboard", "label": "Xem thống kê hệ thống", "actors": ["admin"],
+      "evidence": [
+        {"path": "src/main/java/org/backend/dashboard/AdminDashboardController.java", "find": "@GetMapping(\"/accounts\")"},
+        {"path": "src/main/java/org/backend/dashboard/AdminDashboardController.java", "find": "@GetMapping(\"/applications\")"}
+      ]
+    }
+  ],
+  "relations": [
+    {"kind": "extend", "from": "google_login", "to": "login", "evidence": [{"path": "src/main/java/org/backend/auth/controller/AuthController.java", "find": "@PostMapping(\"/google\")"}]},
+    {"kind": "include", "from": "apply", "to": "check_eligibility", "evidence": [{"path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java", "find": "ApplyIneligibleReason reason = ineligibleReason(post, latest, now);"}]},
+    {"kind": "include", "from": "apply", "to": "select_cv", "evidence": [{"path": "src/main/java/org/backend/application/service/impl/ApplicationServiceImpl.java", "find": "Resume resume = ownedResume(request.getResumeId(), candidate.getId());"}]},
+    {"kind": "extend", "from": "company_verification", "to": "manage_company", "evidence": [{"path": "src/main/java/org/backend/company/controller/CompanyController.java", "find": "@PostMapping(\"/business-registration\")"}]},
+    {"kind": "extend", "from": "feature_post", "to": "manage_posts", "evidence": [{"path": "src/main/java/org/backend/payment/controller/EmployerSubscriptionController.java", "find": "@PostMapping(\"/posts/{id}/feature\")"}]},
+    {"kind": "include", "from": "buy_vip", "to": "quote_plan", "evidence": [{"path": "src/main/java/org/backend/payment/service/PaymentOrderService.java", "find": "SubscriptionQuoteResponse quote = subscriptionService.quote(actor.companyId(), request.getPlanCode(), request.getMonths());"}]},
+    {"kind": "extend", "from": "ai_assessment", "to": "review_candidates", "evidence": [{"path": "src/main/java/org/backend/application/service/impl/EmployerApplicationServiceImpl.java", "find": ".aiAssessment(assessments.get(application.getId()))"}]}
+  ]
+}

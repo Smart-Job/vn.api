@@ -113,6 +113,33 @@ class EmployerPostServiceTest {
     }
 
     @Test
+    void newEmbeddedSalaryUsesPostId() {
+        when(posts.save(any(EmployerPost.class))).thenAnswer(inv -> {
+            EmployerPost post = inv.getArgument(0);
+            post.setId(77L);
+            return post;
+        });
+
+        service.createEmployerPost(fill(new CreateEmployerPostRequest(), null));
+
+        assertEquals(77L, savedPost().getSalary().getId());
+    }
+
+    @Test
+    void deletedLegacySalaryIsNotReturnedAndCanBeReplaced() {
+        EmployerPost post = EmployerPost.builder().id(77L).build();
+        EmployerPostSalary old = new EmployerPostSalary();
+        old.setId(99L);
+        post.setSalary(old);
+        post.setSalaryDeleted(true);
+        assertEquals(null, post.getSalary());
+
+        EmployerPostSalary replacement = new EmployerPostSalary();
+        post.setSalary(replacement);
+        assertEquals(77L, post.getSalary().getId());
+    }
+
+    @Test
     void createIgnoresLocationIdOfAnotherRecord() {
         Address foreign = address(99L, "Địa chỉ công ty khác", LANG_HA);
 

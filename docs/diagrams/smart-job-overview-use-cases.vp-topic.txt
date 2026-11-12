@@ -1,0 +1,64 @@
+Vẽ một UML use case diagram tổng quan cho hệ thống "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB".
+Chỉ dùng đúng các actor và use case dưới đây, giữ nguyên nhãn tiếng Việt, mỗi actor xuất hiện đúng một lần.
+Không thêm chữ Primary hoặc Secondary vào bất kỳ tên actor nào.
+Các actor: Google Identity; Hệ thống AI; Người tìm việc; Nhà tuyển dụng; VNPay; VideoSDK; Quản trị viên.
+Các use case:
+- Đăng ký tài khoản.
+- Đăng nhập.
+- Xác minh email.
+- Đăng xuất.
+- Đổi mật khẩu.
+- Đăng nhập bằng Google.
+- Tìm việc và công ty.
+- Tư vấn việc làm bằng AI.
+- Quản lý CV.
+- Quản lý thông tin tài khoản.
+- Nhận gợi ý việc theo CV.
+- Ứng tuyển.
+- Kiểm tra điều kiện ứng tuyển.
+- Chọn CV ứng tuyển.
+- Theo dõi / rút đơn ứng tuyển.
+- Xác nhận / đổi lịch phỏng vấn.
+- Tham gia phỏng vấn trực tuyến.
+- Phản hồi đề nghị tuyển dụng.
+- Trao đổi tuyển dụng.
+- Xem thông báo.
+- Yêu cầu hỗ trợ.
+- Quản lý hồ sơ công ty.
+- Gửi hồ sơ xác minh công ty.
+- Quản lý tin tuyển dụng.
+- Làm nổi bật tin tuyển dụng.
+- Mua gói VIP / thanh toán.
+- Tính báo giá gói.
+- Xem CV ứng viên.
+- Xem kết quả đánh giá AI.
+- Xử lý đơn và gửi đề nghị.
+- Lên lịch và đánh giá phỏng vấn.
+- Xem hiệu quả tuyển dụng.
+- Duyệt công ty và tin đăng.
+- Quản lý người dùng.
+- Quản lý danh mục và mẫu CV.
+- Quản lý gói và giao dịch.
+- Giải quyết yêu cầu hỗ trợ.
+- Xem thống kê hệ thống.
+Liên kết actor với use case:
+- Google Identity: Đăng nhập bằng Google.
+- Hệ thống AI: Tư vấn việc làm bằng AI; Nhận gợi ý việc theo CV; Xem kết quả đánh giá AI.
+- Người tìm việc: Đăng ký tài khoản; Đăng nhập; Xác minh email; Đăng xuất; Đổi mật khẩu; Đăng nhập bằng Google; Tìm việc và công ty; Tư vấn việc làm bằng AI; Quản lý CV; Quản lý thông tin tài khoản; Nhận gợi ý việc theo CV; Ứng tuyển; Theo dõi / rút đơn ứng tuyển; Xác nhận / đổi lịch phỏng vấn; Tham gia phỏng vấn trực tuyến; Phản hồi đề nghị tuyển dụng; Trao đổi tuyển dụng; Xem thông báo; Yêu cầu hỗ trợ.
+- Nhà tuyển dụng: Đăng ký tài khoản; Đăng nhập; Xác minh email; Đăng xuất; Đổi mật khẩu; Quản lý thông tin tài khoản; Tham gia phỏng vấn trực tuyến; Trao đổi tuyển dụng; Xem thông báo; Yêu cầu hỗ trợ; Quản lý hồ sơ công ty; Gửi hồ sơ xác minh công ty; Quản lý tin tuyển dụng; Làm nổi bật tin tuyển dụng; Mua gói VIP / thanh toán; Xem CV ứng viên; Xem kết quả đánh giá AI; Xử lý đơn và gửi đề nghị; Lên lịch và đánh giá phỏng vấn; Xem hiệu quả tuyển dụng.
+- VNPay: Mua gói VIP / thanh toán.
+- VideoSDK: Tham gia phỏng vấn trực tuyến.
+- Quản trị viên: Đăng nhập; Đăng xuất; Đổi mật khẩu; Quản lý thông tin tài khoản; Duyệt công ty và tin đăng; Quản lý người dùng; Quản lý danh mục và mẫu CV; Quản lý gói và giao dịch; Giải quyết yêu cầu hỗ trợ; Xem thống kê hệ thống.
+Quan hệ UML giữa các use case:
+- Đăng nhập bằng Google Extend Đăng nhập.
+- Ứng tuyển Include Kiểm tra điều kiện ứng tuyển.
+- Ứng tuyển Include Chọn CV ứng tuyển.
+- Gửi hồ sơ xác minh công ty Extend Quản lý hồ sơ công ty.
+- Làm nổi bật tin tuyển dụng Extend Quản lý tin tuyển dụng.
+- Mua gói VIP / thanh toán Include Tính báo giá gói.
+- Xem kết quả đánh giá AI Extend Xem CV ứng viên.
+Dùng connector UML Include/Extend gốc của Visual Paradigm cho từng quan hệ; để trống trường Name của connector.
+Mỗi quan hệ chỉ có một nhãn stereotype do Visual Paradigm tự hiển thị; không thêm nhãn văn bản thứ hai.
+Bố trí Người tìm việc bên trái, Nhà tuyển dụng bên phải, Quản trị viên ở góc phải dưới.
+Đặt mỗi actor hệ thống ngoài gần use case mà nó tham gia. Xếp các use case thành cụm theo actor, ưu tiên đường nối ngắn và hạn chế giao cắt.
+Không tạo thêm đường nối ngoài danh sách trên.

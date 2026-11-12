@@ -17,9 +17,7 @@ import org.backend.notification.email.enums.EmailTemplateCode;
 import org.backend.notification.email.service.EmailService;
 import org.backend.post.entity.EmployerPost;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.enums.Language;
-import org.backend.user.repository.UserSettingRepository;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -52,7 +50,6 @@ public class ApplicationEmailListener {
             ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER, ApplicationStatus.HIRED, ApplicationStatus.REJECTED);
 
     private final ApplicationRepository applicationRepository;
-    private final UserSettingRepository userSettingRepository;
     private final LookupValueRepository lookupValueRepository;
     private final EmailService emailService;
     private final ApplicationProperties properties;
@@ -128,8 +125,7 @@ public class ApplicationEmailListener {
 
     private void send(User recipient, EmailTemplateCode code, Supplier<Map<String, String>> variables) {
         Locale previous = LocaleContextHolder.getLocale();
-        LocaleContextHolder.setLocale(userSettingRepository.findByUserId(recipient.getId())
-                .map(UserSetting::getLanguage).orElse(Language.VI).toLocale());
+        LocaleContextHolder.setLocale((recipient.getLanguage() == null ? Language.VI : recipient.getLanguage()).toLocale());
         try {
             Map<String, String> escaped = new HashMap<>();
             variables.get().forEach((key, value) ->

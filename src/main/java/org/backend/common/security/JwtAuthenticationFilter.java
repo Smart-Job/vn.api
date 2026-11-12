@@ -12,9 +12,7 @@ import org.backend.common.i18n.ErrorMessageLanguage;
 import org.backend.common.i18n.LanguageContextFilter;
 import org.backend.common.response.ApiResponse;
 import org.backend.user.entity.User;
-import org.backend.user.entity.UserSetting;
 import org.backend.user.repository.UserRepository;
-import org.backend.user.repository.UserSettingRepository;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -59,19 +57,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
-    private final UserSettingRepository userSettingRepository;
     private final ObjectMapper objectMapper;
     private final ErrorMessageLanguage errorMessageLanguage;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserRepository userRepository,
-            UserSettingRepository userSettingRepository,
             ObjectMapper objectMapper,
             ErrorMessageLanguage errorMessageLanguage) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
-        this.userSettingRepository = userSettingRepository;
         this.objectMapper = objectMapper;
         this.errorMessageLanguage = errorMessageLanguage;
     }
@@ -108,7 +103,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 throw new UnauthorizedException(ErrorMessage.AUTH_EMAIL_NOT_VERIFIED);
             }
 
-            applyUserSettingLocaleIfHeaderMissing(request, user.getId());
+            applyUserSettingLocaleIfHeaderMissing(request, user);
 
             CurrentUserPrincipal principal = CurrentUserPrincipal.from(user);
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -123,17 +118,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private void applyUserSettingLocaleIfHeaderMissing(HttpServletRequest request, Long userId) {
+    private void applyUserSettingLocaleIfHeaderMissing(HttpServletRequest request, User user) {
         if (StringUtils.hasText(request.getHeader(ACCEPT_LANGUAGE))) {
             return;
         }
 
-        userSettingRepository.findByUserId(userId)
-                .map(UserSetting::getLanguage)
-                .ifPresent(language -> {
-                    request.setAttribute(LanguageContextFilter.REQUEST_LOCALE_ATTRIBUTE, language.toLocale());
-                    LocaleContextHolder.setLocale(language.toLocale());
-                });
+        var language = user.getLanguage() == null ? org.backend.user.enums.Language.VI : user.getLanguage();
+        request.setAttribute(LanguageContextFilter.REQUEST_LOCALE_ATTRIBUTE, language.toLocale());
+        LocaleContextHolder.setLocale(language.toLocale());
     }
 
     private String getToken(HttpServletRequest request) {

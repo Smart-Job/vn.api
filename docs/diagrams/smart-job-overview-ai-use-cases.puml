@@ -1,0 +1,92 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecaseBackgroundColor #E8F1FC
+skinparam usecaseBorderColor #3468A0
+actor "Người tìm việc" as candidate
+actor "Google Identity" as google
+actor "Hệ thống AI" as ai
+actor "Nhà tuyển dụng" as employer
+actor "VNPay" as vnpay
+actor "VideoSDK" as videosdk
+actor "Quản trị viên" as admin
+rectangle "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB" {
+  usecase "Quản trị viên đăng nhập" as admin_login
+  usecase "Quản trị viên đăng xuất" as admin_logout
+  usecase "Quản lý tài khoản quản trị viên" as admin_account
+  usecase "Duyệt công ty và tin đăng" as moderation
+  usecase "Quản lý người dùng" as users
+  usecase "Quản lý gói và giao dịch" as admin_payment
+  usecase "Giải quyết yêu cầu hỗ trợ" as admin_support
+  usecase "Xem thống kê hệ thống" as admin_stats
+  usecase "Người tìm việc đăng ký tài khoản" as candidate_register
+  usecase "Người tìm việc xác minh email" as candidate_verify
+  usecase "Người tìm việc đăng nhập" as candidate_login
+  usecase "Đăng nhập bằng Google" as google_login
+  usecase "Người tìm việc đăng xuất" as candidate_logout
+  usecase "Quản lý tài khoản người tìm việc" as candidate_account
+  usecase "Tìm việc và công ty" as discover
+  usecase "Tư vấn và gợi ý việc bằng AI" as career_ai
+  usecase "Quản lý CV" as cv
+  usecase "Quản lý ứng tuyển" as applications
+  usecase "Người tìm việc tham gia phỏng vấn" as candidate_interview
+  usecase "Người tìm việc trao đổi tuyển dụng" as candidate_chat
+  usecase "Người tìm việc gửi yêu cầu hỗ trợ" as candidate_support
+  usecase "Nhà tuyển dụng đăng ký tài khoản" as employer_register
+  usecase "Nhà tuyển dụng xác minh email" as employer_verify
+  usecase "Nhà tuyển dụng đăng nhập" as employer_login
+  usecase "Nhà tuyển dụng đăng xuất" as employer_logout
+  usecase "Quản lý tài khoản nhà tuyển dụng" as employer_account
+  usecase "Nhà tuyển dụng tham gia phỏng vấn" as employer_interview
+  usecase "Nhà tuyển dụng trao đổi tuyển dụng" as employer_chat
+  usecase "Nhà tuyển dụng gửi yêu cầu hỗ trợ" as employer_support
+  usecase "Quản lý hồ sơ công ty" as company
+  usecase "Quản lý tin tuyển dụng" as posts
+  usecase "Quản lý ứng viên" as candidates
+  usecase "Quản lý phỏng vấn" as employer_interviews
+  usecase "Mua gói dịch vụ và thanh toán" as payment
+  usecase "Xem hiệu quả tuyển dụng" as recruitment_stats
+}
+admin -- admin_login
+candidate -- candidate_login
+google -- google_login
+ai -- career_ai
+candidate_interview -- videosdk
+employer_login -- employer
+employer_interview -- videosdk
+ai -- candidates
+payment -- vnpay
+google_login ..> candidate_login : <<extend>>
+candidate_register ..> candidate_login : <<extend>>
+employer_register ..> employer_login : <<extend>>
+candidate_verify ..> candidate_login : <<extend>>
+employer_verify ..> employer_login : <<extend>>
+candidate_logout ..> candidate_login : <<extend>>
+employer_logout ..> employer_login : <<extend>>
+admin_logout ..> admin_login : <<extend>>
+candidate_account ..> candidate_login : <<extend>>
+employer_account ..> employer_login : <<extend>>
+admin_account ..> admin_login : <<extend>>
+discover ..> candidate_login : <<extend>>
+career_ai ..> candidate_login : <<extend>>
+cv ..> candidate_login : <<extend>>
+applications ..> candidate_login : <<extend>>
+candidate_interview ..> candidate_login : <<extend>>
+employer_interview ..> employer_login : <<extend>>
+candidate_chat ..> candidate_login : <<extend>>
+employer_chat ..> employer_login : <<extend>>
+candidate_support ..> candidate_login : <<extend>>
+employer_support ..> employer_login : <<extend>>
+company ..> employer_login : <<extend>>
+posts ..> employer_login : <<extend>>
+candidates ..> employer_login : <<extend>>
+employer_interviews ..> employer_login : <<extend>>
+payment ..> employer_login : <<extend>>
+recruitment_stats ..> employer_login : <<extend>>
+moderation ..> admin_login : <<extend>>
+users ..> admin_login : <<extend>>
+admin_payment ..> admin_login : <<extend>>
+admin_support ..> admin_login : <<extend>>
+admin_stats ..> admin_login : <<extend>>
+@enduml

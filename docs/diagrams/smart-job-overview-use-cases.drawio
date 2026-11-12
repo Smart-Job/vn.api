@@ -1,0 +1,335 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="smart-job-overview-use-cases" name="HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1675" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="system" value="HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB" style="swimlane;html=1;startSize=42;rounded=1;fillColor=#F7FAFE;strokeColor=#5A708B;fontSize=19;fontStyle=1;container=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="230" y="35" width="1400" height="1555" as="geometry" />
+        </mxCell>
+        <mxCell id="google" value="Google Identity" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="60" y="380" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ai" value="Hệ thống AI" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="60" y="560" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="candidate" value="Người tìm việc" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="60" y="900" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="employer" value="Nhà tuyển dụng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="1790" y="460" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="vnpay" value="VNPay" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="1790" y="650" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="videosdk" value="VideoSDK" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="1790" y="1240" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="Quản trị viên" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=17;strokeColor=#314C6B;" vertex="1" parent="1">
+          <mxGeometry x="1790" y="1050" width="70" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="register_account" value="Đăng ký tài khoản" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="85" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_register_account" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="register_account">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_register_account" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="register_account">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="login" value="Đăng nhập" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="155" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_login" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_login" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_login" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="verify_email" value="Xác minh email" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="225" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_verify_email" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="verify_email">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_verify_email" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="verify_email">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="logout" value="Đăng xuất" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="295" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_logout" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="logout">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_logout" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="logout">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_logout" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="logout">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="change_password" value="Đổi mật khẩu" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="365" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_change_password" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="change_password">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_change_password" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="change_password">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_change_password" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="change_password">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="google_login" value="Đăng nhập bằng Google" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="435" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_google_login" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="google_login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_google_google_login" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="google" target="google_login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="discover_jobs" value="Tìm việc và công ty" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="505" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_discover_jobs" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="discover_jobs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ai_assistant" value="Tư vấn việc làm bằng AI" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="575" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_ai_assistant" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="ai_assistant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_ai_ai_assistant" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="ai" target="ai_assistant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_cv" value="Quản lý CV" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="645" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_manage_cv" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="manage_cv">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_account" value="Quản lý thông tin tài khoản" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="715" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_manage_account" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="manage_account">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_manage_account" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="manage_account">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_manage_account" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="manage_account">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="job_recommendations" value="Nhận gợi ý việc theo CV" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="785" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_job_recommendations" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="job_recommendations">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_ai_job_recommendations" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="ai" target="job_recommendations">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="apply" value="Ứng tuyển" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="855" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_apply" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="apply">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="check_eligibility" value="Kiểm tra điều kiện ứng tuyển" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="925" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="select_cv" value="Chọn CV ứng tuyển" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="995" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="track_application" value="Theo dõi / rút đơn ứng tuyển" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1065" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_track_application" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="track_application">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="respond_interview" value="Xác nhận / đổi lịch phỏng vấn" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1135" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_respond_interview" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="respond_interview">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="join_online_interview" value="Tham gia phỏng vấn trực tuyến" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1205" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_join_online_interview" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="join_online_interview">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_join_online_interview" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="join_online_interview">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_videosdk_join_online_interview" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="videosdk" target="join_online_interview">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="respond_offer" value="Phản hồi đề nghị tuyển dụng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1275" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_respond_offer" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="respond_offer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="recruitment_chat" value="Trao đổi tuyển dụng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1345" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_recruitment_chat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="recruitment_chat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_recruitment_chat" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="recruitment_chat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="notifications" value="Xem thông báo" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1415" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_notifications" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="notifications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_notifications" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="notifications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="request_support" value="Yêu cầu hỗ trợ" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="265" y="1485" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_candidate_request_support" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="candidate" target="request_support">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_request_support" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="request_support">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_company" value="Quản lý hồ sơ công ty" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="85" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_manage_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="manage_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="company_verification" value="Gửi hồ sơ xác minh công ty" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="155" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_company_verification" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="company_verification">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_posts" value="Quản lý tin tuyển dụng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="225" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_manage_posts" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="manage_posts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="feature_post" value="Làm nổi bật tin tuyển dụng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="295" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_feature_post" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="feature_post">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="buy_vip" value="Mua gói VIP / thanh toán" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="365" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_buy_vip" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="buy_vip">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_vnpay_buy_vip" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="vnpay" target="buy_vip">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="quote_plan" value="Tính báo giá gói" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="435" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="review_candidates" value="Xem CV ứng viên" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="505" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_review_candidates" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="review_candidates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ai_assessment" value="Xem kết quả đánh giá AI" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="575" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_ai_assessment" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="ai_assessment">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="association_ai_ai_assessment" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="ai" target="ai_assessment">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="process_applications" value="Xử lý đơn và gửi đề nghị" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="645" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_process_applications" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="process_applications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_interviews" value="Lên lịch và đánh giá phỏng vấn" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="715" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_manage_interviews" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="manage_interviews">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="employer_dashboard" value="Xem hiệu quả tuyển dụng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="785" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_employer_employer_dashboard" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="employer" target="employer_dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="moderate" value="Duyệt công ty và tin đăng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="855" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_moderate" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="moderate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_users" value="Quản lý người dùng" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="925" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_manage_users" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="manage_users">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_catalog" value="Quản lý danh mục và mẫu CV" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="995" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_manage_catalog" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="manage_catalog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="manage_payments" value="Quản lý gói và giao dịch" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="1065" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_manage_payments" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="manage_payments">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="admin_support" value="Giải quyết yêu cầu hỗ trợ" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="1135" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_admin_support" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="admin_support">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="admin_dashboard" value="Xem thống kê hệ thống" style="ellipse;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=15;fillColor=#E8F1FC;strokeColor=#3468A0;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="1205" width="575" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="association_admin_admin_dashboard" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#526B86;strokeWidth=1.4;" edge="1" parent="1" source="admin" target="admin_dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_0" value="&lt;&lt;extend&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="google_login" target="login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_1" value="&lt;&lt;include&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="apply" target="check_eligibility">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_2" value="&lt;&lt;include&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="apply" target="select_cv">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_3" value="&lt;&lt;extend&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="company_verification" target="manage_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_4" value="&lt;&lt;extend&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="feature_post" target="manage_posts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_5" value="&lt;&lt;include&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="buy_vip" target="quote_plan">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="relation_6" value="&lt;&lt;extend&gt;&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#6C7480;fontSize=13;" edge="1" parent="1" source="ai_assessment" target="review_candidates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

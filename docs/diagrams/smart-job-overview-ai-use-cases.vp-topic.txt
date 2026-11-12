@@ -1,0 +1,97 @@
+Vẽ một UML use case diagram tổng quan cho hệ thống "HỆ THỐNG TUYỂN DỤNG THÔNG MINH SMART JOB".
+Chỉ dùng đúng 7 actor và 35 use case dưới đây; giữ nguyên nhãn tiếng Việt và mỗi actor xuất hiện đúng một lần.
+Tên actor chỉ gồm đúng phần chữ trong danh sách, không có hậu tố trong ngoặc.
+Các actor: Người tìm việc; Google Identity; Hệ thống AI; Nhà tuyển dụng; VNPay; VideoSDK; Quản trị viên.
+Các use case:
+- Quản trị viên đăng nhập.
+- Quản trị viên đăng xuất.
+- Quản lý tài khoản quản trị viên.
+- Duyệt công ty và tin đăng.
+- Quản lý người dùng.
+- Quản lý gói và giao dịch.
+- Giải quyết yêu cầu hỗ trợ.
+- Xem thống kê hệ thống.
+- Người tìm việc đăng ký tài khoản.
+- Người tìm việc xác minh email.
+- Người tìm việc đăng nhập.
+- Đăng nhập bằng Google.
+- Người tìm việc đăng xuất.
+- Quản lý tài khoản người tìm việc.
+- Tìm việc và công ty.
+- Tư vấn và gợi ý việc bằng AI.
+- Quản lý CV.
+- Quản lý ứng tuyển.
+- Người tìm việc tham gia phỏng vấn.
+- Người tìm việc trao đổi tuyển dụng.
+- Người tìm việc gửi yêu cầu hỗ trợ.
+- Nhà tuyển dụng đăng ký tài khoản.
+- Nhà tuyển dụng xác minh email.
+- Nhà tuyển dụng đăng nhập.
+- Nhà tuyển dụng đăng xuất.
+- Quản lý tài khoản nhà tuyển dụng.
+- Nhà tuyển dụng tham gia phỏng vấn.
+- Nhà tuyển dụng trao đổi tuyển dụng.
+- Nhà tuyển dụng gửi yêu cầu hỗ trợ.
+- Quản lý hồ sơ công ty.
+- Quản lý tin tuyển dụng.
+- Quản lý ứng viên.
+- Quản lý phỏng vấn.
+- Mua gói dịch vụ và thanh toán.
+- Xem hiệu quả tuyển dụng.
+Liên kết actor với use case:
+- Người tìm việc: Người tìm việc đăng nhập.
+- Google Identity: Đăng nhập bằng Google.
+- Hệ thống AI: Tư vấn và gợi ý việc bằng AI; Quản lý ứng viên.
+- Nhà tuyển dụng: Nhà tuyển dụng đăng nhập.
+- VNPay: Mua gói dịch vụ và thanh toán.
+- VideoSDK: Người tìm việc tham gia phỏng vấn; Nhà tuyển dụng tham gia phỏng vấn.
+- Quản trị viên: Quản trị viên đăng nhập.
+Quan hệ UML giữa các use case:
+- Đăng nhập bằng Google Extend Người tìm việc đăng nhập.
+- Người tìm việc đăng ký tài khoản Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng đăng ký tài khoản Extend Nhà tuyển dụng đăng nhập.
+- Người tìm việc xác minh email Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng xác minh email Extend Nhà tuyển dụng đăng nhập.
+- Người tìm việc đăng xuất Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng đăng xuất Extend Nhà tuyển dụng đăng nhập.
+- Quản trị viên đăng xuất Extend Quản trị viên đăng nhập.
+- Quản lý tài khoản người tìm việc Extend Người tìm việc đăng nhập.
+- Quản lý tài khoản nhà tuyển dụng Extend Nhà tuyển dụng đăng nhập.
+- Quản lý tài khoản quản trị viên Extend Quản trị viên đăng nhập.
+- Tìm việc và công ty Extend Người tìm việc đăng nhập.
+- Tư vấn và gợi ý việc bằng AI Extend Người tìm việc đăng nhập.
+- Quản lý CV Extend Người tìm việc đăng nhập.
+- Quản lý ứng tuyển Extend Người tìm việc đăng nhập.
+- Người tìm việc tham gia phỏng vấn Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng tham gia phỏng vấn Extend Nhà tuyển dụng đăng nhập.
+- Người tìm việc trao đổi tuyển dụng Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng trao đổi tuyển dụng Extend Nhà tuyển dụng đăng nhập.
+- Người tìm việc gửi yêu cầu hỗ trợ Extend Người tìm việc đăng nhập.
+- Nhà tuyển dụng gửi yêu cầu hỗ trợ Extend Nhà tuyển dụng đăng nhập.
+- Quản lý hồ sơ công ty Extend Nhà tuyển dụng đăng nhập.
+- Quản lý tin tuyển dụng Extend Nhà tuyển dụng đăng nhập.
+- Quản lý ứng viên Extend Nhà tuyển dụng đăng nhập.
+- Quản lý phỏng vấn Extend Nhà tuyển dụng đăng nhập.
+- Mua gói dịch vụ và thanh toán Extend Nhà tuyển dụng đăng nhập.
+- Xem hiệu quả tuyển dụng Extend Nhà tuyển dụng đăng nhập.
+- Duyệt công ty và tin đăng Extend Quản trị viên đăng nhập.
+- Quản lý người dùng Extend Quản trị viên đăng nhập.
+- Quản lý gói và giao dịch Extend Quản trị viên đăng nhập.
+- Giải quyết yêu cầu hỗ trợ Extend Quản trị viên đăng nhập.
+- Xem thống kê hệ thống Extend Quản trị viên đăng nhập.
+Chỉ vẽ các quan hệ Extend được liệt kê; không tạo quan hệ Include nào. Dùng connector UML Extend gốc của Visual Paradigm và để trống trường Name.
+Mỗi quan hệ chỉ có một nhãn stereotype do Visual Paradigm tự hiển thị; không thêm nhãn văn bản thứ hai.
+Bố cục phải giống sơ đồ tham khảo: MỘT khung hệ thống màu xanh, các actor ở ngoài hai bên, các oval nằm rải theo nhiều hàng bên trong. Không tạo khung lồng, package, swimlane, note hoặc vùng màu thứ hai.
+Vẽ ba oval Đăng nhập LỚN như mẫu, mỗi oval có tiêu đề và phần 'extension points' NẰM BÊN TRONG oval. Không biến phần extension points thành khung chữ nhật hay oval riêng.
+Oval Quản trị viên đăng nhập ở trên trái; extension points: Tài khoản; Kiểm duyệt; Người dùng; Gói và giao dịch; Hỗ trợ; Thống kê.
+Oval Người tìm việc đăng nhập ở giữa trái; extension points: Đăng ký và xác minh; Tìm việc; CV; Ứng tuyển; Phỏng vấn; Trao đổi; Hỗ trợ.
+Oval Nhà tuyển dụng đăng nhập ở giữa phải; extension points: Đăng ký và xác minh; Công ty; Tin tuyển dụng; Ứng viên; Phỏng vấn; Gói dịch vụ; Thống kê.
+Mỗi actor người có ĐÚNG MỘT đường Association nét liền: Người tìm việc tới Người tìm việc đăng nhập; Nhà tuyển dụng tới Nhà tuyển dụng đăng nhập; Quản trị viên tới Quản trị viên đăng nhập. Không thêm Association nào khác từ ba actor này.
+Đặt các oval chức năng NHỎ xung quanh oval đăng nhập của vai trò, phân thành ít nhất bốn hàng. Không xếp toàn bộ use case trên một hàng ngang dài.
+Mỗi oval chức năng nhỏ nối bằng đúng một đường Extend nét đứt hướng VÀO oval đăng nhập của vai trò; không nối thẳng tới actor người. Các tên chức năng trong extension points chỉ là tên điểm mở rộng, không phải các use case bị nhân bản.
+Đăng nhập bằng Google ở cạnh Người tìm việc đăng nhập; Google Identity nối tới oval Đăng nhập bằng Google; oval này Extend về Người tìm việc đăng nhập.
+Đặt Quản trị viên bên trái phía trên, Người tìm việc bên trái chính giữa, Nhà tuyển dụng bên phải chính giữa. Đặt các actor hệ thống gần chức năng mà họ tham gia.
+Chiều rộng khung hệ thống khoảng gấp đôi chiều cao; chia các oval thành nhiều hàng để sơ đồ gọn. Đường nối ngắn, gấp khúc vuông góc, hạn chế giao cắt.
+Không thêm actor cha, quan hệ kế thừa, oval nhập email hay nhập mật khẩu.
+Đặt các actor hệ thống ở ngoài gần oval liên quan. Ưu tiên đường nối ngắn, gấp khúc vuông góc và hạn chế giao cắt.
+Không thêm bất kỳ hình, đường nối hoặc nhãn nào ngoài danh sách trên.
