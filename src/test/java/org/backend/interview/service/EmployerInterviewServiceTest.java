@@ -15,6 +15,7 @@ import org.backend.common.exception.ServiceUnavailableException;
 import org.backend.interview.config.InterviewProperties;
 import org.backend.interview.config.VideoSdkProperties;
 import org.backend.interview.dto.request.InterviewRequest;
+import org.backend.interview.dto.request.CancelInterviewRequest;
 import org.backend.interview.dto.request.InterviewFilterRequest;
 import org.backend.interview.dto.request.InterviewFeedbackRequest;
 import org.backend.interview.dto.response.InterviewFeedbackResponse;
@@ -241,6 +242,43 @@ class EmployerInterviewServiceTest {
         ArgumentCaptor<InterviewEvent> event = ArgumentCaptor.forClass(InterviewEvent.class);
         verify(publisher).publishEvent(event.capture());
         assertEquals(InterviewAction.UPDATED, event.getValue().action());
+    }
+
+    @Test
+    void cancellingLastUncompletedInterviewReturnsApplicationToReviewing() {
+        Interview interview = InterviewFixtures.interview(InterviewStatus.SCHEDULED, InterviewType.ONSITE,
+                Instant.now().plus(2, ChronoUnit.DAYS));
+        when(interviews.findByIdAndEmployer_Id(31L, 4L)).thenReturn(Optional.of(interview));
+
+        service.cancel(31L, new CancelInterviewRequest("Change of plans"));
+
+        assertEquals(InterviewStatus.CANCELLED, interview.getStatus());
+        verify(statusService).change(interview.getApplication(), ApplicationStatus.REVIEWING,
+                ApplicationActorType.EMPLOYER, EMPLOYER, null, null, false, false);
+    }
+
+    @Test
+    void cancellingInterviewKeepsStageWhenAnotherInterviewRemainsOpen() {
+        Interview interview = InterviewFixtures.interview(InterviewStatus.SCHEDULED, InterviewType.ONSITE,
+                Instant.now().plus(2, ChronoUnit.DAYS));
+        when(interviews.findByIdAndEmployer_Id(31L, 4L)).thenReturn(Optional.of(interview));
+        when(interviews.existsOpenByApplicationId(15L)).thenReturn(true);
+
+        service.cancel(31L, new CancelInterviewRequest("Change of plans"));
+
+        verify(statusService, never()).change(any(), any(), any(), any(), any(), any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    void cancellingInterviewKeepsStageAfterEarlierCompletedInterview() {
+        Interview interview = InterviewFixtures.interview(InterviewStatus.SCHEDULED, InterviewType.ONSITE,
+                Instant.now().plus(2, ChronoUnit.DAYS));
+        when(interviews.findByIdAndEmployer_Id(31L, 4L)).thenReturn(Optional.of(interview));
+        when(interviews.countByApplication_IdAndStatus(15L, InterviewStatus.COMPLETED)).thenReturn(1L);
+
+        service.cancel(31L, new CancelInterviewRequest("Change of plans"));
+
+        verify(statusService, never()).change(any(), any(), any(), any(), any(), any(), anyBoolean(), anyBoolean());
     }
 
     @Test

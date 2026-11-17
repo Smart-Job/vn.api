@@ -56,10 +56,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         Map<String, Integer> fieldOrder = getFieldOrder(exception.getBindingResult().getTarget());
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .min(Comparator.comparingInt(error -> fieldOrder.getOrDefault(error.getField(), Integer.MAX_VALUE)))
-                .map(error -> errorMessageLanguage.get(error.getDefaultMessage()))
+                .map(error -> validationMessage(error.getDefaultMessage(), error.getCode()))
                 .orElseGet(() -> exception.getBindingResult().getGlobalErrors().stream()
                         .findFirst()
-                        .map(error -> errorMessageLanguage.get(error.getDefaultMessage()))
+                        .map(error -> validationMessage(error.getDefaultMessage(), error.getCode()))
                         .orElse(errorMessageLanguage.get(ErrorMessage.COMMON_VALIDATION_FAILED.getMessage())));
 
         return buildErrorResponse(message, HttpStatus.BAD_REQUEST, ErrorMessage.COMMON_VALIDATION_FAILED);
@@ -70,7 +70,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String message = exception.getConstraintViolations()
                 .stream()
                 .findFirst()
-                .map(violation -> errorMessageLanguage.get(violation.getMessage()))
+                .map(violation -> validationMessage(violation.getMessage(),
+                        violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName()))
                 .orElse(errorMessageLanguage.get(ErrorMessage.COMMON_VALIDATION_FAILED.getMessage()));
 
         return buildErrorResponse(message, HttpStatus.BAD_REQUEST, ErrorMessage.COMMON_VALIDATION_FAILED);
@@ -203,6 +204,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return exception.getMessage();
         }
         return errorMessageLanguage.get(exception.getErrorMessage().getMessage(), exception.getArgs());
+    }
+
+    private String validationMessage(String message, String constraint) {
+        if (message != null) {
+            String translated = errorMessageLanguage.get(message);
+            if (translated != null && !message.equals(translated)) return translated;
+        }
+        ErrorMessage fallback = switch (constraint == null ? "" : constraint) {
+            case "NotBlank", "NotEmpty", "NotNull" -> ErrorMessage.COMMON_REQUIRED_PARAMETER_MISSING;
+            case "Email", "Pattern" -> ErrorMessage.COMMON_INVALID_FORMAT;
+            default -> ErrorMessage.COMMON_VALIDATION_FAILED;
+        };
+        return errorMessageLanguage.get(fallback.getMessage());
     }
 
     private ResponseEntity<Object> buildErrorResponse(String message, HttpStatus status, ErrorMessage code) {

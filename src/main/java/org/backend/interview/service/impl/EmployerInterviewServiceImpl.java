@@ -184,6 +184,14 @@ public class EmployerInterviewServiceImpl implements EmployerInterviewService {
         interview.setCancelReason(request.getReason().trim());
         List<String> rooms = InterviewSupport.openRoom(interview);
         interview = interviewRepository.saveAndFlush(interview);
+        Application application = interview.getApplication();
+        if (application.getStatus() == ApplicationStatus.INTERVIEW
+                && !interviewRepository.existsOpenByApplicationId(application.getId())
+                && interviewRepository.countByApplication_IdAndStatus(
+                        application.getId(), InterviewStatus.COMPLETED) == 0) {
+            applicationStatusService.change(application, ApplicationStatus.REVIEWING,
+                    ApplicationActorType.EMPLOYER, interview.getEmployer(), null, null, false, false);
+        }
         callMinuteBillingService.markEnded(interview.getId());
         support.publish(interview, InterviewAction.CANCELLED, rooms);
         return detail(interview);
