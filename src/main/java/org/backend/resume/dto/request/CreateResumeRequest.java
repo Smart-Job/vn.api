@@ -13,7 +13,7 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class CreateResumeRequest {
 
-    @NotBlank
+    @NotBlank(message = "RESUME_VALID_TITLE_REQUIRED")
     @Size(max = 150)
     private String title;
 

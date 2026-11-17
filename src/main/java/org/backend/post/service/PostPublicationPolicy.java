@@ -32,7 +32,8 @@ public class PostPublicationPolicy {
         jdbc.queryForObject("SELECT id FROM employer_posts WHERE id=? AND NOT is_deleted FOR UPDATE",Long.class,id);
         var post=posts.findForUpdate(id).orElseThrow(()->new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
         entities.refresh(post);
-        if(post.getSalary()!=null)entities.refresh(post.getSalary(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        // Salary is @Embedded in EmployerPost, so refreshing the locked post already reloads it.
+        // EntityManager.refresh only accepts entities; refreshing salary throws IllegalArgumentException.
         if(post.getLocation()!=null)entities.refresh(post.getLocation(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         entities.refresh(post);
         return post;

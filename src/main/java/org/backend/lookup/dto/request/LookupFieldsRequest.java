@@ -6,7 +6,7 @@ import lombok.Setter;
 
 @Getter @Setter
 public class LookupFieldsRequest {
-    @NotBlank @Size(max = 100) private String name;
+    @NotBlank(message = "LOOKUP_VALID_NAME_REQUIRED") @Size(max = 100) private String name;
     @Size(max = 100) private String nameEn;
     @Size(max = 255) private String description;
     @Size(max = 255) private String descriptionEn;
