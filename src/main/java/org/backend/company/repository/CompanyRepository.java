@@ -9,9 +9,30 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface CompanyRepository extends JpaRepository<Company, Long>, JpaSpecificationExecutor<Company> {
+
+    interface PublicCard {
+        Long getId();
+        String getName();
+        String getTradeName();
+        String getLogoUrl();
+        Long getProvinceCode();
+        String getProvinceName();
+    }
+
+    @Query("""
+            select c.id as id, c.name as name, c.tradeName as tradeName, c.logoUrl as logoUrl,
+                   province.code as provinceCode, province.name as provinceName
+            from Company c
+            left join c.address address
+            left join address.province province
+            where c.id in :ids
+            """)
+    List<PublicCard> findPublicCardsByIds(@Param("ids") Collection<Long> ids);
 
     interface AdminOwnerSummary {
         Long getOwnerId(); Long getCompanyId(); String getCompanyName();

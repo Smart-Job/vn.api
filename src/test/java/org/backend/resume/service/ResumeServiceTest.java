@@ -118,7 +118,9 @@ class ResumeServiceTest {
         assertEquals(ResumeSource.BUILDER, response.getResumeSource());
         assertEquals(80L, response.getAvatarFileId());
         assertEquals(80L, response.getVersion().getProfile().getAvatarFileId());
-        verify(children).saveAll(eq(9L), same(request));
+        verify(children).saveAll(eq(9L), argThat(data ->
+                data.getSkills().size() == 1 && "Java".equals(data.getSkills().getFirst().getName())
+                        && "ACTIVITY".equals(data.getSectionItems().getFirst().getSectionCode())));
         verify(resumes, never()).save(any());
     }
 
@@ -151,7 +153,7 @@ class ResumeServiceTest {
                 null, null, null, null, null, null);
 
         assertThrows(BadRequestException.class, () -> service.update(9L, request));
-        verify(children, never()).saveAll(any(), any(UpdateResumeRequest.class));
+        verify(children, never()).saveAll(any(), any(ResumeChildrenDto.class));
     }
 
     @Test
@@ -272,7 +274,9 @@ class ResumeServiceTest {
         assertNull(response.getSourceFile());
         assertEquals(80L, response.getAvatarFileId());
         assertEquals("Portfolio", response.getVersion().getLinks().getFirst().getLabel());
-        verify(children).saveAll(10L, data);
+        verify(children).saveAll(eq(10L), argThat(copy -> copy != data
+                && copy.getLinks().getFirst().getId() == null
+                && "Portfolio".equals(copy.getLinks().getFirst().getLabel())));
     }
 
     @Test

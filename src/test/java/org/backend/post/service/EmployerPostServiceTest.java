@@ -84,7 +84,7 @@ class EmployerPostServiceTest {
         service = new EmployerPostServiceImpl(publication, posts, companies, users, mock(LookupValueRepository.class),
                 mock(LookupService.class), new AddressServiceImpl(addressRepository, provinces, wards),
                 applications, publishing, mock(org.backend.payment.service.PostStatsService.class),
-                new org.backend.payment.config.PaymentProperties(), mock(org.backend.lookup.service.JobCategoryCatalog.class),
+                mock(org.backend.lookup.service.JobCategoryCatalog.class),
                 similarPosts, rounds, events);
 
         companyAddress = address(1L, "Số 1 Láng Hạ", LANG_HA);

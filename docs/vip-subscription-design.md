@@ -97,7 +97,7 @@ Giữ nguyên contract POST/PUT/PATCH tin như đã làm. Bỏ `postPackageCode`
 ### 3.4 Đẩy nổi bật
 
 - `POST /employer/posts/{id}/feature` (không body): tốn **1 lượt nổi bật**, tin nổi bật **7 ngày** (`featuredDays` của gói), không vượt thời hạn hiển thị của tin.
-- Khối "Việc làm nổi bật", nhãn "Nổi bật", xoay vòng theo giờ, thống kê hiệu quả: **giữ nguyên** như đã làm.
+- Khối "Việc làm nổi bật", nhãn "Nổi bật", thống kê hiệu quả: **giữ nguyên** như đã làm.
 
 ### 3.5 Phỏng vấn online
 

@@ -33,7 +33,7 @@ class MatchJobsForResumeToolTest {
     @Test
     void usesAttachedResumeNotModelArgs() {
         HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).title("Java").build(),
-                false, false, 82, List.of("Java"));
+                false, 82, List.of("Java"));
         when(homeService.getFeaturedJobs(10, 3L)).thenReturn(new HomeFeaturedJobsResponse(true, 3L, "CV", List.of(card)));
 
         @SuppressWarnings("unchecked")
@@ -45,7 +45,7 @@ class MatchJobsForResumeToolTest {
 
     @Test
     void generalListIsNotPresentedAsMatches() {
-        HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).build(), true, false, null,
+        HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).build(), true, null,
                 List.of());
         when(homeService.getFeaturedJobs(10, 3L)).thenReturn(new HomeFeaturedJobsResponse(false, null, null, List.of(card)));
 

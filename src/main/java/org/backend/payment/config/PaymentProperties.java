@@ -68,7 +68,6 @@ public class PaymentProperties {
     public static class Featured {
         private int searchSlots = 3;
         private int homeSlots = 8;
-        private int candidateLimit = 200;
     }
 
     @Getter

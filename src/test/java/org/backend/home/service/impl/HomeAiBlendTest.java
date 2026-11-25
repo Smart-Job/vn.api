@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HomeAiBlendTest {
 
     private static final HomeServiceImpl.ScoredJob JOB = new HomeServiceImpl.ScoredJob(
-            EmployerPostResponse.builder().id(8L).build(), new RankedPost(8L, true, false),
+            EmployerPostResponse.builder().id(8L).build(), new RankedPost(8L, true),
             new JobMatchScorer.Result(50, List.of("Java", "Docker")));
 
     @Test

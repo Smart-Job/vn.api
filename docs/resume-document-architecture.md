@@ -18,9 +18,9 @@ HTML template/CV cần một root `.cv-page`, thuộc tính `data-cv-format`, ma
 
 ## Dữ liệu một CV
 
-Bảng `resumes` giữ tên CV, CV chính, template revision, HTML và thông tin profile. Các bảng con (khóa `resume_id`) giữ liên kết, kinh nghiệm, học vấn, nhóm kỹ năng/kỹ năng, dự án, chứng chỉ, ngoại ngữ và `sectionItems`. Thứ tự trong mảng request là thứ tự hiển thị; BE ghi chỉ số nội bộ khi lưu và trả các mảng theo đúng thứ tự đó. DTO của từng dòng không có `displayOrder`. Định dạng ngày từng phần (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) lưu bằng cặp ngày/độ chính xác trong DB; response trả lại chuỗi ban đầu.
+Bảng `resumes` giữ tên CV, CV chính, template revision, HTML, thông tin profile và `content_json` (JSONB). `content_json` giữ các mảng liên kết, kinh nghiệm, học vấn, kỹ năng, dự án, chứng chỉ, ngoại ngữ và `sectionItems`. Thứ tự mảng là thứ tự hiển thị và được giữ nguyên khi lưu/đọc; DTO từng dòng không có `displayOrder`. Ngày từng phần (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) được chuẩn hóa rồi lưu dưới dạng chuỗi trong JSONB, response trả lại cùng độ chính xác.
 
-Request lưu CV dùng `UpdateResumeRequest` và các DTO typed riêng trong `org.backend.resume.dto`, không dùng `Map<String, Object>` ở API/service. Response dùng `ResumeDetailResponse`, `ResumeContentResponse`, `ResumeSummaryResponse`. Snapshot trong đơn ứng tuyển dùng `ResumeSnapshot`; vì JSON đã lưu không được sửa lại, class này chỉ được **thêm** trường, không đổi tên hay bỏ trường. `ResumeChildStore` có câu SQL tường minh cho từng bảng và trả DTO typed. HTML và rich text được lưu nguyên chuỗi; các trường văn bản ngắn vẫn được kiểm tra độ dài và định dạng.
+Request lưu CV dùng `UpdateResumeRequest` và các DTO typed riêng trong `org.backend.resume.dto`, không dùng `Map<String, Object>` ở API/service. Response dùng `ResumeDetailResponse`, `ResumeContentResponse`, `ResumeSummaryResponse`. Snapshot trong đơn ứng tuyển dùng `ResumeSnapshot`; vì JSON đã lưu không được sửa lại, class này chỉ được **thêm** trường, không đổi tên hay bỏ trường. `ResumeChildrenNormalizer` kiểm tra và chuẩn hóa dữ liệu dòng con; `ResumeChildStore` cấp ID và đọc/ghi `content_json`. Mỗi lần lưu, ID của các dòng con được cấp mới. HTML và rich text được lưu nguyên chuỗi; các trường văn bản ngắn vẫn được kiểm tra độ dài và định dạng.
 
 Ví dụ request rút gọn:
 
@@ -46,7 +46,7 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 
 1. Admin publish template. BE kiểm tra cấu trúc tối thiểu, mã đầu mục thuộc enum và thumbnail; lưu nguyên `templateHtml`.
 2. Ứng viên tạo CV với revision đang publish. BE tạo CV có `html = null`, profile mặc định từ tài khoản và trả `templateHtml` để FE mở editor.
-3. FE lưu `html` cùng profile và danh sách dữ liệu. BE kiểm tra quyền sở hữu, template revision, marker đầu mục, giới hạn dữ liệu và avatar; ghi đè nội dung, xóa rồi tạo lại các dòng con trong một transaction.
+3. FE lưu `html` cùng profile và danh sách dữ liệu. BE kiểm tra quyền sở hữu, template revision, marker đầu mục, giới hạn dữ liệu và avatar; chuẩn hóa dữ liệu rồi ghi đè `content_json` trong một transaction.
 4. Khi mở CV `BUILDER`, FE dùng HTML của CV làm bố cục và dữ liệu theo trường làm nội dung chuẩn. Với CV builder chưa lưu lần nào, FE dùng `templateHtml`. Với CV `UPLOADED`, FE mở `sourceFile` và không mở editor.
 5. Nhân bản tạo CV khác bằng cách sao chép HTML, profile và các dòng dữ liệu của CV hiện tại.
 6. Khi ứng tuyển, đơn lưu `resume_snapshot`; HR xem đúng nội dung đã nộp kể cả khi CV gốc bị sửa hoặc xóa.
@@ -83,3 +83,5 @@ FE dựng HTML và dữ liệu theo trường từ cùng một state. BE không 
 `0019`–`0022` đã tạo cấu trúc CV ban đầu. `0023-resume-section-codes` chép mã từ `resume_sections` sang `resume_section_items.section_code` và cho phép version mới không ghi `section_definitions_json`. Bảng/column đầu mục động cũ được giữ để không xóa dữ liệu đã có; code mới không còn entity hay API admin cho chúng. Chỉ dọn schema cũ sau khi xác nhận không còn dữ liệu cần giữ.
 
 `0028-remove-resume-versions` bỏ bảng `resume_versions`: nội dung version hiện tại được chuyển lên `resumes`, các bảng con đổi khóa sang `resume_id` (giữ nguyên `id` dòng), mỗi đơn ứng tuyển được chụp snapshot JSON từ đúng version nó đang trỏ tới. Các version cũ không thuộc đơn nào bị xóa. Changeset không có rollback; cần backup trước khi chạy. `0029-remove-resume-version-no` bỏ bộ đếm `resumes.version_no`, `applications.resume_version_no` và khóa `versionNo` trong snapshot.
+
+`0052-resume-content-company-images-json` chuyển các dòng con CV từ bảng riêng sang `resumes.content_json`, giữ ID hiện có trong lúc migrate rồi xóa các bảng con. Dữ liệu lưu sau migration dùng sequence `resume_child_item_id_seq` để cấp ID mới cho các dòng con.

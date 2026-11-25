@@ -33,7 +33,7 @@ public class PublicCompanyController {
         return ResponseEntity.ok(ApiResponse.success(publicCompanyService.featured(limit), "PUBLIC_COMPANY_LIST_SUCCESS"));
     }
 
-    @Operation(summary = "Search companies", description = "Verified companies matching registered or trade name, ordered by current plan priority then open job count. Default page 0, size 20, maximum size 100.")
+    @Operation(summary = "Search companies", description = "Verified companies matching registered or trade name, ordered by name. Default page 0, size 20, maximum size 100.")
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<Page<PublicCompanyCardResponse>>> search(
             @RequestParam(required = false) String keyword,

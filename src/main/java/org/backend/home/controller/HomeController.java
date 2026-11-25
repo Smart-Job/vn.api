@@ -37,7 +37,7 @@ public class HomeController {
     }
 
     @Operation(summary = "Get featured jobs",
-            description = "Featured/urgent/newest open jobs. A signed-in job seeker with a CV gets the jobs that fit "
+            description = "Featured/newest open jobs. A signed-in job seeker with a CV gets the jobs that fit "
                     + "that CV (minus ones already applied to), highest match score first. resumeId picks the CV "
                     + "(default: primary, else latest). By default Gemini also reads the full CV and posts and scores "
                     + "them (slower on first call, cached afterwards); ai=false skips it for the rule ranking only. "

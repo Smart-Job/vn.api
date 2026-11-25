@@ -13,17 +13,35 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface CompanySubscriptionRepository extends JpaRepository<CompanySubscription, Long>,
         JpaSpecificationExecutor<CompanySubscription> {
 
+    interface CurrentPlan {
+        Long getCompanyId();
+        String getPlanCode();
+        String getPlanName();
+        String getBadgeLabel();
+        Integer getListingPriority();
+    }
+
     interface PlanCompanies {
         String getPlanCode(); Long getCompanies();
     }
 
     Optional<CompanySubscription> findFirstByCompanyIdAndStatus(Long companyId, SubscriptionStatus status);
+
+    @Query("""
+            select s.companyId as companyId, s.planCode as planCode, s.planName as planName,
+                   s.badgeLabel as badgeLabel, s.listingPriority as listingPriority
+            from CompanySubscription s
+            where s.companyId in :ids and s.status = org.backend.payment.enums.SubscriptionStatus.ACTIVE
+              and s.startsAt <= :now and s.endsAt > :now
+            """)
+    List<CurrentPlan> findCurrentByCompanyIds(@Param("ids") Collection<Long> ids, @Param("now") Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from CompanySubscription s where s.companyId = :companyId and s.status = org.backend.payment.enums.SubscriptionStatus.ACTIVE")

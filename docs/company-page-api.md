@@ -46,7 +46,7 @@ Danh sách thẻ công ty nổi bật trên Home. `limit` mặc định 8, tối
 
 ## `GET /companies/search?keyword=flex&page=0&size=20`
 
-Tìm theo tên đăng ký (`name`) hoặc tên thương mại (`tradeName`), không phân biệt hoa thường. Bỏ trống `keyword` để xem mọi công ty công khai. `%`, `_` và `\` được hiểu là ký tự thường trong từ khóa. Công ty không có tin đang mở vẫn xuất hiện với `openPostCount = 0`. Thứ tự giống API featured. `page` mặc định 0, `size` mặc định 20, tối đa 100. Response là `Page` (`content`, `totalElements`, `totalPages`, `number`, `size`).
+Tìm theo tên đăng ký (`name`) hoặc tên thương mại (`tradeName`), không phân biệt hoa thường. Bỏ trống `keyword` để xem mọi công ty công khai. `%`, `_` và `\` được hiểu là ký tự thường trong từ khóa. Công ty không có tin đang mở vẫn xuất hiện với `openPostCount = 0`. Sắp xếp theo tên công ty, rồi ID. `page` mặc định 0, `size` mặc định 20, tối đa 100. Response là `Page` (`content`, `totalElements`, `totalPages`, `number`, `size`).
 
 Hai API đều public, dùng cùng `ApiResponse` và cùng cấu trúc thẻ công ty:
 

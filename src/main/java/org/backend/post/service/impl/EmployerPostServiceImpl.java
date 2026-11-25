@@ -51,6 +51,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -83,7 +85,6 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     private final ApplicationRepository applicationRepository;
     private final PostPublishingService postPublishingService;
     private final org.backend.payment.service.PostStatsService postStatsService;
-    private final org.backend.payment.config.PaymentProperties paymentProperties;
     private final JobCategoryCatalog jobCategoryCatalog;
     private final SimilarPostRepository similarPostRepository;
     private final RecruitmentRoundRepository recruitmentRoundRepository;
@@ -218,16 +219,11 @@ public class EmployerPostServiceImpl implements EmployerPostService {
     public List<EmployerPostResponse> searchFeaturedPosts(PublicPostFilterRequest request, int limit) {
         PublicPostFilterRequest filter = request == null ? new PublicPostFilterRequest() : request;
         Instant now = Instant.now();
-        org.springframework.data.jpa.domain.Specification<EmployerPost> featured =
+        Specification<EmployerPost> featured =
                 (root, query, cb) -> cb.greaterThan(root.get("featuredUntil"), now);
-        int candidates = Math.max(limit, paymentProperties.getFeatured().getCandidateLimit());
-        long hourKey = now.getEpochSecond() / 3600;
-        // Xoay vòng theo giờ: mỗi tin nổi bật đều có lượt lên đầu khi có nhiều tin hơn số chỗ.
+        int size = Math.max(1, limit);
         List<EmployerPost> posts = employerPostRepository.findAll(filter.toSpecification().and(featured),
-                        org.springframework.data.domain.PageRequest.of(0, candidates)).getContent().stream()
-                .sorted(java.util.Comparator.comparingLong(post -> Long.rotateLeft(post.getId() * 0x9E3779B97F4A7C15L ^ hourKey, 17)))
-                .limit(Math.max(1, limit))
-                .toList();
+                PageRequest.of(0, size, filter.toPageable().getSort())).getContent();
         postStatsService.recordImpressions(posts.stream().map(EmployerPost::getId).toList());
         return posts.stream().map(this::toResponse).toList();
     }
@@ -247,7 +243,7 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         EmployerPost source = employerPostRepository.findById(id)
                 .filter(post -> post.isPubliclyVisible(Instant.now()) && publication.isContentCurrent(post))
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.EMPLOYER_POST_NOT_FOUND));
-        int size = Math.min(Math.max(limit, 1), 12);
+        int size = Math.clamp(limit, 1, 12);
         List<Long> ids = similarPostRepository.findSimilarPostIds(source.getId(), size);
         if (ids.isEmpty()) {
             return List.of();
