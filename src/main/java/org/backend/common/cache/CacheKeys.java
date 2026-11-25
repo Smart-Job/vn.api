@@ -41,10 +41,6 @@ public final class CacheKeys {
                 language().getTag(), origin());
     }
 
-    public static String home() {
-        return key(language().getTag());
-    }
-
     public static String publicTemplate(Long id) {
         return key(id, origin());
     }

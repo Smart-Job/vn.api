@@ -36,6 +36,7 @@ import org.backend.post.entity.EmployerPost;
 import org.backend.post.enums.PostStatus;
 import org.backend.post.repository.EmployerPostRepository;
 import org.backend.post.repository.RecruitmentRoundRepository;
+import org.backend.post.service.PostPublicationPolicy;
 import org.backend.resume.dto.response.ResumeSummaryResponse;
 import org.backend.resume.dto.response.ResumeContentResponse;
 import org.backend.resume.entity.Resume;
@@ -65,7 +66,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
-    private final org.backend.post.service.PostPublicationPolicy publication;
+    private final PostPublicationPolicy publication;
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final EmployerPostRepository postRepository;
@@ -93,7 +94,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         return ApplyEligibilityResponse.builder()
                 .canApply(reason == null).reason(reason).recruitmentRound(post.getRecruitmentRound())
                 .existingApplicationId(latest == null ? null : latest.getId())
-                .reapplyAvailableAt(reason == ApplyIneligibleReason.REAPPLY_COOLDOWN ? reapplyAvailableAt(latest) : null)
+                .reapplyAvailableAt(reason == ApplyIneligibleReason.REAPPLY_COOLDOWN ? reapplyAvailableAt(Objects.requireNonNull(latest)) : null)
                 .resumes(resumes.stream().map(ResumeSummaryResponse::from).toList())
                 .fullName(prefill == null || prefill.getFullName() == null ? candidate.getFullName() : prefill.getFullName())
                 .email(prefill == null || prefill.getEmail() == null ? candidate.getEmail() : prefill.getEmail())

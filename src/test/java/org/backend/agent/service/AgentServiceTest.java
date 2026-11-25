@@ -419,7 +419,7 @@ class AgentServiceTest {
     }
 
     private static HomeJobResponse card(Long id, String title) {
-        return new HomeJobResponse(EmployerPostResponse.builder().id(id).title(title).build(), false, false, null,
+        return new HomeJobResponse(EmployerPostResponse.builder().id(id).title(title).build(), false, null,
                 List.of());
     }
 

@@ -1,16 +1,21 @@
 package org.backend.company.repository;
 
+import org.backend.payment.repository.CompanySubscriptionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -22,7 +27,7 @@ class PublicCompanyQueryRepositoryPostgresTest {
     private static final Instant NOW = Instant.parse("2026-11-05T00:00:00Z");
 
     @Test
-    void ranksCurrentPlansThenOpenPostsAndSearchesPublicCompanies() throws Exception {
+    void ranksFeaturedCompaniesAndLoadsCardDataInBatches() throws Exception {
         String url = System.getProperty("company.test.jdbc-url", "");
         assertTrue(url.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres"));
         Path marker = Path.of(System.getProperty("company.test.cluster-marker", "")).toAbsolutePath().normalize();
@@ -80,33 +85,48 @@ class PublicCompanyQueryRepositoryPostgresTest {
                   (1,101,'HIDDEN'),(2,101,'APPROVED'),(3,102,'REJECTED'),(4,601,'HIDDEN');
                 """);
 
-        var queries = new PublicCompanyQueryRepository(new NamedParameterJdbcTemplate(source));
-        var featured = queries.featured(10, NOW);
-        assertEquals(List.of(1L, 2L, 3L), featured.stream().map(card -> card.id()).toList());
-        assertEquals(List.of(1L, 3L, 2L), featured.stream().map(card -> card.openPostCount()).toList());
-        assertEquals("VIP", featured.getFirst().planCode());
-        assertEquals("FREE", featured.get(2).planCode());
-        assertEquals(79L, featured.getFirst().provinceCode());
+        var factory = new LocalContainerEntityManagerFactoryBean();
+        factory.setDataSource(source);
+        factory.setPackagesToScan("org.backend");
+        factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto", "none",
+                "hibernate.physical_naming_strategy", "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy"));
+        factory.afterPropertiesSet();
+        try {
+            var entityManager = factory.getObject().createEntityManager();
+            try {
+                var queries = new JpaRepositoryFactory(entityManager).getRepository(PublicCompanyQueryRepository.class);
+                var featured = queries.findFeaturedRanks(10, NOW);
+                assertEquals(List.of(1L, 2L, 3L), featured.stream()
+                        .map(PublicCompanyQueryRepository.FeaturedRank::getCompanyId).toList());
+                assertEquals(List.of(1L, 3L, 2L), featured.stream()
+                        .map(PublicCompanyQueryRepository.FeaturedRank::getOpenPostCount).toList());
+                assertEquals(List.of(1, 0, 0), featured.stream()
+                        .map(PublicCompanyQueryRepository.FeaturedRank::getListingPriority).toList());
 
-        var firstPage = queries.search(null, PageRequest.of(0, 2), NOW);
-        assertEquals(5, firstPage.getTotalElements());
-        assertEquals(List.of(1L, 2L), firstPage.map(card -> card.id()).getContent());
-        var secondPage = queries.search(" ", PageRequest.of(1, 2), NOW);
-        assertEquals(List.of(3L, 4L), secondPage.map(card -> card.id()).getContent());
-        var noPosts = queries.search("Hidden", PageRequest.of(0, 20), NOW).getContent().getFirst();
-        assertEquals(0, noPosts.openPostCount());
-        assertNull(noPosts.provinceCode());
-        assertEquals(List.of(1L), queries.search("100%_it", PageRequest.of(0, 20), NOW)
-                .map(card -> card.id()).getContent());
-        assertEquals(0, queries.search("no match", PageRequest.of(0, 20), NOW).getTotalElements());
-        var recent = queries.search(null, Instant.parse("2026-11-03T00:00:00Z"),
-                Instant.parse("2026-11-05T00:00:00Z"), PageRequest.of(0, 20), NOW);
-        assertEquals(List.of(4L), recent.map(card -> card.id()).getContent());
-        var fromOnly = queries.search(null, Instant.parse("2026-11-03T00:00:00Z"),
-                null, PageRequest.of(0, 20), NOW);
-        assertEquals(List.of(4L), fromOnly.map(card -> card.id()).getContent());
-        var toOnly = queries.search(null, null, Instant.parse("2026-11-03T00:00:00Z"),
-                PageRequest.of(0, 20), NOW);
-        assertEquals(List.of(1L, 2L, 3L, 6L), toOnly.map(card -> card.id()).getContent());
+                var counts = queries.countOpenPosts(List.of(1L, 3L, 6L), NOW).stream()
+                        .collect(Collectors.toMap(PublicCompanyQueryRepository.OpenPostCount::getCompanyId,
+                                PublicCompanyQueryRepository.OpenPostCount::getOpenPostCount));
+                assertEquals(Map.of(1L, 1L, 3L, 2L), counts);
+
+                var companyRepository = new JpaRepositoryFactory(entityManager).getRepository(CompanyRepository.class);
+                var profiles = companyRepository.findPublicCardsByIds(List.of(1L, 3L, 6L)).stream()
+                        .collect(Collectors.toMap(CompanyRepository.PublicCard::getId, card -> card));
+                assertEquals(Set.of(1L, 3L, 6L), profiles.keySet());
+                assertEquals(79L, profiles.get(1L).getProvinceCode());
+                assertNull(profiles.get(6L).getProvinceCode());
+
+                var subscriptionRepository = new JpaRepositoryFactory(entityManager)
+                        .getRepository(CompanySubscriptionRepository.class);
+                var currentPlans = subscriptionRepository.findCurrentByCompanyIds(List.of(1L, 3L), NOW);
+                assertEquals(List.of(1L), currentPlans.stream()
+                        .map(CompanySubscriptionRepository.CurrentPlan::getCompanyId).toList());
+                assertEquals("VIP", currentPlans.getFirst().getPlanCode());
+            } finally {
+                entityManager.close();
+            }
+        } finally {
+            factory.destroy();
+        }
     }
 }

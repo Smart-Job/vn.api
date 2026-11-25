@@ -106,7 +106,7 @@ public class EmployerApplicationServiceImpl implements EmployerApplicationServic
         for (ApplicationStatus status : ApplicationStatus.values()) byStatus.put(status, 0L);
         applicationRepository.countByStatus(userService.getCurrentUserLogin().getId(), postId, recruitmentRound,
                         searchTerm, appliedFrom, appliedTo)
-                .forEach(row -> byStatus.put((ApplicationStatus) row[0], (Long) row[1]));
+                .forEach(row -> byStatus.put(ApplicationStatus.valueOf((String) row[0]), ((Number) row[1]).longValue()));
         return ApplicationOverviewResponse.builder()
                 .total(byStatus.values().stream().mapToLong(Long::longValue).sum())
                 .byStatus(byStatus)

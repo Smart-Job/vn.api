@@ -40,14 +40,14 @@ public class PublicPostController {
                 "PUBLIC_POST_LIST_SUCCESS"));
     }
 
-    @Operation(summary = "Featured posts", description = "Featured open posts matching the same filters, rotated hourly. "
+    @Operation(summary = "Featured posts", description = "Featured open posts matching the same filters. "
             + "Search page 1 uses the default limit (3), the home page passes limit=8")
     @PostMapping("/featured/search")
     public ResponseEntity<ApiResponse<List<EmployerPostResponse>>> searchFeaturedPosts(
             @RequestBody(required = false) PublicPostFilterRequest request,
             @RequestParam(required = false) Integer limit) {
         int max = paymentProperties.getFeatured().getHomeSlots();
-        int size = limit == null ? paymentProperties.getFeatured().getSearchSlots() : Math.min(Math.max(limit, 1), max);
+        int size = limit == null ? paymentProperties.getFeatured().getSearchSlots() : Math.clamp(limit, 1, max);
         return ResponseEntity.ok(ApiResponse.success(
                 employerPostService.searchFeaturedPosts(request, size),
                 "FEATURED_POST_LIST_SUCCESS"));
@@ -66,7 +66,7 @@ public class PublicPostController {
     public ResponseEntity<ApiResponse<List<EmployerPostResponse>>> getSimilarPosts(
             @PathVariable Long id,
             @RequestParam(required = false) Integer limit) {
-        int size = limit == null ? 6 : Math.min(Math.max(limit, 1), 12);
+        int size = limit == null ? 6 : Math.clamp(limit, 1, 12);
         return ResponseEntity.ok(ApiResponse.success(
                 employerPostService.findSimilarPublicPosts(id, size),
                 "PUBLIC_POST_LIST_SUCCESS"));

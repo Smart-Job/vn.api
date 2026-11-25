@@ -39,7 +39,7 @@ class ConversationMessageListenerTest {
         Conversation conversation = Conversation.builder().id(55L).lastMessageAt(before).build();
         when(conversationRepository.findById(55L)).thenReturn(Optional.of(conversation));
         HomeJobResponse job = new HomeJobResponse(EmployerPostResponse.builder().id(72L).title("Java").build(),
-                false, false, null, List.of());
+                false, null, List.of());
 
         listener.handle(new ConversationExchangedEvent(55L, "Việc Java?", 3L, "Có 1 việc", List.of(job), at));
 

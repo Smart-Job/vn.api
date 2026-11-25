@@ -28,7 +28,7 @@
 | Kỳ đăng | Mỗi lần hết `paid_until` rồi đăng lại tạo một `post_package_usages` mới (“tin X dùng gói Y”); usage có giá > 0 có đúng một ledger `SPEND` | Cho phép gia hạn cùng post, truy vết giá và idempotency theo từng kỳ |
 | Miễn phí | Là gói **Dùng thử** giá 0đ, 30 ngày, `max_uses_per_company = 2`; không có cột/bút toán miễn phí riêng | Thêm gói “khách mới” sau này chỉ là thêm một dòng gói |
 | Phút gọi phỏng vấn | Company có **số dư phút** riêng. Phút **tặng kèm mỗi gói đăng tin** (Dùng thử 30 · 15 ngày 60 · 30 ngày 120 · 60 ngày 240); **mua thêm** bằng tiền ví chỉ là phương án phụ. Đặt lịch ONLINE **giữ** `duration_minutes`; sau buổi gọi **trừ theo thời lượng thực tế** (VideoSDK) và nhả phần giữ (§2.6) | Gọi video ngoài thị trường gần như miễn phí nên không bán riêng; vẫn kiểm soát chi phí VideoSDK; giữ phút trước để ứng viên không bao giờ bị chặn vào phòng vì NTD hết phút |
-| Tin nổi bật | Gói 7/14 ngày mua bằng ví cho tin đang mở; khối “Việc làm nổi bật” (tối đa 3 tin khớp bộ lọc, xoay vòng theo giờ) ở trang 1 tìm kiếm + mục trang chủ + nhãn “Nổi bật”; **không đổi** contract `/api/v1/posts/search` (§2.7) | Bán được “hiển thị tốt hơn” mà không phá phân trang/thứ tự hiện có |
+| Tin nổi bật | Gói 7/14 ngày mua bằng ví cho tin đang mở; khối “Việc làm nổi bật” (tối đa 3 tin khớp bộ lọc) ở trang 1 tìm kiếm + mục trang chủ + nhãn “Nổi bật”; **không đổi** contract `/api/v1/posts/search` (§2.7) | Bán được “hiển thị tốt hơn” mà không phá phân trang/thứ tự hiện có |
 | Gia hạn tin | `POST /posts/{id}/renew`: kỳ mới bắt đầu `max(now, paid_until)` — gia hạn sớm không mất ngày | Email “sắp hết hạn → Gia hạn” phải dùng được trước khi tin hết hạn |
 | Quay lại việc dở | Đơn nạp lưu `return_context` (`PUBLISH_POST`/`FEATURE_POST`/`BUY_CALL_MINUTES`/`SCHEDULE_INTERVIEW` + id); server chỉ trả lại, **không** tự thực hiện | Nối luồng thiếu tiền → nạp → tiếp tục, để các dịch vụ không rời rạc |
 | Ưu đãi khi nạp | `topup_packages.bonus_amount` (VD nạp 500k tặng 50k) ghi bút toán `TOPUP_BONUS` riêng; doanh thu chỉ tính tiền VNPay thực nhận | Không tính nhầm tiền tặng thành doanh thu |
@@ -129,7 +129,7 @@ Code cũ chỉ sửa: `EmployerPost` (+`paidUntil`), `EmployerPostServiceImpl.ap
 | `GET` | `/api/v1/employer/posts/{id}/feature-quote` | **Mới.** Gói nổi bật, giá đang áp dụng, số ngày đăng còn lại, `featuredUntil` hiện tại |
 | `POST` | `/api/v1/employer/posts/{id}/feature` | **Mới.** `{featuredPackageCode, expectedPrice}` → trừ ví, nổi bật (§2.7) |
 | `GET` | `/api/v1/employer/posts/{id}/stats` | **Mới.** Lượt hiển thị nổi bật, lượt xem, hồ sơ theo ngày; trung bình trong/ngoài thời gian nổi bật |
-| `POST` | `/api/v1/posts/featured/search` | **Mới, public.** Cùng body bộ lọc với `/posts/search`; trả tối đa `limit` (3 cho tìm kiếm, 8 cho trang chủ) tin đang nổi bật khớp bộ lọc, xoay vòng theo giờ |
+| `POST` | `/api/v1/posts/featured/search` | **Mới, public.** Cùng body bộ lọc với `/posts/search`; trả tối đa `limit` (3 cho tìm kiếm, 8 cho trang chủ) tin đang nổi bật khớp bộ lọc |
 | `POST` / `PUT` / `PATCH` | `/api/v1/employer/posts`, `/{id}`, `/{id}/status` | **Giữ nguyên contract.** Chuyển sang `ACTIVE` đi qua `publishOrReopen()`; `postPackageCode`, `expectedPrice` tùy chọn (§2.3) |
 | `GET` | `/api/v1/employer/call-minutes` | Số dư phút, phút đang giữ, phút khả dụng |
 | `GET` | `/api/v1/employer/call-minutes/packages` | Gói phút **mua thêm** active: số phút (+ tặng), giá gốc, giá đang áp dụng, nhãn ưu đãi |
@@ -234,7 +234,7 @@ Luồng sản phẩm, vị trí hiển thị và ví dụ: [`payment-feature-flo
 **Hiển thị — không đổi `/api/v1/posts/search`:**
 
 - `EmployerPostResponse` thêm `featured` (= `featured_until > now`), `featuredUntil` để FE gắn nhãn ở mọi nơi.
-- `POST /api/v1/posts/featured/search` (permitAll trong `SecurityConfig`): `openSpecification(now)` + bộ lọc của `PublicPostFilterRequest` + `featured_until > now`; sắp theo `md5(id || date_trunc('hour', now))` (native/expression), `limit` 1–8. Cache 60 giây, khóa = bộ lọc + giờ; dùng `FailOpenCacheManager` như các cache công khai khác.
+- `POST /api/v1/posts/featured/search` (permitAll trong `SecurityConfig`): `openSpecification(now)` + bộ lọc của `PublicPostFilterRequest` + `featured_until > now`; sắp theo thứ tự của bộ lọc, `limit` 1–8.
 - Gia hạn tin (`renew`) không đổi `featured_until`; hết hạn đăng thì tin không qua `openSpecification` nên tự rời khối nổi bật.
 
 **Thống kê hiệu quả:** bảng `post_daily_stats(post_id, stat_date, featured_impressions, detail_views)` PK `(post_id, stat_date)`. Tăng bằng `INSERT … ON CONFLICT DO UPDATE SET x = x + 1` trong `@Async` sau khi trả response (lỗi chỉ log): `featured_impressions` khi tin nằm trong kết quả `featured/search`; `detail_views` khi `GET /api/v1/posts/{id}` thành công và người xem không phải chủ tin. `GET /employer/posts/{id}/stats` ghép thêm số hồ sơ theo ngày từ `applications`, tính trung bình/ngày trong và ngoài các `post_featured_periods`.
@@ -399,7 +399,7 @@ Giới hạn 3 PENDING phải kiểm dưới khóa Company. Dựa vào `count` t
 - `renew()` theo §2.2; `feature()` theo §2.7; `feature-quote`; `featured/search` public + cache; `featured`/`featuredUntil` trong `EmployerPostResponse`; `stats`.
 - `returnContext` trên đơn nạp (validate + trả lại); trang kết quả FE dùng để hiện nút “Tiếp tục …”.
 - Job email nhắc hạn (§2.7 Thông báo) + `EmailTemplateCode` mới.
-- Test: mua nổi bật cho tin không mở / vượt `paid_until` / cộng nối khi đang nổi bật; hai lần bấm mua đồng thời chỉ trừ một lần; `featured/search` chỉ trả tin khớp bộ lọc, không trả tin hết hạn/bị ẩn, xoay vòng đổi theo giờ (`Clock`); contract `/posts/search` không đổi; gia hạn sớm nối tiếp đúng ngày, gia hạn tin quá hạn bắt đầu từ `now`; `returnContext` với id công ty khác bị từ chối; email nhắc gửi đúng một lần.
+- Test: mua nổi bật cho tin không mở / vượt `paid_until` / cộng nối khi đang nổi bật; hai lần bấm mua đồng thời chỉ trừ một lần; `featured/search` chỉ trả tin khớp bộ lọc, không trả tin hết hạn/bị ẩn; contract `/posts/search` không đổi; gia hạn sớm nối tiếp đúng ngày, gia hạn tin quá hạn bắt đầu từ `now`; `returnContext` với id công ty khác bị từ chối; email nhắc gửi đúng một lần.
 
 **Qua cổng H khi:** E2E ví dụ “Công ty ABC” ở [`payment-feature-flows.md`](payment-feature-flows.md) §5 chạy đúng mọi con số ví, phút, kỳ đăng, nổi bật; khối nổi bật hiển thị đúng ở tìm kiếm và trang chủ.
 
@@ -430,7 +430,7 @@ Giới hạn 3 PENDING phải kiểm dưới khóa Company. Dựa vào `count` t
 - [ ] MOCK không hoạt động ở môi trường có dữ liệu/người dùng thật.
 - [ ] Migration dữ liệu cũ có báo cáo và ngoại lệ grandfather đã duyệt; sau migration không có tin không phải DRAFT nào có `expire_date > paid_until`; app khởi động sạch ở hai loại DB.
 - [ ] Ba phép đối soát ở §5F không phát hiện lệch sau toàn bộ E2E.
-- [ ] Tin nổi bật chỉ cho tin đang mở, không vượt `paid_until`; khối nổi bật tôn trọng bộ lọc và xoay vòng; `/posts/search` giữ nguyên contract; gia hạn sớm không mất ngày.
+- [ ] Tin nổi bật chỉ cho tin đang mở, không vượt `paid_until`; khối nổi bật tôn trọng bộ lọc; `/posts/search` giữ nguyên contract; gia hạn sớm không mất ngày.
 - [ ] Ví dụ “Công ty ABC” (`payment-feature-flows.md` §5) tái hiện đúng toàn bộ số liệu.
 - [ ] Phút gọi: tạo buổi ONLINE luôn giữ đủ phút hoặc bị từ chối; ứng viên không bao giờ bị chặn `join` vì phút; mỗi buổi quyết toán đúng một lần theo `call_duration_seconds`; số dư phút không âm; hai phép đối soát phút ở cổng G không lệch.
 - [ ] FE, admin permission, audit, email sau commit, log đã che dữ liệu và tài liệu API hoàn tất.

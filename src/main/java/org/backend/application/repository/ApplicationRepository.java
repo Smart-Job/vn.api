@@ -11,11 +11,11 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application>,
-        ApplicationStatusCountRepository {
+public interface ApplicationRepository extends JpaRepository<Application, Long>, JpaSpecificationExecutor<Application> {
 
     interface DailyApplications {
         String getDay(); Long getApplications();
@@ -32,6 +32,27 @@ public interface ApplicationRepository extends JpaRepository<Application, Long>,
             FROM applications WHERE post_id = :postId AND NOT is_deleted GROUP BY 1 ORDER BY 1
             """, nativeQuery = true)
     List<DailyApplications> countDailyByPost(@Param("postId") Long postId);
+
+    @Query(value = """
+            SELECT a.status, COUNT(*)
+            FROM applications a
+            JOIN employer_posts p ON p.id = a.post_id
+            JOIN companies c ON c.id = p.company_id
+            WHERE p.employer_id = :employerId
+              AND NOT a.is_deleted AND NOT p.is_deleted AND NOT c.is_deleted
+              AND (CAST(:postId AS BIGINT) IS NULL OR p.id = :postId)
+              AND (CAST(:recruitmentRound AS INTEGER) IS NULL OR a.recruitment_round = :recruitmentRound)
+              AND (CAST(:keyword AS TEXT) IS NULL OR
+                   LOWER(a.full_name) LIKE :keyword OR LOWER(a.email) LIKE :keyword OR
+                   LOWER(a.phone) LIKE :keyword OR LOWER(p.title) LIKE :keyword OR
+                   LOWER(c.name) LIKE :keyword)
+              AND (CAST(:appliedFrom AS TIMESTAMPTZ) IS NULL OR a.created_at >= :appliedFrom)
+              AND (CAST(:appliedTo AS TIMESTAMPTZ) IS NULL OR a.created_at <= :appliedTo)
+            GROUP BY a.status
+            """, nativeQuery = true)
+    List<Object[]> countByStatus(@Param("employerId") Long employerId, @Param("postId") Long postId,
+                                 @Param("recruitmentRound") Integer recruitmentRound, @Param("keyword") String keyword,
+                                 @Param("appliedFrom") Instant appliedFrom, @Param("appliedTo") Instant appliedTo);
 
     @Override
     @EntityGraph(attributePaths = {"post", "post.company", "post.employer", "candidate"})

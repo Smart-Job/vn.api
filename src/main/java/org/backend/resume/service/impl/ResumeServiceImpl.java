@@ -20,6 +20,7 @@ import org.backend.resume.entity.*;
 import org.backend.resume.enums.ResumeSectionCode;
 import org.backend.resume.enums.ResumeSource;
 import org.backend.resume.repository.*;
+import org.backend.resume.service.ResumeChildrenNormalizer;
 import org.backend.resume.service.ResumeService;
 import org.backend.resume.service.parse.ResumeDraft;
 import org.backend.resume.util.ResumeHtmlInspector;
@@ -34,10 +35,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
@@ -131,7 +130,7 @@ public class ResumeServiceImpl implements ResumeService {
                 .dateOfBirth(profile.getDateOfBirth() == null ? null : LocalDate.parse(profile.getDateOfBirth()))
                 .genderText(profile.getGenderText()).locationText(profile.getLocationText())
                 .addressDetail(profile.getAddressDetail()).summary(profile.getSummary()).build());
-        childStore.saveAll(resume.getId(), draft.children());
+        childStore.saveAll(resume.getId(), ResumeChildrenNormalizer.normalize(draft.children()));
         return detail(resume);
     }
 
@@ -205,7 +204,7 @@ public class ResumeServiceImpl implements ResumeService {
                 .email(source.getEmail()).phone(source.getPhone()).dateOfBirth(source.getDateOfBirth())
                 .genderText(source.getGenderText()).locationText(source.getLocationText())
                 .addressDetail(source.getAddressDetail()).summary(source.getSummary()).build());
-        childStore.saveAll(target.getId(), childStore.loadAll(source.getId()));
+        childStore.saveAll(target.getId(), ResumeChildrenNormalizer.normalize(childStore.loadAll(source.getId())));
         return detail(target);
     }
 
@@ -256,7 +255,7 @@ public class ResumeServiceImpl implements ResumeService {
         if (!revision.getId().equals(resume.getTemplateRevision().getId()) && !revision.getTemplate().isActive()) {
             throw new BadRequestException(ErrorMessage.RESUME_TEMPLATE_NOT_FOUND);
         }
-        validateSections(request);
+        ResumeChildrenDto children = ResumeChildrenNormalizer.normalize(request);
         ResumeProfileDto profile = request.getProfile();
         validateAvatar(profile.getAvatarFileId());
         String email = text(profile.getEmail(), 100);
@@ -277,39 +276,9 @@ public class ResumeServiceImpl implements ResumeService {
         resume.setLocationText(text(profile.getLocationText(), 150));
         resume.setAddressDetail(text(profile.getAddressDetail(), 255));
         resume.setSummary(profile.getSummary());
-        childStore.saveAll(resume.getId(), request);
+        childStore.saveAll(resume.getId(), children);
         // The JSON content is written outside the entity; touching the timestamp makes the save show up in lastSavedAt.
         resume.setLastModifiedAt(Instant.now());
-    }
-
-    private void validateSections(UpdateResumeRequest request) {
-        checkCount(request.getExperiences(), ResumeSectionCode.EXPERIENCE);
-        // The table allows a missing position for imported CVs; a saved CV must have one.
-        if (request.getExperiences() != null && request.getExperiences().stream()
-                .anyMatch(row -> row != null && (row.getPosition() == null || row.getPosition().isBlank()))) {
-            throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-        }
-        checkCount(request.getEducations(), ResumeSectionCode.EDUCATION);
-        checkCount(request.getSkills(), ResumeSectionCode.SKILL);
-        checkCount(request.getProjects(), ResumeSectionCode.PROJECT);
-        checkCount(request.getCertificates(), ResumeSectionCode.CERTIFICATE);
-        checkCount(request.getLanguages(), ResumeSectionCode.LANGUAGE);
-        if (request.getSectionItems() == null) return;
-        Set<ResumeSectionCode> seen = new HashSet<>();
-        for (ResumeSectionGroupDto group : request.getSectionItems()) {
-            if (group == null) throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-            ResumeSectionCode code = ResumeSectionCode.require(group.getSectionCode());
-            if (!code.isGeneric() || !seen.add(code)
-                    || group.getItems() == null || group.getItems().size() > code.getMaxItems()) {
-                throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-            }
-        }
-    }
-
-    private void checkCount(List<?> rows, ResumeSectionCode code) {
-        if (rows != null && rows.size() > code.getMaxItems()) {
-            throw new BadRequestException(ErrorMessage.RESUME_SECTION_INVALID);
-        }
     }
 
     private ResumeDetailResponse detail(Resume resume) {

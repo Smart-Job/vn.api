@@ -97,6 +97,7 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
 | --- | --- |
 | `limit` | Mặc định 6, tối đa 20 |
 | `resumeId` | Tuỳ chọn. Chọn CV để gợi ý (phải là CV của người đang đăng nhập, sai → 404 `RESUME_NOT_FOUND`). Bỏ trống → CV **chính** (`isPrimary`), không có thì CV sửa gần nhất. Khách gửi kèm thì bị bỏ qua |
+| `ai` | Mặc định `true`: AI chấm lại các tin đã qua bước lọc theo luật khi AI khả dụng. Gửi `false` để chỉ dùng điểm luật. Nếu AI lỗi hoặc quá giờ, trả kết quả theo luật. |
 
 ```json
 {
@@ -112,7 +113,6 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
                  "salary": { "salaryMode": "RANGE", "min": 25000000, "max": 38000000, "currency": "VND" },
                  "workType": "ONSITE", "jobType": "FULL_TIME", "...": "..." },
         "featured": false,
-        "urgentHiring": false,
         "matchScore": 63,
         "matchedSkills": ["Java", "Spring Boot", "PostgreSQL"]
       }
@@ -129,11 +129,11 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
 
 | Người xem | Kết quả |
 | --- | --- |
-| Khách / NTD / Admin / ứng viên **chưa có CV** | Danh sách chung: tin đang nổi bật → tin tuyển gấp → tin mới nhất |
+| Khách / NTD / Admin / ứng viên **chưa có CV** | Danh sách chung: tin đang nổi bật → tin mới nhất |
 | Ứng viên có CV | Chỉ các tin **khớp CV** (`matchScore` ≥ 30), xếp `matchScore` giảm dần. Có thể ít hơn `limit` |
 | Ứng viên có CV nhưng không tin nào đạt 30 | Quay về danh sách chung, `personalized = false` (khối không bao giờ rỗng nếu còn tin mở) |
 
-- "Đang nổi bật" = `is_feature_job = true` và còn trong khoảng `feature_start_time` + `feature_duration` ngày (cột do app Employer quản lý trên DB dùng chung; DB không có cột này thì coi như không có tin nổi bật).
+- "Đang nổi bật" = `employer_posts.featured_until > now()`, cùng quy tắc với nhãn `featured` trong `EmployerPostResponse`.
 - Lưu ý: gửi token **hết hạn/sai** sẽ nhận 401 như các API khác. FE nên refresh token, hoặc gọi lại không kèm token.
 
 ### 4.2. Lấy tin theo CV (query)

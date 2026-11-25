@@ -56,7 +56,6 @@ Có token thì mỗi lượt hỏi đáp được lưu vào đoạn chat: không
       {
         "job": { "id": 101, "title": "Java Backend Developer", "company": { "name": "ABC Tech", "logoUrl": "..." }, "salary": { "...": "..." }, "...": "..." },
         "featured": false,
-        "urgentHiring": false,
         "matchScore": 86,
         "matchedSkills": ["Java", "Spring Boot"]
       }
@@ -76,7 +75,7 @@ Có token thì mỗi lượt hỏi đáp được lưu vào đoạn chat: không
 | `jobs` | Các việc BE đã dùng để trả lời, **tối đa 10**. **Cùng dạng `HomeJobResponse` của `GET /home/featured-jobs`**, FE dùng lại component thẻ việc làm. Rỗng khi câu hỏi không cần tìm việc (vd chào hỏi) |
 | `jobs[].matchScore` | Điểm phù hợp 0–100, chỉ có khi tìm theo CV; `null` khi tìm theo tiêu chí |
 | `jobs[].matchedSkills` | Kỹ năng trùng với CV (tìm theo CV) hoặc với kỹ năng người dùng hỏi (tìm theo tiêu chí) |
-| `jobs[].featured`, `urgentHiring` | Chỉ chính xác khi tìm theo CV; tìm theo tiêu chí luôn `false` |
+| `jobs[].featured` | Chỉ chính xác khi tìm theo CV; tìm theo tiêu chí luôn `false` |
 
 ### Lỗi
 
@@ -235,7 +234,7 @@ Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (
 
 ### 6.2. `match_jobs_for_resume`
 
-Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId)` — cùng cách chấm điểm của khối Featured jobs (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10, bỏ việc dưới 30 điểm). Nếu không có việc đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
+Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId)` — mặc định cho AI chấm lại các tin đã qua bước lọc theo luật (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10); AI không khả dụng hoặc lỗi thì dùng điểm luật. Tin trả về phải đạt ít nhất 30 điểm. Nếu không có việc đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
 
 ### 6.3. `request_resume_template` và `create_resume` (tạo CV qua chat)
 

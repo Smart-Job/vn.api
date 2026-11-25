@@ -1,14 +1,13 @@
 package org.backend.resume.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.backend.common.exception.BadRequestException;
 import org.backend.resume.dto.*;
+import org.backend.resume.service.ResumeChildrenNormalizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -41,7 +40,7 @@ class ResumeChildStoreTest {
                 List.of(new ResumeSectionGroupDto("ACTIVITY", List.of(
                         new ResumeSectionItemDto(9L, "Volunteer", null, null, null, null, null)))));
 
-        store.saveAll(42L, input);
+        store.saveAll(42L, ResumeChildrenNormalizer.normalize(input));
 
         ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
         verify(jdbc).update(eq("UPDATE resumes SET content_json = ?::jsonb WHERE id = ?"), json.capture(), eq(42L));
@@ -61,32 +60,5 @@ class ResumeChildStoreTest {
         assertEquals("ACTIVITY", loaded.getSectionItems().getFirst().getSectionCode());
         assertEquals(109L, loaded.getSectionItems().getFirst().getItems().getFirst().getId());
         assertTrue(mapper.readTree(json.getValue()).has("sectionItems"));
-    }
-
-    @Test
-    void rejectsInvalidDataBeforeWritingJson() {
-        assertThrows(BadRequestException.class, () -> store.saveAll(1L, children(null,
-                List.of(new ResumeExperienceDto(null, "A", "Engineer", "2025-12", "2024", false, null)),
-                null, null)));
-        assertThrows(BadRequestException.class, () -> store.saveAll(1L, children(
-                List.of(new ResumeLinkDto(null, "Portfolio", "https://")), null, null, null)));
-        assertThrows(BadRequestException.class, () -> store.saveAll(1L, children(null, null,
-                List.of(new ResumeEducationDto(null, "University", null, null,
-                        BigDecimal.valueOf(3.5), BigDecimal.valueOf(5), null, null, false, null)), null)));
-        verifyNoInteractions(jdbc);
-    }
-
-    @Test
-    void omitsEmptyCustomGroupsAsTheOldTablesDid() throws Exception {
-        store.saveAll(1L, children(null, null, null,
-                List.of(new ResumeSectionGroupDto("ACTIVITY", List.of()))));
-        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
-        verify(jdbc).update(anyString(), json.capture(), eq(1L));
-        assertEquals(0, mapper.readTree(json.getValue()).path("sectionItems").size());
-    }
-
-    private ResumeChildrenDto children(List<ResumeLinkDto> links, List<ResumeExperienceDto> experiences,
-                                       List<ResumeEducationDto> educations, List<ResumeSectionGroupDto> sections) {
-        return new ResumeChildrenDto(links, experiences, educations, null, null, null, null, sections);
     }
 }

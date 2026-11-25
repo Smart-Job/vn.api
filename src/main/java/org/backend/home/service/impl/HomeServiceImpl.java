@@ -92,7 +92,7 @@ public class HomeServiceImpl implements HomeService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = CacheConfig.HOME_SUMMARY, key = "T(org.backend.common.cache.CacheKeys).home()")
+    @Cacheable(cacheNames = CacheConfig.HOME_SUMMARY)
     public HomeResponse getHome() {
         List<HomeCategoryResponse> topCategories = categoriesWithCounts().stream()
                 .sorted(Comparator.comparingLong(HomeCategoryResponse::jobCount).reversed())
@@ -109,7 +109,7 @@ public class HomeServiceImpl implements HomeService {
 
     @Override
     public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId) {
-        return getFeaturedJobs(limit, resumeId, false);
+        return getFeaturedJobs(limit, resumeId, true);
     }
 
     /**
@@ -137,7 +137,7 @@ public class HomeServiceImpl implements HomeService {
                 .filter(scored -> scored.match().score() >= MIN_MATCH_SCORE)
                 .limit(size)
                 .map(scored -> new HomeJobResponse(scored.job(), scored.rank().featured(),
-                        scored.rank().urgentHiring(), scored.match().score(), scored.match().matchedSkills()))
+                        scored.match().score(), scored.match().matchedSkills()))
                 .toList();
         if (jobs.isEmpty()) {
             // Nothing fits this CV well enough; show the general list rather than an empty block.
@@ -234,7 +234,7 @@ public class HomeServiceImpl implements HomeService {
     static HomeJobResponse blend(ScoredJob scored, AiJobMatch verdict, double weight) {
         int ruleScore = scored.match().score();
         if (verdict == null) {
-            return new HomeJobResponse(scored.job(), scored.rank().featured(), scored.rank().urgentHiring(),
+            return new HomeJobResponse(scored.job(), scored.rank().featured(),
                     ruleScore, scored.match().matchedSkills());
         }
         int score = (int) Math.round((1 - weight) * ruleScore + weight * verdict.score());
@@ -242,7 +242,7 @@ public class HomeServiceImpl implements HomeService {
         Map<String, String> matched = new LinkedHashMap<>();
         Stream.concat(scored.match().matchedSkills().stream(), verdict.matchedSkills().stream())
                 .forEach(skill -> matched.putIfAbsent(skill.toLowerCase(Locale.ROOT), skill));
-        return new HomeJobResponse(scored.job(), scored.rank().featured(), scored.rank().urgentHiring(), score,
+        return new HomeJobResponse(scored.job(), scored.rank().featured(), score,
                 List.copyOf(matched.values()), ruleScore, verdict.score(), verdict.reason(), verdict.missingSkills());
     }
 
@@ -258,7 +258,7 @@ public class HomeServiceImpl implements HomeService {
         Map<Long, RankedPost> rankById = byId(ranked);
         List<HomeJobResponse> jobs = responses.stream().map(job -> {
             RankedPost rank = rankById.get(job.getId());
-            return new HomeJobResponse(job, rank.featured(), rank.urgentHiring(), null, List.of());
+            return new HomeJobResponse(job, rank.featured(), null, List.of());
         }).toList();
         return new HomeFeaturedJobsResponse(false, null, null, jobs);
     }

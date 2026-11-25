@@ -164,7 +164,7 @@ public class SearchJobsTool implements AgentTool {
                 .sorted(Comparator.comparingInt(criteria::score).reversed())
                 .toList();
         List<HomeJobResponse> cards = matches.stream().limit(RESULT_LIMIT)
-                .map(job -> new HomeJobResponse(job, false, false, null, sharedSkills(job, wantedCodes)))
+                .map(job -> new HomeJobResponse(job, false, null, sharedSkills(job, wantedCodes)))
                 .toList();
         context.addJobs(cards);
 

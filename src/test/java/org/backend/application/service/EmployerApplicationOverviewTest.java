@@ -39,8 +39,8 @@ class EmployerApplicationOverviewTest {
         Instant to = Instant.parse("2026-09-30T23:59:59Z");
         when(users.getCurrentUserLogin()).thenReturn(User.builder().id(7L).build());
         when(applications.countByStatus(7L, 42L, 2, "%nguyễn%", from, to))
-                .thenReturn(List.<Object[]>of(new Object[]{ApplicationStatus.HIRED, 1L},
-                        new Object[]{ApplicationStatus.APPLIED, 2L}));
+                .thenReturn(List.<Object[]>of(new Object[]{"HIRED", 1L},
+                        new Object[]{"APPLIED", 2L}));
 
         var overview = service.overview(42L, 2, " Nguyễn ", from, to);
 

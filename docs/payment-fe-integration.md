@@ -413,7 +413,7 @@ API không đổi. Buổi ONLINE **giữ** `durationMinutes` phút ngay khi tạ
 ### 7.5 Trang ứng viên — tìm kiếm & nhãn
 
 - `POST /posts/search` với `sort` bỏ trống / `DEFAULT`: **tin gói cao lên trước** (`listingPriority` giảm dần) rồi mới nhất. `NEWEST`: chỉ theo mới nhất. `EXPIRING_SOON`: sắp hết hạn nhận hồ sơ trước. Giữ nguyên thứ tự server trả.
-- `featuredOnly: true` chỉ lấy tin đang nổi bật. Khối "Việc làm nổi bật": `POST /posts/featured/search` (trả mảng, xoay vòng theo giờ; trang chủ `?limit=8`, trang tìm việc mặc định 3).
+- `featuredOnly: true` chỉ lấy tin đang nổi bật. Khối "Việc làm nổi bật": `POST /posts/featured/search` (trả mảng theo thứ tự sắp xếp của bộ lọc; trang chủ `?limit=8`, trang tìm việc mặc định 3).
 - Nhãn trên thẻ tin: `planCode = VIP` → "VIP", `SUPER_VIP` → "Siêu VIP", `FREE` / `null` → không nhãn; `featured = true` → "Nổi bật".
 - Mỗi lần xem chi tiết `GET /posts/{id}` và mỗi lần tin xuất hiện ở khối nổi bật được cộng vào thống kê §7.3.
 

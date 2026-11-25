@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 /**
  * Turns the model's JSON into a draft that passes the resume save rules (lengths, dates, urls, GPA, section
  * limits). The model is not trusted: a value that does not fit is cut or dropped, a row without its name is
- * dropped. Field limits mirror ResumeServiceImpl and ResumeChildStore.
+ * dropped. Field limits mirror ResumeServiceImpl and ResumeChildrenNormalizer.
  */
 public final class ResumeDraftMapper {
 

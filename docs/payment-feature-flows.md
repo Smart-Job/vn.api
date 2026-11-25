@@ -176,10 +176,10 @@ sequenceDiagram
 
 ### 3.5 Tin nổi bật được sắp xếp thế nào
 
-- **Khối nổi bật trong tìm kiếm** (`POST /api/v1/posts/featured/search`, cùng body bộ lọc với `/api/v1/posts/search`): lấy tin đang nổi bật **khớp bộ lọc**, tối đa 3 tin, **xoay vòng mỗi giờ** (sắp theo `hash(post_id, giờ hiện tại)`) để mọi tin nổi bật đều có lượt lên đầu khi có nhiều hơn 3 tin. FE chỉ gọi ở trang 1.
+- **Khối nổi bật trong tìm kiếm** (`POST /api/v1/posts/featured/search`, cùng body bộ lọc với `/api/v1/posts/search`): lấy tin đang nổi bật **khớp bộ lọc**, tối đa 3 tin, theo thứ tự sắp xếp của bộ lọc. FE chỉ gọi ở trang 1.
 - **Danh sách thường** (`/api/v1/posts/search`) **giữ nguyên** thứ tự `activeDate DESC` và phân trang hiện tại; tin nổi bật trong danh sách có `featured: true` để FE gắn nhãn. Không đổi contract API tìm kiếm.
 - **Trang chủ** gọi cùng endpoint nổi bật không bộ lọc, tối đa 8 tin.
-- Cache: khối nổi bật cache 60 giây, khóa cache gồm bộ lọc + giờ xoay vòng; mua nổi bật thì xóa cache tìm kiếm công khai như khi đăng tin.
+- Mua nổi bật thì xóa cache tìm kiếm công khai như khi đăng tin.
 
 ### 3.6 NTD thấy hiệu quả thế nào
 

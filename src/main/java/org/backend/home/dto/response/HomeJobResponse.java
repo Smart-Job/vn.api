@@ -13,7 +13,6 @@ import java.util.List;
 public record HomeJobResponse(
         EmployerPostResponse job,
         boolean featured,
-        boolean urgentHiring,
         Integer matchScore,
         List<String> matchedSkills,
         Integer ruleScore,
@@ -21,8 +20,8 @@ public record HomeJobResponse(
         String matchReason,
         List<String> missingSkills) {
 
-    public HomeJobResponse(EmployerPostResponse job, boolean featured, boolean urgentHiring, Integer matchScore,
+    public HomeJobResponse(EmployerPostResponse job, boolean featured, Integer matchScore,
                            List<String> matchedSkills) {
-        this(job, featured, urgentHiring, matchScore, matchedSkills, matchScore, null, null, List.of());
+        this(job, featured, matchScore, matchedSkills, matchScore, null, null, List.of());
     }
 }

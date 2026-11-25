@@ -12,7 +12,7 @@ Tất cả đường dẫn bên dưới có tiền tố `/api/v1`.
 - Bản CV đã nộp vào đơn ứng tuyển được chụp lại (snapshot) trong đơn, nên sửa CV sau khi nộp không làm đổi CV mà nhà tuyển dụng thấy. Xem `application-api.md`.
 - Các API xem/sửa CV kiểm tra chủ sở hữu. Mỗi ứng viên có tối đa **20 CV chưa xóa**.
 - Các danh sách nội dung (`links`, `experiences`, ...) được ghi lần lượt theo mảng request và trả lại theo cùng thứ tự. Không có trường thứ tự riêng; template được liệt kê theo `id`.
-- `id` trong DTO của từng dòng nội dung là ID dòng được trả về. Mỗi lần lưu, backend xóa toàn bộ dòng cũ của CV rồi tạo lại theo request, nên `id` thay đổi sau mỗi lần lưu và **không dùng `id` trong request**. Không có API cập nhật riêng một dòng con.
+- `id` trong DTO của từng dòng nội dung là ID dòng được trả về. Mỗi lần lưu, backend ghi đè toàn bộ `content_json` và cấp lại `id` cho các dòng theo request, nên `id` thay đổi sau mỗi lần lưu và **không dùng `id` trong request**. Không có API cập nhật riêng một dòng con.
 
 ## 1. Danh mục cho editor
 
@@ -171,7 +171,7 @@ Ví dụ mục Thông tin thêm: `{"sectionCode":"ADDITIONAL_INFO","items":[{"ti
 
 Ngày trong các dòng nội dung nhận `YYYY`, `YYYY-MM` hoặc `YYYY-MM-DD`; ngày sinh trong `profile` dùng `YYYY-MM-DD`. Nếu `current = true` thì `endDate` phải trống. URL chỉ nhận `http`/`https`. `html` là chuỗi bắt buộc, được lưu nguyên bản. Backend không kiểm tra cấu trúc HTML, marker, hoặc đối chiếu marker với các mảng nội dung; frontend chịu trách nhiệm dựng HTML và dữ liệu từ cùng một state.
 
-Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `trim` khi ghi database. Nhóm `sectionItems` có `items: []` không tạo dòng trong bảng con, nên nhóm rỗng đó sẽ không xuất hiện khi đọc lại CV.
+Lưu ý hiện trạng: các chuỗi ngắn trong dòng nội dung được `trim` trước khi lưu. Nhóm `sectionItems` có `items: []` không được đưa vào `content_json`, nên nhóm rỗng đó sẽ không xuất hiện khi đọc lại CV.
 
 ### Tạo CV từ file có sẵn
 
