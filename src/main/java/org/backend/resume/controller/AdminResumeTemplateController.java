@@ -3,7 +3,6 @@ package org.backend.resume.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.resume.dto.request.*;
@@ -17,12 +16,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/resume-templates")
 @PreAuthorize("hasAuthority('resume_template_manage')")
 @Tag(name = "[Admin] [CV Template] APIs", description = "System CV templates only; no access to individual CV content.")
 public class AdminResumeTemplateController {
     private final AdminResumeTemplateService service;
+
+    public AdminResumeTemplateController(AdminResumeTemplateService service) {
+        this.service = service;
+    }
 
     @Operation(summary = "Search CV templates", description = "Search system templates, including inactive ones. List results omit templateHtml; use the detail API to read it.")
     @PostMapping("/search")

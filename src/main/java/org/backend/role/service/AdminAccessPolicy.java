@@ -1,6 +1,5 @@
 package org.backend.role.service;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ConflictException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ForbiddenException;
@@ -20,7 +19,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class AdminAccessPolicy {
     /** Keep enough real permissions to restore account/role access through the published APIs. */
     public static final Set<String> RECOVERY_PERMISSIONS = AdminRecoveryPermissions.REQUIRED;
@@ -29,6 +27,17 @@ public class AdminAccessPolicy {
     private final UserService userService;
     private final UserRepository userRepository;
     private final AdminRoleIdentity roleIdentity;
+
+    public AdminAccessPolicy(
+            AdminMutationLock mutationLock,
+            UserService userService,
+            UserRepository userRepository,
+            AdminRoleIdentity roleIdentity) {
+        this.mutationLock = mutationLock;
+        this.userService = userService;
+        this.userRepository = userRepository;
+        this.roleIdentity = roleIdentity;
+    }
 
     /**
      * Start an ordinary Admin-domain mutation. These operations are authorized by their own

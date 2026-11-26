@@ -1,6 +1,5 @@
 package org.backend.chat;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -17,11 +16,17 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @Configuration
 @EnableWebSocket
 @EnableConfigurationProperties(ChatProperties.class)
-@RequiredArgsConstructor
 @ConditionalOnProperty(prefix="app.chat",name="enabled",havingValue="true",matchIfMissing=true)
 public class ChatWebSocketConfiguration implements WebSocketConfigurer {
     private final ChatRealtime handler;
     private final ChatProperties properties;
+
+    public ChatWebSocketConfiguration(
+            ChatRealtime handler,
+            ChatProperties properties) {
+        this.handler = handler;
+        this.properties = properties;
+    }
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler,"/ws/chat").setAllowedOriginPatterns(properties.getAllowedOrigins().toArray(String[]::new));
     }

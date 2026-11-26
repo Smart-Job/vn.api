@@ -3,13 +3,13 @@ package org.backend.post.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.backend.agent.config.LlmProperties;
 import org.backend.agent.llm.LlmClient;
 import org.backend.agent.llm.LlmException;
 import org.backend.agent.llm.dto.GenerateContentRequest;
+import org.backend.agent.llm.dto.GenerateContentResponse;
 import org.backend.agent.llm.dto.LlmContent;
 import org.backend.post.dto.response.AdminPostRiskReviewResponse;
 import org.backend.post.entity.EmployerPost;
@@ -27,11 +27,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Automatically screens newly published or edited Employer posts; it never changes moderation state. */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AdminPostRiskReviewService {
     private static final int MAX_FINDINGS = 8;
     private static final String INSTRUCTION = """
@@ -63,6 +63,21 @@ public class AdminPostRiskReviewService {
     private final LlmProperties llmProperties;
     private final ObjectMapper mapper;
 
+    public AdminPostRiskReviewService(
+            EmployerPostRepository postRepository,
+            LookupValueRepository lookupRepository,
+            AdminPostRiskAssessmentRepository assessmentRepository,
+            LlmClient llmClient,
+            LlmProperties llmProperties,
+            ObjectMapper mapper) {
+        this.postRepository = postRepository;
+        this.lookupRepository = lookupRepository;
+        this.assessmentRepository = assessmentRepository;
+        this.llmClient = llmClient;
+        this.llmProperties = llmProperties;
+        this.mapper = mapper;
+    }
+
     public void analyzeAndSave(Long postId, String requestId) {
         if (!llmProperties.isConfigured()) {
             finish(postId, requestId, AdminPostRiskAssessmentStatus.UNAVAILABLE, null);
@@ -74,25 +89,10 @@ public class AdminPostRiskReviewService {
                 finish(postId, requestId, AdminPostRiskAssessmentStatus.FAILED, null);
                 return;
             }
-            Map<String, Object> facts = facts(post);
-            String trustedText = String.join(" ", textValues(facts));
-            String input = mapper.writeValueAsString(facts);
-            var request = GenerateContentRequest.builder()
-                    .systemInstruction(LlmContent.systemText(INSTRUCTION))
-                    .contents(List.of(LlmContent.userText(input)))
-                    .generationConfig(GenerateContentRequest.GenerationConfig.builder()
-                            .temperature(0.0).maxOutputTokens(1800).build())
-                    .build();
-            var generated = llmClient.generate(request);
-            JsonNode result = parseJson(generated.firstCandidate().content().text());
-            int score = requiredScore(result.path("riskScore"));
-            String summary = requiredText(result.path("summary"), 1000, "summary");
-            String action = allowed(result.path("recommendedAction").asText(null),
-                    List.of("NO_CLEAR_SIGNAL", "REVIEW_CONTENT", "VERIFY_COMPANY"), "recommendedAction");
-            var findings = findings(result.path("findings"), trustedText);
-            String level = score >= 70 ? "HIGH" : score >= 35 ? "MEDIUM" : "LOW";
-            var response = new AdminPostRiskReviewResponse(postId, level, score, summary,
-                    action, findings, true, Instant.now(), generated.modelVersion());
+            Map<String, Object> facts = postFacts(post);
+            String evidenceSource = String.join(" ", textValues(facts));
+            GenerateContentResponse generated = llmClient.generate(buildRequest(facts));
+            AdminPostRiskReviewResponse response = readReview(postId, generated, evidenceSource);
             finish(postId, requestId, AdminPostRiskAssessmentStatus.COMPLETED,
                     mapper.writeValueAsString(response));
         } catch (LlmException exception) {
@@ -104,15 +104,49 @@ public class AdminPostRiskReviewService {
         }
     }
 
+    private GenerateContentRequest buildRequest(Map<String, Object> facts) throws JsonProcessingException {
+        String input = mapper.writeValueAsString(facts);
+        return GenerateContentRequest.builder()
+                .systemInstruction(LlmContent.systemText(INSTRUCTION))
+                .contents(List.of(LlmContent.userText(input)))
+                .generationConfig(GenerateContentRequest.GenerationConfig.builder()
+                        .temperature(0.0)
+                        .maxOutputTokens(1800)
+                        .build())
+                .build();
+    }
+
+    private AdminPostRiskReviewResponse readReview(Long postId, GenerateContentResponse generated, String evidenceSource) {
+        JsonNode result = parseJson(generated.firstCandidate().content().text());
+        int score = requiredScore(result.path("riskScore"));
+        String summary = requiredText(result.path("summary"), 1000, "summary");
+        String action = allowed(result.path("recommendedAction").asText(null),
+                List.of("NO_CLEAR_SIGNAL", "REVIEW_CONTENT", "VERIFY_COMPANY"), "recommendedAction");
+        List<AdminPostRiskReviewResponse.Finding> reviewFindings = findings(result.path("findings"), evidenceSource);
+        String level = riskLevel(score);
+        return new AdminPostRiskReviewResponse(postId, level, score, summary,
+                action, reviewFindings, true, Instant.now(), generated.modelVersion());
+    }
+
+    private String riskLevel(int score) {
+        if (score >= 70) {
+            return "HIGH";
+        }
+        if (score >= 35) {
+            return "MEDIUM";
+        }
+        return "LOW";
+    }
+
     private void finish(Long postId, String requestId, AdminPostRiskAssessmentStatus status, String resultJson) {
         assessmentRepository.finishIfCurrent(postId, requestId, status.name(), resultJson, Instant.now());
     }
 
-    private Map<String, Object> facts(EmployerPost post) {
+    private Map<String, Object> postFacts(EmployerPost post) {
         var company = post.getCompany();
         var salary = post.getSalary();
         var location = post.getLocation();
-        var fields = new LinkedHashMap<String, Object>();
+        Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("postId", post.getId());
         fields.put("title", limit(post.getTitle(), 300));
         fields.put("description", plain(post.getDescription(), 7000));
@@ -140,35 +174,52 @@ public class AdminPostRiskReviewService {
     }
 
     private String lookupName(String type, String code) {
-        if (!StringUtils.hasText(code)) return null;
+        if (!StringUtils.hasText(code)) {
+            return null;
+        }
         return lookupNames(type, List.of(code)).stream().findFirst().orElse(code);
     }
 
     private List<String> lookupNames(String type, List<String> codes) {
-        if (codes == null || codes.isEmpty()) return List.of();
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
         Map<String, String> names = lookupRepository.findByTypeAndCodeIn(type, codes).stream()
-                .collect(java.util.stream.Collectors.toMap(item -> item.getCode(), item -> item.getName(), (a, b) -> a));
+                .collect(Collectors.toMap(item -> item.getCode(), item -> item.getName(), (first, duplicate) -> first));
         return codes.stream().map(code -> names.getOrDefault(code, code)).toList();
     }
 
     private List<String> textValues(Map<String, Object> facts) {
-        var values = new ArrayList<String>();
-        facts.forEach((key, value) -> { if (!"postId".equals(key)) collectText(value, values); });
+        List<String> values = new ArrayList<>();
+        facts.forEach((key, value) -> {
+            if (!"postId".equals(key)) {
+                collectText(value, values);
+            }
+        });
         return values;
     }
 
     private void collectText(Object value, List<String> values) {
-        if (value == null) return;
-        if (value instanceof Map<?, ?> map) map.values().forEach(item -> collectText(item, values));
-        else if (value instanceof List<?> list) list.forEach(item -> collectText(item, values));
-        else if (value instanceof String text) { if (StringUtils.hasText(text)) values.add(text); }
-        else if (value instanceof Number || value instanceof Enum<?>) values.add(value.toString());
+        if (value instanceof Map<?, ?> map) {
+            map.values().forEach(item -> collectText(item, values));
+        } else if (value instanceof List<?> list) {
+            list.forEach(item -> collectText(item, values));
+        } else if (value instanceof String text && StringUtils.hasText(text)) {
+            values.add(text);
+        } else if (value instanceof Number || value instanceof Enum<?>) {
+            values.add(value.toString());
+        }
     }
 
     private JsonNode parseJson(String answer) {
-        if (!StringUtils.hasText(answer)) throw new IllegalArgumentException("AI response is empty");
-        int start = answer.indexOf('{'), end = answer.lastIndexOf('}');
-        if (start < 0 || end <= start) throw new IllegalArgumentException("AI response is not JSON");
+        if (!StringUtils.hasText(answer)) {
+            throw new IllegalArgumentException("AI response is empty");
+        }
+        int start = answer.indexOf('{');
+        int end = answer.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            throw new IllegalArgumentException("AI response is not JSON");
+        }
         try {
             return mapper.readTree(answer.substring(start, end + 1));
         } catch (JsonProcessingException exception) {
@@ -177,21 +228,25 @@ public class AdminPostRiskReviewService {
     }
 
     private int requiredScore(JsonNode node) {
-        if (!node.isIntegralNumber() || node.intValue() < 0 || node.intValue() > 100)
+        if (!node.isIntegralNumber() || node.intValue() < 0 || node.intValue() > 100) {
             throw new IllegalArgumentException("riskScore must be between 0 and 100");
+        }
         return node.intValue();
     }
 
     private List<AdminPostRiskReviewResponse.Finding> findings(JsonNode node, String source) {
-        if (!node.isArray() || node.size() > MAX_FINDINGS) throw new IllegalArgumentException("findings must be an array of at most 8 items");
-        var result = new ArrayList<org.backend.post.dto.response.AdminPostRiskReviewResponse.Finding>();
+        if (!node.isArray() || node.size() > MAX_FINDINGS) {
+            throw new IllegalArgumentException("findings must be an array of at most 8 items");
+        }
+        List<AdminPostRiskReviewResponse.Finding> result = new ArrayList<>();
+        String normalizedSource = source.toLowerCase(Locale.ROOT);
         for (JsonNode item : node) {
             String category = allowed(item.path("category").asText(null), List.of("PAYMENT_REQUEST", "SENSITIVE_DATA",
                     "OFF_PLATFORM_CONTACT", "UNREALISTIC_OFFER", "CONTENT_MISMATCH", "DISCRIMINATION",
                     "VAGUE_INFORMATION", "OTHER"), "category");
             String severity = allowed(item.path("severity").asText(null), List.of("LOW", "MEDIUM", "HIGH"), "severity");
             String evidence = requiredText(item.path("evidence"), 300, "evidence");
-            if (source.toLowerCase(Locale.ROOT).contains(evidence.toLowerCase(Locale.ROOT))) {
+            if (normalizedSource.contains(evidence.toLowerCase(Locale.ROOT))) {
                 result.add(new AdminPostRiskReviewResponse.Finding(category, severity,
                         evidence, requiredText(item.path("explanation"), 500, "explanation")));
             }
@@ -200,13 +255,16 @@ public class AdminPostRiskReviewService {
     }
 
     private String allowed(String value, List<String> options, String field) {
-        if (value == null || !options.contains(value)) throw new IllegalArgumentException("Invalid " + field);
+        if (value == null || !options.contains(value)) {
+            throw new IllegalArgumentException("Invalid " + field);
+        }
         return value;
     }
 
     private String requiredText(JsonNode node, int maxLength, String field) {
-        if (!node.isTextual() || !StringUtils.hasText(node.asText()) || node.asText().length() > maxLength)
+        if (!node.isTextual() || !StringUtils.hasText(node.asText()) || node.asText().length() > maxLength) {
             throw new IllegalArgumentException("Invalid " + field);
+        }
         return node.asText().trim();
     }
 
@@ -215,10 +273,14 @@ public class AdminPostRiskReviewService {
     }
 
     private String limit(String value, int maxLength) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         String trimmed = value.trim();
         return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
-    private Object nullSafe(Object value) { return value == null ? "" : value; }
+    private Object nullSafe(Object value) {
+        return value == null ? "" : value;
+    }
 }

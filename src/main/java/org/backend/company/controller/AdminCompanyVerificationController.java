@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.company.dto.request.ApproveCompanyVerificationRequest;
 import org.backend.company.dto.request.RejectCompanyVerificationRequest;
@@ -31,13 +30,19 @@ import java.util.List;
 import java.time.Instant;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/company-verification-requests")
 @Tag(name = "[Admin] [Company Verification] APIs", description = "Company verification review endpoints for Admin")
 public class AdminCompanyVerificationController {
 
     private final CompanyService companyService;
     private final AdminCompanyReadService adminRead;
+
+    public AdminCompanyVerificationController(
+            CompanyService companyService,
+            AdminCompanyReadService adminRead) {
+        this.companyService = companyService;
+        this.adminRead = adminRead;
+    }
 
     @Operation(summary = "Search company verification requests", description = "Pending queue by default; filter status, companyId and keyword; page starts at zero")
     @GetMapping

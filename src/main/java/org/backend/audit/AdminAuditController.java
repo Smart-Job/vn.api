@@ -3,7 +3,6 @@ package org.backend.audit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.springframework.data.domain.PageRequest;
@@ -17,10 +16,13 @@ import java.util.ArrayList;
 
 @RestController
 @RequestMapping("/api/v1/admin/audit-logs")
-@RequiredArgsConstructor
 @Tag(name = "[Admin] [Audit] APIs", description = "Read-only administrative audit trail.")
 public class AdminAuditController {
     private final AdminAuditRepository repository;
+
+    public AdminAuditController(AdminAuditRepository repository) {
+        this.repository = repository;
+    }
 
     @Operation(summary = "Search Admin audit logs", description = "Read successful Admin actions by actor, action, target and inclusive UTC timestamp range. Page is zero-based; size must be 1..100. No update/delete endpoints.")
     @GetMapping

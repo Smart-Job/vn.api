@@ -1,39 +1,55 @@
 package org.backend.post.service;
 
+import org.backend.address.entity.Address;
 import org.backend.post.entity.EmployerPost;
+import org.backend.post.entity.EmployerPostSalary;
+
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Reviewable content; operational status and notification preferences do not change the content revision. */
 public final class PostContent {
     private PostContent() { }
-    public static Map<String, Object> snapshot(EmployerPost p) {
+    public static Map<String, Object> snapshot(EmployerPost post) {
         Map<String, Object> values = new LinkedHashMap<>();
-        values.put("title", p.getTitle()); values.put("description", p.getDescription());
-        values.put("workType", p.getWorkType()); values.put("jobType", p.getJobType());
-        values.put("positions", p.getPositions()); values.put("minExperience", p.getMinExperience());
-        values.put("maxExperience", p.getMaxExperience()); values.put("experienceLevelCode", p.getExperienceLevelCode());
-        values.put("skillCodes", p.getSkillCodes() == null ? null : java.util.List.copyOf(p.getSkillCodes()));
-        values.put("benefitCodes", p.getBenefitCodes() == null ? null : java.util.List.copyOf(p.getBenefitCodes()));
-        values.put("jobPositionCode", p.getJobPositionCode()); values.put("showContactInformation", p.isShowContactInformation());
-        values.put("expireDate", p.getExpireDate() == null ? null : p.getExpireDate().toString());
-        Map<String, Object> salary = new LinkedHashMap<>();
-        if (p.getSalary() != null) {
-            var s = p.getSalary();
-            salary.put("mode", s.getSalaryMode()); salary.put("target", s.getSalaryTarget());
-            salary.put("min", s.getMin()); salary.put("max", s.getMax()); salary.put("amount", s.getAmount());
-            salary.put("currency", s.getCurrency()); salary.put("period", s.getPeriod());
+        values.put("title", post.getTitle());
+        values.put("description", post.getDescription());
+        values.put("workType", post.getWorkType());
+        values.put("jobType", post.getJobType());
+        values.put("positions", post.getPositions());
+        values.put("minExperience", post.getMinExperience());
+        values.put("maxExperience", post.getMaxExperience());
+        values.put("experienceLevelCode", post.getExperienceLevelCode());
+        values.put("skillCodes", post.getSkillCodes() == null ? null : List.copyOf(post.getSkillCodes()));
+        values.put("benefitCodes", post.getBenefitCodes() == null ? null : List.copyOf(post.getBenefitCodes()));
+        values.put("jobPositionCode", post.getJobPositionCode());
+        values.put("showContactInformation", post.isShowContactInformation());
+        values.put("expireDate", post.getExpireDate() == null ? null : post.getExpireDate().toString());
+
+        Map<String, Object> salarySnapshot = new LinkedHashMap<>();
+        EmployerPostSalary salary = post.getSalary();
+        if (salary != null) {
+            salarySnapshot.put("mode", salary.getSalaryMode());
+            salarySnapshot.put("target", salary.getSalaryTarget());
+            salarySnapshot.put("min", salary.getMin());
+            salarySnapshot.put("max", salary.getMax());
+            salarySnapshot.put("amount", salary.getAmount());
+            salarySnapshot.put("currency", salary.getCurrency());
+            salarySnapshot.put("period", salary.getPeriod());
         }
-        values.put("salary", salary);
-        Map<String, Object> location = new LinkedHashMap<>();
-        if (p.getLocation() != null) {
-            var a = p.getLocation();
-            location.put("detailAddress", a.getDetailAddress());
-            location.put("provinceCode", a.getProvince() == null ? null : a.getProvince().getCode());
-            location.put("wardCode", a.getWard() == null ? null : a.getWard().getCode());
-            location.put("latitude", a.getLatitude()); location.put("longitude", a.getLongitude());
+        values.put("salary", salarySnapshot);
+
+        Map<String, Object> locationSnapshot = new LinkedHashMap<>();
+        Address location = post.getLocation();
+        if (location != null) {
+            locationSnapshot.put("detailAddress", location.getDetailAddress());
+            locationSnapshot.put("provinceCode", location.getProvince() == null ? null : location.getProvince().getCode());
+            locationSnapshot.put("wardCode", location.getWard() == null ? null : location.getWard().getCode());
+            locationSnapshot.put("latitude", location.getLatitude());
+            locationSnapshot.put("longitude", location.getLongitude());
         }
-        values.put("location", location);
+        values.put("location", locationSnapshot);
         return values;
     }
 }

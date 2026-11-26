@@ -1,6 +1,5 @@
 package org.backend.dashboard;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.application.repository.ApplicationRepository;
 import org.backend.company.entity.Company;
@@ -18,13 +17,25 @@ import java.util.EnumMap;
 import java.util.Map;
 
 @Service
-@RequiredArgsConstructor
 public class EmployerDashboardService {
     private final UserService userService;
     private final CompanyRepository companyRepository;
     private final EmployerPostRepository employerPostRepository;
     private final ApplicationRepository applicationRepository;
     private final InterviewRepository interviewRepository;
+
+    public EmployerDashboardService(
+            UserService userService,
+            CompanyRepository companyRepository,
+            EmployerPostRepository employerPostRepository,
+            ApplicationRepository applicationRepository,
+            InterviewRepository interviewRepository) {
+        this.userService = userService;
+        this.companyRepository = companyRepository;
+        this.employerPostRepository = employerPostRepository;
+        this.applicationRepository = applicationRepository;
+        this.interviewRepository = interviewRepository;
+    }
 
     @Transactional(readOnly = true)
     public EmployerDashboardOverviewResponse overview() {

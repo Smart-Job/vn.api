@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.company.dto.request.admin.AdminUpdateCompanyVerificationStatusRequest;
@@ -33,7 +32,6 @@ import java.util.List;
 import java.time.Instant;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/companies")
 @Tag(name = "[Admin] [Company] APIs", description = "Company management endpoints for Admin")
 public class AdminCompanyController {
@@ -42,6 +40,13 @@ public class AdminCompanyController {
 
     private final CompanyService companyService;
     private final AdminCompanyReadService adminRead;
+
+    public AdminCompanyController(
+            CompanyService companyService,
+            AdminCompanyReadService adminRead) {
+        this.companyService = companyService;
+        this.adminRead = adminRead;
+    }
 
     @Operation(summary = "Get companies", description = "Search, filter and paginate companies for admin")
     @ApiResponses(value = {

@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
-import lombok.RequiredArgsConstructor;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.common.response.PageResponse;
 import org.backend.interview.enums.InterviewStatus;
@@ -21,9 +20,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@RequiredArgsConstructor
 public class EmployerDashboardReadRepository {
     private final NamedParameterJdbcTemplate jdbc;
+
+    public EmployerDashboardReadRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     // Scope agrees with the existing employer application/interview APIs.
     private static final String POSTS = """
@@ -75,66 +77,83 @@ public class EmployerDashboardReadRepository {
     }
 
     public EmployerDashboardDetails.Tasks tasks(long companyId, long employerId, Instant now, Instant expiresBefore, int limit) {
-        var args=scope(companyId,employerId).addValue("now",Timestamp.from(now))
-                .addValue("expiresBefore",Timestamp.from(expiresBefore)).addValue("limit",limit);
-        long newApplications=count("SELECT count(*) " + APPLICATIONS + " AND a.status='APPLIED'",args);
-        long interviews=count("SELECT count(*) " + INTERVIEWS,args);
-        long expiring=count("SELECT count(*) " + POSTS + EXPIRING,args);
-        var recent=jdbc.query("""
+        MapSqlParameterSource parameters = scope(companyId, employerId)
+                .addValue("now", Timestamp.from(now))
+                .addValue("expiresBefore", Timestamp.from(expiresBefore))
+                .addValue("limit", limit);
+        long newApplicationCount = count("SELECT count(*) " + APPLICATIONS + " AND a.status='APPLIED'", parameters);
+        long upcomingInterviewCount = count("SELECT count(*) " + INTERVIEWS, parameters);
+        long expiringPostCount = count("SELECT count(*) " + POSTS + EXPIRING, parameters);
+        List<EmployerDashboardDetails.NewApplication> recentApplications = jdbc.query("""
                 SELECT a.id,p.id AS post_id,p.title,a.recruitment_round,a.full_name,a.created_at,a.status
                 """ + APPLICATIONS + " AND a.status='APPLIED' ORDER BY a.created_at DESC,a.id DESC LIMIT :limit",
-                args,(rs,n)->new EmployerDashboardDetails.NewApplication(rs.getLong("id"),rs.getLong("post_id"),
+                parameters, (rs, rowNumber) -> new EmployerDashboardDetails.NewApplication(rs.getLong("id"), rs.getLong("post_id"),
                         rs.getString("title"),rs.getInt("recruitment_round"),rs.getString("full_name"),
                         instant(rs,"created_at"),ApplicationStatus.valueOf(rs.getString("status"))));
-        var next=jdbc.query("""
+        List<EmployerDashboardDetails.UpcomingInterview> upcomingInterviews = jdbc.query("""
                 SELECT i.id,a.id AS application_id,p.id AS post_id,p.title,a.recruitment_round,
                        i.round_no,a.full_name,i.scheduled_at,i.ends_at,i.status
                 """ + INTERVIEWS + " ORDER BY i.scheduled_at,i.id LIMIT :limit",
-                args,(rs,n)->new EmployerDashboardDetails.UpcomingInterview(rs.getLong("id"),rs.getLong("application_id"),
+                parameters, (rs, rowNumber) -> new EmployerDashboardDetails.UpcomingInterview(rs.getLong("id"), rs.getLong("application_id"),
                         rs.getLong("post_id"),rs.getString("title"),rs.getInt("recruitment_round"),rs.getInt("round_no"),
                         rs.getString("full_name"),instant(rs,"scheduled_at"),instant(rs,"ends_at"),
                         InterviewStatus.valueOf(rs.getString("status"))));
-        var ending=jdbc.query("""
+        List<EmployerDashboardDetails.ExpiringPost> expiringPosts = jdbc.query("""
                 SELECT p.id,p.title,p.recruitment_round,LEAST(p.expire_date,p.paid_until) AS expires_at
                 """ + POSTS + EXPIRING + " ORDER BY expires_at,p.id LIMIT :limit",
-                args,(rs,n)->new EmployerDashboardDetails.ExpiringPost(rs.getLong("id"),rs.getString("title"),
+                parameters, (rs, rowNumber) -> new EmployerDashboardDetails.ExpiringPost(rs.getLong("id"), rs.getString("title"),
                         rs.getInt("recruitment_round"),instant(rs,"expires_at")));
-        return new EmployerDashboardDetails.Tasks(now,companyId,newApplications,interviews,expiring,7,recent,next,ending);
+        return new EmployerDashboardDetails.Tasks(
+                now, companyId, newApplicationCount, upcomingInterviewCount, expiringPostCount, 7,
+                recentApplications, upcomingInterviews, expiringPosts);
     }
 
     public EmployerDashboardDetails.Applications applications(long companyId, long employerId, Long postId,
             Integer round, DashboardPeriod period, Instant now) {
-        var args=scope(companyId,employerId).addValue("postId",postId).addValue("round",round)
-                .addValue("from",Timestamp.from(period.fromInclusive())).addValue("to",Timestamp.from(period.toExclusive()))
-                .addValue("zone",period.zoneId()).addValue("unit",period.groupBy()==DashboardPeriod.GroupBy.MONTH?"month":"day");
-        String filters=(postId==null?"":" AND p.id=:postId")+(round==null?"":" AND a.recruitment_round=:round")
-                +" AND a.created_at>=:from AND a.created_at<:to";
-        Map<LocalDate,Long> counts=new LinkedHashMap<>();
+        String timeUnit = period.groupBy() == DashboardPeriod.GroupBy.MONTH ? "month" : "day";
+        MapSqlParameterSource parameters = scope(companyId, employerId)
+                .addValue("postId", postId)
+                .addValue("round", round)
+                .addValue("from", Timestamp.from(period.fromInclusive()))
+                .addValue("to", Timestamp.from(period.toExclusive()))
+                .addValue("zone", period.zoneId())
+                .addValue("unit", timeUnit);
+        String postFilter = postId == null ? "" : " AND p.id=:postId";
+        String roundFilter = round == null ? "" : " AND a.recruitment_round=:round";
+        String dateFilter = " AND a.created_at>=:from AND a.created_at<:to";
+        Map<LocalDate, Long> countsByDate = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT CAST(date_trunc(:unit,a.created_at AT TIME ZONE :zone) AS date) AS bucket,count(*) AS total
-                """+APPLICATIONS+filters+" GROUP BY 1 ORDER BY 1",args,rs->{
-                    counts.put(rs.getObject("bucket",LocalDate.class),rs.getLong("total"));
+                """ + APPLICATIONS + postFilter + roundFilter + dateFilter + " GROUP BY 1 ORDER BY 1", parameters, row -> {
+                    countsByDate.put(row.getObject("bucket", LocalDate.class), row.getLong("total"));
                 });
-        return new EmployerDashboardDetails.Applications(now,companyId,postId,round,DashboardResponse.Period.from(period),
-                counts.values().stream().mapToLong(Long::longValue).sum(),period.series(counts));
+        long totalApplications = countsByDate.values().stream().mapToLong(Long::longValue).sum();
+        return new EmployerDashboardDetails.Applications(now, companyId, postId, round,
+                DashboardResponse.Period.from(period), totalApplications, period.series(countsByDate));
     }
 
     public PageResponse<EmployerDashboardDetails.Performance> performance(long companyId, long employerId,
             Long postId, Integer round, int page, int size, Instant now) {
-        var args=scope(companyId,employerId).addValue("postId",postId).addValue("round",round)
-                .addValue("now",Timestamp.from(now)).addValue("size",size).addValue("offset",(long)page*size);
-        String filter=postId==null?"":" AND p.id=:postId";
-        long total=count("SELECT count(*) "+POSTS+filter,args);
-        List<EmployerDashboardDetails.Performance> rows=jdbc.query("""
+        long offset = (long) page * size;
+        MapSqlParameterSource parameters = scope(companyId, employerId)
+                .addValue("postId", postId)
+                .addValue("round", round)
+                .addValue("now", Timestamp.from(now))
+                .addValue("size", size)
+                .addValue("offset", offset);
+        String postFilter = postId == null ? "" : " AND p.id=:postId";
+        long totalPosts = count("SELECT count(*) " + POSTS + postFilter, parameters);
+        // Page the posts before joining each selected post to a recruitment round and its applications.
+        List<EmployerDashboardDetails.Performance> rows = jdbc.query("""
                 SELECT p.id,p.title,p.status,p.positions AS post_positions,p.recruitment_round,
                        p.expire_date,p.paid_until,r.round_number,r.opened_at,r.closed_at,r.close_reason,
                        r.positions,r.legacy,s.applications,s.hired,
                        LEAST(p.expire_date,p.paid_until) AS expires_at,
                        EXISTS(SELECT 1
-                """+POSTS+PUBLIC+"""
+                 """ + POSTS + PUBLIC + """
                        AND p.id=chosen.id) AS publicly_open
                 FROM (SELECT p.id
-                """+POSTS+filter+"""
+                 """ + POSTS + postFilter + """
                       ORDER BY p.last_modified_at DESC NULLS LAST,p.id DESC LIMIT :size OFFSET :offset) chosen
                 JOIN employer_posts p ON p.id=chosen.id
                 LEFT JOIN post_recruitment_rounds r ON r.post_id=p.id AND r.round_number=COALESCE(:round,p.recruitment_round)
@@ -142,30 +161,51 @@ public class EmployerDashboardReadRepository {
                     SELECT count(*) AS applications,count(*) FILTER(WHERE a.status='HIRED') AS hired
                     FROM applications a WHERE a.post_id=p.id AND NOT a.is_deleted AND a.recruitment_round=r.round_number
                 ) s ON TRUE ORDER BY p.last_modified_at DESC NULLS LAST,p.id DESC
-                """,args,(rs,n)->performance(rs,now));
-        return PageResponse.<EmployerDashboardDetails.Performance>builder().items(rows).page(page).size(size)
-                .totalItems(total).totalPages((int)((total+size-1)/size)).first(page==0)
-                .last(((long)page+1)*size>=total).build();
+                 """, parameters, (row, rowNumber) -> mapPerformance(row, now));
+        int totalPages = (int) ((totalPosts + size - 1) / size);
+        return PageResponse.<EmployerDashboardDetails.Performance>builder()
+                .items(rows)
+                .page(page)
+                .size(size)
+                .totalItems(totalPosts)
+                .totalPages(totalPages)
+                .first(page == 0)
+                .last(offset + size >= totalPosts)
+                .build();
     }
 
-    private EmployerDashboardDetails.Performance performance(ResultSet rs, Instant now) throws SQLException {
-        var post=EmployerPost.builder().id(rs.getLong("id")).status(PostStatus.valueOf(rs.getString("status")))
-                .positions(rs.getInt("post_positions")).recruitmentRound(rs.getInt("recruitment_round"))
-                .expireDate(instant(rs,"expire_date")).paidUntil(instant(rs,"paid_until")).build();
-        Integer number=(Integer)rs.getObject("round_number");
-        RecruitmentRoundResponse round=null;
-        if(number!=null) {
-            round=RecruitmentRoundResponse.from(RecruitmentRound.builder().number(number)
-                    .openedAt(instant(rs,"opened_at")).closedAt(instant(rs,"closed_at")).closeReason(rs.getString("close_reason"))
-                    .positions(rs.getInt("positions")).legacy(rs.getBoolean("legacy")).build(),post,now);
+    private EmployerDashboardDetails.Performance mapPerformance(ResultSet row, Instant now) throws SQLException {
+        // Reuse the regular round response rules for deciding whether this round is current.
+        EmployerPost post = EmployerPost.builder()
+                .id(row.getLong("id"))
+                .status(PostStatus.valueOf(row.getString("status")))
+                .positions(row.getInt("post_positions"))
+                .recruitmentRound(row.getInt("recruitment_round"))
+                .expireDate(instant(row, "expire_date"))
+                .paidUntil(instant(row, "paid_until"))
+                .build();
+        Integer roundNumber = (Integer) row.getObject("round_number");
+        RecruitmentRoundResponse round = null;
+        if (roundNumber != null) {
+            RecruitmentRound selectedRound = RecruitmentRound.builder()
+                    .number(roundNumber)
+                    .openedAt(instant(row, "opened_at"))
+                    .closedAt(instant(row, "closed_at"))
+                    .closeReason(row.getString("close_reason"))
+                    .positions(row.getInt("positions"))
+                    .legacy(row.getBoolean("legacy"))
+                    .build();
+            round = RecruitmentRoundResponse.from(selectedRound, post, now);
         }
-        long hired=rs.getLong("hired");
-        int remaining=round==null?0:(int)Math.max(0,(long)round.getPositions()-hired);
-        boolean accepting=round!=null && round.isCurrent() && round.getClosedAt()==null
-                && remaining>0 && rs.getBoolean("publicly_open");
-        return new EmployerDashboardDetails.Performance(post.getId(),rs.getString("title"),post.getStatus(),round,
-                rs.getLong("applications"),hired,remaining,accepting,
-                round!=null && round.isCurrent()?instant(rs,"expires_at"):null);
+        long hired = row.getLong("hired");
+        int remainingPositions = round == null ? 0 : (int) Math.max(0, (long) round.getPositions() - hired);
+        boolean currentRound = round != null && round.isCurrent();
+        boolean acceptingApplications = currentRound && round.getClosedAt() == null
+                && remainingPositions > 0 && row.getBoolean("publicly_open");
+        return new EmployerDashboardDetails.Performance(
+                post.getId(), row.getString("title"), post.getStatus(), round,
+                row.getLong("applications"), hired, remainingPositions, acceptingApplications,
+                currentRound ? instant(row, "expires_at") : null);
     }
 
     private long count(String sql, MapSqlParameterSource args) {

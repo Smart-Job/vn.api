@@ -1,6 +1,5 @@
 package org.backend.lookup.service;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.audit.AdminAuditService;
 import org.backend.common.exception.*;
 import org.backend.common.response.PageResponse;
@@ -19,12 +18,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service
 public class AdminLookupService {
     private final LookupValueRepository values;
     private final AdminAccessPolicy access;
     private final AdminAuditService audit;
     private final jakarta.persistence.EntityManager entities;
+
+    public AdminLookupService(
+            LookupValueRepository values,
+            AdminAccessPolicy access,
+            AdminAuditService audit,
+            jakarta.persistence.EntityManager entities) {
+        this.values = values;
+        this.access = access;
+        this.audit = audit;
+        this.entities = entities;
+    }
 
     public record Catalog(String type, boolean managed) {}
 
@@ -73,9 +83,13 @@ public class AdminLookupService {
         User actor = access.beginMutation(LookupPermission.LOOKUP_ADMIN_MANAGE);
         String type = LookupTypes.requireManaged(request.getType());
         String code = request.getCode() == null ? "" : request.getCode().trim().toUpperCase(Locale.ROOT);
-        if (!code.matches("[A-Z][A-Z0-9_]{0,49}")) throw new BadRequestException(ErrorMessage.LOOKUP_INVALID);
+        if (!code.matches("[A-Z][A-Z0-9_]{0,49}")) {
+            throw new BadRequestException(ErrorMessage.LOOKUP_INVALID);
+        }
         // Includes soft-deleted rows: a retired identifier must never acquire a new meaning.
-        if (values.identifierExists(type, code)) throw new ConflictException(ErrorMessage.LOOKUP_DUPLICATE);
+        if (values.identifierExists(type, code)) {
+            throw new ConflictException(ErrorMessage.LOOKUP_DUPLICATE);
+        }
         LookupValue value = LookupValue.builder().type(type).code(code).active(true).build();
         apply(value, request);
         values.saveAndFlush(value);
@@ -90,7 +104,9 @@ public class AdminLookupService {
         LookupValue value = locked(id, request.getExpectedVersion());
         Map<String, Object> before = state(value);
         apply(value, request);
-        if (before.equals(state(value))) return response(value);
+        if (before.equals(state(value))) {
+            return response(value);
+        }
         flushMutation(value);
         audit.record(actor, "LOOKUP_UPDATE", "LOOKUP", id, before, state(value));
         return response(value);
@@ -100,26 +116,35 @@ public class AdminLookupService {
     public AdminLookupResponse status(Long id, LookupStatusRequest request) {
         User actor = access.beginMutation(LookupPermission.LOOKUP_ADMIN_MANAGE);
         LookupValue value = locked(id, request.getExpectedVersion());
-        if (request.getActive() == null || !StringUtils.hasText(request.getReason()) || request.getReason().length() > 500)
+        Boolean active = request.getActive();
+        String reason = request.getReason();
+        if (active == null || !StringUtils.hasText(reason) || reason.length() > 500) {
             throw new BadRequestException(ErrorMessage.LOOKUP_INVALID);
-        if (!request.getActive() && LookupTypes.isRequiredCode(value.getType(), value.getCode()))
+        }
+        if (!active && LookupTypes.isRequiredCode(value.getType(), value.getCode())) {
             throw new BadRequestException(ErrorMessage.LOOKUP_PROTECTED);
-        if (value.isActive() == request.getActive()) throw new ConflictException(ErrorMessage.LOOKUP_MODIFIED);
+        }
+        if (value.isActive() == active) {
+            throw new ConflictException(ErrorMessage.LOOKUP_MODIFIED);
+        }
         Map<String, Object> before = state(value);
-        value.setActive(request.getActive());
+        value.setActive(active);
         flushMutation(value);
         Map<String, Object> after = state(value);
-        after.put("reason", request.getReason().trim());
+        after.put("reason", reason.trim());
         audit.record(actor, value.isActive() ? "LOOKUP_REACTIVATE" : "LOOKUP_RETIRE", "LOOKUP", id, before, after);
         return response(value);
     }
 
-    private LookupValue locked(Long id, Long version) {
-        LookupValue v = values.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.LOOKUP_NOT_FOUND));
-        entities.refresh(v, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        LookupTypes.requireManaged(v.getType());
-        if (version == null || version != AdminLookupVersion.from(v)) throw new ConflictException(ErrorMessage.LOOKUP_MODIFIED);
-        return v;
+    private LookupValue locked(Long id, Long expectedVersion) {
+        LookupValue value = values.findForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.LOOKUP_NOT_FOUND));
+        entities.refresh(value, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        LookupTypes.requireManaged(value.getType());
+        if (expectedVersion == null || expectedVersion != AdminLookupVersion.from(value)) {
+            throw new ConflictException(ErrorMessage.LOOKUP_MODIFIED);
+        }
+        return value;
     }
 
     private void flushMutation(LookupValue value) {
@@ -127,26 +152,45 @@ public class AdminLookupService {
         entities.refresh(value);
     }
 
-    private void apply(LookupValue v, LookupFieldsRequest r) {
-        if (!StringUtils.hasText(r.getName()) || r.getName().length() > 100 || r.getDisplayOrder() == null
-                || r.getDisplayOrder() < 0 || r.getDisplayOrder() > 1000000
-                || tooLong(r.getNameEn(), 100) || tooLong(r.getDescription(), 255) || tooLong(r.getDescriptionEn(), 255))
+    private void apply(LookupValue value, LookupFieldsRequest request) {
+        String name = request.getName();
+        Integer displayOrder = request.getDisplayOrder();
+        boolean invalidName = !StringUtils.hasText(name) || name.length() > 100;
+        boolean invalidDisplayOrder = displayOrder == null || displayOrder < 0 || displayOrder > 1_000_000;
+        boolean invalidTranslation = tooLong(request.getNameEn(), 100)
+                || tooLong(request.getDescription(), 255) || tooLong(request.getDescriptionEn(), 255);
+        if (invalidName || invalidDisplayOrder || invalidTranslation) {
             throw new BadRequestException(ErrorMessage.LOOKUP_INVALID);
-        v.setName(r.getName().trim()); v.setNameEn(clean(r.getNameEn()));
-        v.setDescription(clean(r.getDescription())); v.setDescriptionEn(clean(r.getDescriptionEn()));
-        v.setDisplayOrder(r.getDisplayOrder());
+        }
+        value.setName(name.trim());
+        value.setNameEn(clean(request.getNameEn()));
+        value.setDescription(clean(request.getDescription()));
+        value.setDescriptionEn(clean(request.getDescriptionEn()));
+        value.setDisplayOrder(displayOrder);
     }
-    private boolean tooLong(String v, int max) { return v != null && v.length() > max; }
-    private String clean(String v) { return StringUtils.hasText(v) ? v.trim() : null; }
+
+    private boolean tooLong(String value, int maxLength) {
+        return value != null && value.length() > maxLength;
+    }
+
+    private String clean(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+
     private AdminLookupResponse response(LookupValue value) {
         return AdminLookupResponse.from(value, AdminLookupVersion.from(value));
     }
-    private Map<String, Object> state(LookupValue v) {
+    private Map<String, Object> state(LookupValue value) {
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("type", v.getType()); result.put("code", v.getCode()); result.put("name", v.getName());
-        result.put("nameEn", v.getNameEn()); result.put("description", v.getDescription());
-        result.put("descriptionEn", v.getDescriptionEn()); result.put("active", v.isActive());
-        result.put("displayOrder", v.getDisplayOrder()); result.put("version", AdminLookupVersion.from(v));
+        result.put("type", value.getType());
+        result.put("code", value.getCode());
+        result.put("name", value.getName());
+        result.put("nameEn", value.getNameEn());
+        result.put("description", value.getDescription());
+        result.put("descriptionEn", value.getDescriptionEn());
+        result.put("active", value.isActive());
+        result.put("displayOrder", value.getDisplayOrder());
+        result.put("version", AdminLookupVersion.from(value));
         return result;
     }
 }

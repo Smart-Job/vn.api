@@ -127,7 +127,9 @@ public class EmployerPostServiceImpl implements EmployerPostService {
                     new RoundClose(Instant.now(), "MANUAL"));
             savedPost = employerPostRepository.save(savedPost);
         }
-        if (savedPost.getStatus() == PostStatus.ACTIVE) requestRiskReview(savedPost);
+        if (savedPost.getStatus() == PostStatus.ACTIVE) {
+            requestRiskReview(savedPost.getId());
+        }
         return CreateEmployerPostResponse.builder()
                 .id(savedPost.getId())
                 .build();
@@ -141,8 +143,10 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         Company company = getVerifiedCurrentEmployerCompany(employer);
         EmployerPost post = getOwnedPost(id, employer.getId());
         applyRequest(post, request, company, false);
-        EmployerPost savedPost=employerPostRepository.save(post);
-        if(savedPost.getStatus()==PostStatus.ACTIVE)requestRiskReview(savedPost);
+        EmployerPost savedPost = employerPostRepository.save(post);
+        if (savedPost.getStatus() == PostStatus.ACTIVE) {
+            requestRiskReview(savedPost.getId());
+        }
         return toResponse(savedPost);
     }
 
@@ -178,13 +182,15 @@ public class EmployerPostServiceImpl implements EmployerPostService {
         boolean newRound = needsNewRound(post, now);
         applyStatus(post, request.getStatus(), employer, newRound, roundClose(post, now));
         EmployerPost savedPost = employerPostRepository.save(post);
-        if (newRound && savedPost.getStatus() == PostStatus.ACTIVE) requestRiskReview(savedPost);
+        if (newRound && savedPost.getStatus() == PostStatus.ACTIVE) {
+            requestRiskReview(savedPost.getId());
+        }
         return toResponse(savedPost);
     }
 
-    private void requestRiskReview(EmployerPost post) {
-        eventPublisher.publishEvent(new AdminPostRiskReviewRequestedEvent(
-                post.getId(), UUID.randomUUID().toString()));
+    private void requestRiskReview(Long postId) {
+        String reviewRequestId = UUID.randomUUID().toString();
+        eventPublisher.publishEvent(new AdminPostRiskReviewRequestedEvent(postId, reviewRequestId));
     }
 
     @Override

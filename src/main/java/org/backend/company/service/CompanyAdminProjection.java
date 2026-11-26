@@ -1,7 +1,6 @@
 package org.backend.company.service;
 
 import jakarta.persistence.EntityManager;
-import lombok.RequiredArgsConstructor;
 import org.backend.company.entity.Company;
 import org.backend.company.entity.CompanyVerificationRequest;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -15,10 +14,16 @@ import java.util.Map;
 
 /** Admin-only projections over existing business records. No duplicate company state is stored. */
 @Service
-@RequiredArgsConstructor
 public class CompanyAdminProjection {
     private final NamedParameterJdbcTemplate jdbc;
     private final EntityManager entityManager;
+
+    public CompanyAdminProjection(
+            NamedParameterJdbcTemplate jdbc,
+            EntityManager entityManager) {
+        this.jdbc = jdbc;
+        this.entityManager = entityManager;
+    }
 
     // Include child rows because another application may edit them without updating companies.
     static final String COMPANY_CONTENT = """

@@ -3,7 +3,6 @@ package org.backend.lookup.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.*;
 import org.backend.lookup.dto.request.*;
 import org.backend.lookup.dto.response.AdminLookupResponse;
@@ -16,11 +15,15 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.time.Instant;
 
-@RestController @RequiredArgsConstructor
+@RestController
 @RequestMapping("/api/v1/admin/lookups")
 @Tag(name = "[Admin] [Lookup] APIs", description = "Manage permitted catalog values without changing identifiers.")
 public class AdminLookupController {
     private final AdminLookupService lookups;
+
+    public AdminLookupController(AdminLookupService lookups) {
+        this.lookups = lookups;
+    }
 
     @Operation(summary = "List lookup types", description = "List known lookup types and whether Admin can manage their values.")
     @GetMapping("/types") @PreAuthorize("hasAuthority('lookup_admin_read')")

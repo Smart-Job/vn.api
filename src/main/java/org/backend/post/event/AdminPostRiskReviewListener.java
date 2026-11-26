@@ -1,6 +1,5 @@
 package org.backend.post.event;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.post.entity.AdminPostRiskAssessment;
 import org.backend.post.enums.AdminPostRiskAssessmentStatus;
@@ -15,10 +14,16 @@ import java.time.Instant;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class AdminPostRiskReviewListener {
     private final AdminPostRiskAssessmentRepository assessments;
     private final AdminPostRiskReviewService reviewer;
+
+    public AdminPostRiskReviewListener(
+            AdminPostRiskAssessmentRepository assessments,
+            AdminPostRiskReviewService reviewer) {
+        this.assessments = assessments;
+        this.reviewer = reviewer;
+    }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void queue(AdminPostRiskReviewRequestedEvent event) {

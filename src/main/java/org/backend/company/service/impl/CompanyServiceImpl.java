@@ -432,9 +432,12 @@ public class CompanyServiceImpl implements CompanyService {
                 || company.getVerificationStatus() != CompanyVerificationStatus.PENDING) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
         }
-        var latest = verificationRequestRepository.findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(companyId)
+        CompanyVerificationRequest latestRequest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(companyId)
                 .orElseThrow(() -> new ConflictException("No current verification dossier"));
-        if (!requestId.equals(latest.getId())) throw new ConflictException("Only the latest pending dossier can be reviewed");
+        if (!requestId.equals(latestRequest.getId())) {
+            throw new ConflictException("Only the latest pending dossier can be reviewed");
+        }
         if (newRequestStatus == CompanyVerificationRequestStatus.APPROVED) {
             access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
             CommonFile document = requireFile(verificationRequest.getBusinessRegistrationDocumentFileId(), Set.of(FileType.BUSINESS_REGISTRATION));
@@ -445,7 +448,9 @@ public class CompanyServiceImpl implements CompanyService {
         } else {
             rejectionReason = requiredNote(rejectionReason);
         }
-        if (note != null && note.length() > 500) throw new BadRequestException("Note must not exceed 500 characters");
+        if (note != null && note.length() > 500) {
+            throw new BadRequestException("Note must not exceed 500 characters");
+        }
         Map<String, Object> before = new java.util.LinkedHashMap<>(companyState(company));
         before.put("requestStatus", verificationRequest.getStatus());
         before.put("requestVersion", requestVersion);
@@ -552,12 +557,18 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     private void requireVersion(long version, Long expected) {
-        if (expected == null || expected < 0) throw new BadRequestException("expectedVersion is required and must be nonnegative");
-        if (expected != version) throw new ConflictException(ErrorMessage.COMPANY_MODIFIED);
+        if (expected == null || expected < 0) {
+            throw new BadRequestException("expectedVersion is required and must be nonnegative");
+        }
+        if (expected != version) {
+            throw new ConflictException(ErrorMessage.COMPANY_MODIFIED);
+        }
     }
 
     private String requiredNote(String note) {
-        if (!StringUtils.hasText(note) || note.length() > 500) throw new BadRequestException("A reason of 1 to 500 characters is required");
+        if (!StringUtils.hasText(note) || note.length() > 500) {
+            throw new BadRequestException("A reason of 1 to 500 characters is required");
+        }
         return note.trim();
     }
 
@@ -567,15 +578,28 @@ public class CompanyServiceImpl implements CompanyService {
     }
 
     private boolean legalIdentityChanged(Company company, UpdateCompanyRequest request) {
-        if (company.getCompanyType() != request.getCompanyType()
+        boolean registrationDetailsChanged = company.getCompanyType() != request.getCompanyType()
                 || !java.util.Objects.equals(company.getTaxCode(), normalizeOptional(request.getTaxCode()))
-                || !java.util.Objects.equals(company.getName(), normalizeOptional(request.getName()))) return true;
-        Address address = company.getAddress();
+                || !java.util.Objects.equals(company.getName(), normalizeOptional(request.getName()));
+        if (registrationDetailsChanged) {
+            return true;
+        }
+
+        Address currentAddress = company.getAddress();
         var requestedAddress = request.getAddress();
-        if (address == null || requestedAddress == null) return address != null || requestedAddress != null;
-        return !java.util.Objects.equals(address.getDetailAddress(), normalizeOptional(requestedAddress.getDetailAddress()))
-                || !java.util.Objects.equals(address.getProvince() == null ? null : address.getProvince().getCode(), requestedAddress.getProvinceCode())
-                || !java.util.Objects.equals(address.getWard() == null ? null : address.getWard().getCode(), requestedAddress.getWardCode());
+        if (currentAddress == null || requestedAddress == null) {
+            return currentAddress != null || requestedAddress != null;
+        }
+        if (!java.util.Objects.equals(
+                currentAddress.getDetailAddress(), normalizeOptional(requestedAddress.getDetailAddress()))) {
+            return true;
+        }
+        var provinceCode = currentAddress.getProvince() == null ? null : currentAddress.getProvince().getCode();
+        if (!java.util.Objects.equals(provinceCode, requestedAddress.getProvinceCode())) {
+            return true;
+        }
+        var wardCode = currentAddress.getWard() == null ? null : currentAddress.getWard().getCode();
+        return !java.util.Objects.equals(wardCode, requestedAddress.getWardCode());
     }
 
     private Company getOrCreateCurrentEmployerCompany() {

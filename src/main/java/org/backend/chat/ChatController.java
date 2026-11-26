@@ -2,7 +2,6 @@ package org.backend.chat;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.backend.chat.ChatModels.*;
 import org.backend.common.response.ApiResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,12 +12,15 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/chat/conversations")
-@RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('EMPLOYER','JOB_SEEKER')")
 @ConditionalOnProperty(prefix="app.chat",name="enabled",havingValue="true",matchIfMissing=true)
 @Tag(name="[Chat] Recruitment",description="Employer/job seeker messaging after an application. All reads/writes enforce participant ownership; Admin and the AI agent are separate. WebSocket /ws/chat uses AUTH as its first frame; see docs/recruitment-chat-fe.md.")
 public class ChatController {
     private final ChatService service;
+
+    public ChatController(ChatService service) {
+        this.service = service;
+    }
 
     @PostMapping
     @Operation(summary="Open or reuse a recruitment conversation",

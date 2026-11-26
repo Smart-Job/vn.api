@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.user.admin.dto.request.AdminUpdateUserStatusRequest;
@@ -27,7 +26,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/users")
 @Tag(name = "[Admin] [User Management] APIs", description = "User management endpoints for Admin")
 public class AdminUserManagementController {
@@ -36,6 +34,13 @@ public class AdminUserManagementController {
 
     private final AdminUserManagementService adminUserManagementService;
     private final org.backend.audit.AdminAuditRepository auditRepository;
+
+    public AdminUserManagementController(
+            AdminUserManagementService adminUserManagementService,
+            org.backend.audit.AdminAuditRepository auditRepository) {
+        this.adminUserManagementService = adminUserManagementService;
+        this.auditRepository = auditRepository;
+    }
 
     @Operation(summary = "Get users", description = "Search, filter and paginate users for admin")
     @ApiResponses(value = {

@@ -2,7 +2,6 @@ package org.backend.dashboard;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -16,13 +15,19 @@ import java.time.LocalDate;
 import org.backend.common.response.PageResponse;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/employer/dashboard")
 @PreAuthorize("hasRole('EMPLOYER')")
 @Tag(name = "[Employer] [Dashboard] APIs", description = "Dashboard summary for the authenticated employer")
 public class EmployerDashboardController {
     private final EmployerDashboardService service;
     private final EmployerDashboardReadService details;
+
+    public EmployerDashboardController(
+            EmployerDashboardService service,
+            EmployerDashboardReadService details) {
+        this.service = service;
+        this.details = details;
+    }
 
     @GetMapping("/tasks")
     @Operation(summary = "Việc tuyển dụng cần xử lý hiện tại",

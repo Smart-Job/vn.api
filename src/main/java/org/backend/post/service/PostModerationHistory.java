@@ -1,6 +1,5 @@
 package org.backend.post.service;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.post.entity.*;
 import org.backend.post.enums.PostModerationStatus;
 import org.backend.post.repository.PostModerationEventRepository;
@@ -9,9 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service
 public class PostModerationHistory {
     private final PostModerationEventRepository events;
+
+    public PostModerationHistory(PostModerationEventRepository events) {
+        this.events = events;
+    }
     @Transactional(propagation=Propagation.MANDATORY)
     public void record(EmployerPost post,User actor,String action,PostModerationStatus target,
                        PostAdditionalContentReader.Content current,String reason) {

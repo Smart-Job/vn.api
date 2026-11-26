@@ -2,7 +2,6 @@ package org.backend.post.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.post.dto.request.admin.AdminPostFilterRequest;
 import org.backend.post.dto.response.AdminPostResponse;
@@ -18,13 +17,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/posts")
 @PreAuthorize("hasAuthority('post_admin_read')")
 @Tag(name = "[Admin] [Post] APIs", description = "Job post monitoring endpoints for Admin")
 public class AdminPostController {
 
     private final AdminPostReadService employerPostService;
+
+    public AdminPostController(AdminPostReadService employerPostService) {
+        this.employerPostService = employerPostService;
+    }
 
     @Operation(summary = "Search job posts", description = "Search by recruitment status, company, employer, keyword, moderationStatus and publicationHeld. Includes the latest automatic AI risk assessment when available. Moderation fields remain compatible with the deployed Admin web; an approval is not required before Employer publication.")
     @PostMapping("/search")

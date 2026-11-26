@@ -1,6 +1,5 @@
 package org.backend.dashboard;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.application.enums.ApplicationStatus;
 import org.backend.company.enums.CompanyVerificationStatus;
 import org.backend.post.enums.PostModerationStatus;
@@ -21,9 +20,12 @@ import java.util.Map;
 
 /** Only SELECTs against existing tables. SQL identifiers come exclusively from this class. */
 @Repository
-@RequiredArgsConstructor
 public class AdminDashboardRepository {
     private final NamedParameterJdbcTemplate jdbc;
+
+    public AdminDashboardRepository(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     public enum Resource {
         ACCOUNTS("users b"), COMPANIES("companies b"),
@@ -42,24 +44,32 @@ public class AdminDashboardRepository {
 
     private record Count(String key, long total, long newCount) { }
 
+    private record AccountCounts(UserRole role, long total, long newCount, long locked, long unverified) {
+    }
+
     public DashboardResponse.Accounts accounts(DashboardPeriod period) {
-        var totals = zeros(UserRole.class);
-        var additions = zeros(UserRole.class);
-        long[] extra = new long[2];
-        jdbc.query("""
+        Map<UserRole, Long> totalsByRole = zeros(UserRole.class);
+        Map<UserRole, Long> newAccountsByRole = zeros(UserRole.class);
+        List<AccountCounts> counts = jdbc.query("""
                 SELECT b.role, count(*) AS total,
                   count(*) FILTER(WHERE b.created_at >= :from AND b.created_at < :to) AS new_count,
                   count(*) FILTER(WHERE NOT b.active) AS locked_count,
                   count(*) FILTER(WHERE NOT b.email_verified) AS unverified_count
                 FROM users b WHERE NOT b.is_deleted GROUP BY b.role
-                """, params(period), rs -> {
-            var role = UserRole.valueOf(rs.getString("role"));
-            totals.put(role, rs.getLong("total"));
-            additions.put(role, rs.getLong("new_count"));
-            extra[0] += rs.getLong("locked_count");
-            extra[1] += rs.getLong("unverified_count");
-        });
-        return new DashboardResponse.Accounts(sum(totals), totals, extra[0], extra[1], sum(additions), additions);
+                """, params(period), (row, rowNumber) -> new AccountCounts(
+                UserRole.valueOf(row.getString("role")), row.getLong("total"), row.getLong("new_count"),
+                row.getLong("locked_count"), row.getLong("unverified_count")));
+
+        long lockedAccounts = 0;
+        long unverifiedAccounts = 0;
+        for (AccountCounts count : counts) {
+            totalsByRole.put(count.role(), count.total());
+            newAccountsByRole.put(count.role(), count.newCount());
+            lockedAccounts += count.locked();
+            unverifiedAccounts += count.unverified();
+        }
+        return new DashboardResponse.Accounts(sum(totalsByRole), totalsByRole, lockedAccounts, unverifiedAccounts,
+                sum(newAccountsByRole), newAccountsByRole);
     }
 
     public DashboardResponse.Companies companies(DashboardPeriod period, int limit) {

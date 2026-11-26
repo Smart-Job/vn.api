@@ -2,7 +2,6 @@ package org.backend.post.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.post.dto.response.AdminPostAdditionalFields;
@@ -13,10 +12,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service
 public class PostAdditionalContentReader {
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper mapper;
+
+    public PostAdditionalContentReader(
+            NamedParameterJdbcTemplate jdbc,
+            ObjectMapper mapper) {
+        this.jdbc = jdbc;
+        this.mapper = mapper;
+    }
 
     public record Content(AdminPostAdditionalFields fields, Map<String, Object> reviewed,
                           AdminPostReviewFields state, boolean contentCurrent, Map<String, Object> reviewContent) {}

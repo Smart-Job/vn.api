@@ -1,6 +1,5 @@
 package org.backend.role.service;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.common.exception.ForbiddenException;
 import org.springframework.stereotype.Service;
@@ -9,9 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 /** Validates deployment configuration; existing roles and grants are never seeded or reset. */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AdminRoleTemplateSeeder {
     private final AdminRoleIdentity identity;
+
+    public AdminRoleTemplateSeeder(AdminRoleIdentity identity) {
+        this.identity = identity;
+    }
 
     @Transactional(readOnly = true)
     public void seedRoles() {

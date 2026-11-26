@@ -1,6 +1,5 @@
 package org.backend.file.admin.service;
 
-import lombok.RequiredArgsConstructor;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
 import org.backend.company.permissions.CompanyPermission;
@@ -14,10 +13,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 public class AdminFileAccessPolicy {
 
     private final AdminFileReferenceRepository references;
+
+    public AdminFileAccessPolicy(AdminFileReferenceRepository references) {
+        this.references = references;
+    }
 
     @Transactional(readOnly = true)
     public void ensureAllowed(User admin, CommonFile file) {

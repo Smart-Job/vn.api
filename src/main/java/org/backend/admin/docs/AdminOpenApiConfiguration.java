@@ -130,12 +130,16 @@ public class AdminOpenApiConfiguration {
     }
 
     private static void documentQuery(Operation operation, HandlerMethod handler) {
-        if (operation.getParameters() == null) return;
-        boolean dashboard = handler.getBeanType().getName().startsWith("org.backend.dashboard.");
+        if (operation.getParameters() == null) {
+            return;
+        }
+        boolean dashboardEndpoint = handler.getBeanType().getName().startsWith("org.backend.dashboard.");
         for (var parameter : operation.getParameters()) {
-            if (!"query".equals(parameter.getIn())) continue;
+            if (!"query".equals(parameter.getIn())) {
+                continue;
+            }
             String description = switch (parameter.getName()) {
-                case "from", "to" -> dashboard
+                case "from", "to" -> dashboardEndpoint
                         ? "Inclusive date YYYY-MM-DD in Asia/Ho_Chi_Minh. Defaults to the last 30 days ending today; ordered range at most 366 days; future dates are rejected. Only newInPeriod/series use this range; totals, current statuses and queues are current."
                         : "ISO-8601 instant with timezone, for example 2026-10-01T00:00:00Z. Audit range endpoints are inclusive.";
                 case "groupBy" -> "DAY or MONTH. Buckets use Vietnam time, include empty buckets and clip the first/last bucket to the requested range.";
@@ -147,8 +151,10 @@ public class AdminOpenApiConfiguration {
                 case "sortDirection" -> "asc or desc; unrecognized values use desc.";
                 default -> null;
             };
-            if (description != null && (parameter.getDescription() == null || parameter.getDescription().isBlank()))
+            boolean descriptionMissing = parameter.getDescription() == null || parameter.getDescription().isBlank();
+            if (description != null && descriptionMissing) {
                 parameter.setDescription(description);
+            }
         }
     }
 }

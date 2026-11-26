@@ -2,7 +2,6 @@ package org.backend.dashboard;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
@@ -16,11 +15,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/dashboard")
 @Tag(name = "[Admin] Dashboard", description = "Read-only platform statistics, scoped by existing resource permissions")
 public class AdminDashboardController {
     private final AdminDashboardService service;
+
+    public AdminDashboardController(AdminDashboardService service) {
+        this.service = service;
+    }
 
     @GetMapping("/accounts")
     @PreAuthorize("hasAuthority('internal_user_read')")

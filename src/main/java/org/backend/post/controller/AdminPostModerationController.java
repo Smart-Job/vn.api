@@ -3,7 +3,6 @@ package org.backend.post.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.backend.common.response.ApiResponse;
 import org.backend.common.response.PageResponse;
 import org.backend.post.dto.request.admin.PostModerateRequest;
@@ -21,11 +20,14 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 
 @RestController
-@RequiredArgsConstructor
 @RequestMapping("/api/v1/admin/posts")
 @Tag(name = "[Admin] [Post Moderation] APIs")
 public class AdminPostModerationController {
     private final AdminPostModerationService moderation;
+
+    public AdminPostModerationController(AdminPostModerationService moderation) {
+        this.moderation = moderation;
+    }
     @Operation(summary = "Get moderation queue", description = "Optional post-publication review used by the deployed Admin web. PENDING includes only ACTIVE posts of verified, non-deleted companies within publication dates and without a matching decision or explicit hold. This is not an Employer submission or a prerequisite for publication.")
     @GetMapping("/moderation-queue")
     @PreAuthorize("hasAuthority('post_admin_read')")

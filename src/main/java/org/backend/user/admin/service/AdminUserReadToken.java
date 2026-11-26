@@ -10,6 +10,9 @@ import java.security.NoSuchAlgorithmException;
 
 /** Opaque current-state fingerprint for Admin DTOs; not a persistent or monotonic revision. */
 public final class AdminUserReadToken {
+    // Keep the existing version range within JavaScript's safe integer range.
+    private static final long VERSION_MASK = (1L << 52) - 1;
+
     private AdminUserReadToken() { }
 
     public static long of(User user) {
@@ -22,7 +25,7 @@ public final class AdminUserReadToken {
             }
             if (user.getRoles() != null) user.getRoles().stream().map(Role::getId)
                     .filter(java.util.Objects::nonNull).sorted().forEach(id -> append(digest, id));
-            return ByteBuffer.wrap(digest.digest()).getLong() & ((1L << 52) - 1);
+            return ByteBuffer.wrap(digest.digest()).getLong() & VERSION_MASK;
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is unavailable", impossible);
         }

@@ -7,6 +7,9 @@ import java.security.NoSuchAlgorithmException;
 
 /** Equality token for Admin read/edit forms; no schema or shared entity version column. */
 public final class AdminSnapshotToken {
+    // Keep the existing version range within JavaScript's safe integer range.
+    private static final long VERSION_MASK = (1L << 52) - 1;
+
     private AdminSnapshotToken() { }
     public static long of(Object... fields) {
         try {
@@ -16,7 +19,7 @@ public final class AdminSnapshotToken {
                 hash.update(ByteBuffer.allocate(4).putInt(field == null ? -1 : bytes.length).array());
                 hash.update(bytes);
             }
-            return ByteBuffer.wrap(hash.digest()).getLong() & ((1L << 52) - 1);
+            return ByteBuffer.wrap(hash.digest()).getLong() & VERSION_MASK;
         } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 }
