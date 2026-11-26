@@ -1,5 +1,6 @@
 package org.backend.interview.service.impl;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.application.enums.ApplicationActorType;
 import org.backend.common.exception.BadRequestException;
@@ -22,8 +23,7 @@ import org.backend.interview.videosdk.VideoSdkSession;
 import org.backend.user.entity.User;
 import org.backend.user.service.UserService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -35,6 +35,7 @@ import java.util.Set;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class InterviewCallServiceImpl implements InterviewCallService {
     private final InterviewRepository interviewRepository;
     private final InterviewCallEventRepository eventRepository;
@@ -42,38 +43,23 @@ public class InterviewCallServiceImpl implements InterviewCallService {
     private final VideoSdkProperties videoSdkProperties;
     private final InterviewProperties properties;
     private final UserService userService;
-    private final TransactionTemplate transaction;
-
-    public InterviewCallServiceImpl(InterviewRepository interviewRepository, InterviewCallEventRepository eventRepository,
-                                    VideoSdkClient videoSdkClient, VideoSdkProperties videoSdkProperties,
-                                    InterviewProperties properties, UserService userService,
-                                    PlatformTransactionManager transactionManager) {
-        this.interviewRepository = interviewRepository;
-        this.eventRepository = eventRepository;
-        this.videoSdkClient = videoSdkClient;
-        this.videoSdkProperties = videoSdkProperties;
-        this.properties = properties;
-        this.userService = userService;
-        this.transaction = new TransactionTemplate(transactionManager);
-    }
 
     private record JoinTarget(Long interviewId, String roomId, Instant joinClosesAt, String displayName) {
     }
 
     @Override
+    @Transactional
     public JoinInterviewResponse join(Long interviewId, ApplicationActorType side) {
         User user = userService.getCurrentUserLogin();
         Instant now = Instant.now();
-        JoinTarget target = transaction.execute(status -> joinTarget(interviewId, side, user, now));
+        JoinTarget target = joinTarget(interviewId, side, user, now);
         if (!videoSdkProperties.isConfigured()) {
             throw new ServiceUnavailableException(ErrorMessage.INTERVIEW_VIDEO_UNAVAILABLE);
         }
         String roomId = target.roomId() != null ? target.roomId() : createRoom(target, now);
         // IR-46: ghi nhận người vào ngay ở API, không chờ webhook.
-        transaction.executeWithoutResult(status -> {
-            if (side == ApplicationActorType.EMPLOYER) interviewRepository.markEmployerJoined(interviewId, now);
-            else interviewRepository.markCandidateJoined(interviewId, now);
-        });
+        if (side == ApplicationActorType.EMPLOYER) interviewRepository.markEmployerJoined(interviewId, now);
+        else interviewRepository.markCandidateJoined(interviewId, now);
         String participantId = String.valueOf(user.getId());
         try {
             return JoinInterviewResponse.builder()
@@ -111,7 +97,7 @@ public class InterviewCallServiceImpl implements InterviewCallService {
     }
 
     /**
-     * IR-44: tạo phòng ngoài transaction rồi ghi bằng UPDATE có điều kiện. Thua cuộc đua thì vô hiệu phòng thừa
+     * IR-44: tạo phòng qua VideoSDK rồi ghi bằng UPDATE có điều kiện. Thua cuộc đua thì vô hiệu phòng thừa
      * và dùng phòng của bên thắng.
      */
     private String createRoom(JoinTarget target, Instant now) {
@@ -123,20 +109,20 @@ public class InterviewCallServiceImpl implements InterviewCallService {
             log.error("Cannot create VideoSDK room for interview {}", target.interviewId(), exception);
             throw new ServiceUnavailableException(ErrorMessage.INTERVIEW_VIDEO_UNAVAILABLE);
         }
-        Integer attached = transaction.execute(status -> interviewRepository.attachRoom(target.interviewId(), created));
-        if (attached != null && attached == 1) return created;
+        int attached = interviewRepository.attachRoom(target.interviewId(), created);
+        if (attached == 1) return created;
         try {
             videoSdkClient.deactivateRoom(created);
         } catch (VideoSdkException exception) {
             log.warn("Cannot deactivate redundant VideoSDK room {}", created, exception);
         }
-        String winner = transaction.execute(status -> interviewRepository.findById(target.interviewId())
-                .map(Interview::getVideosdkRoomId).orElse(null));
+        String winner = interviewRepository.findRoomId(target.interviewId());
         if (winner == null) throw new ConflictException(ErrorMessage.INTERVIEW_MODIFIED);
         return winner;
     }
 
     @Override
+    @Transactional
     public void closeRooms(Collection<String> roomIds) {
         if (roomIds.isEmpty() || !videoSdkProperties.isConfigured()) return;
         for (String roomId : roomIds) {
@@ -148,7 +134,7 @@ public class InterviewCallServiceImpl implements InterviewCallService {
             }
             try {
                 videoSdkClient.deactivateRoom(roomId);
-                transaction.executeWithoutResult(status -> interviewRepository.markRoomClosed(roomId, Instant.now()));
+                interviewRepository.markRoomClosed(roomId, Instant.now());
             } catch (VideoSdkException exception) {
                 log.warn("Cannot deactivate VideoSDK room {}, will retry", roomId, exception);
             }
@@ -156,16 +142,17 @@ public class InterviewCallServiceImpl implements InterviewCallService {
     }
 
     @Override
+    @Transactional
     public void syncCallStats(Long interviewId) {
         if (!videoSdkProperties.isConfigured()) return;
         record Target(Long employerId, Long candidateId, Set<String> roomIds) {
         }
-        Target target = transaction.execute(status -> interviewRepository.findById(interviewId).map(interview -> {
+        Target target = interviewRepository.findById(interviewId).map(interview -> {
             Set<String> rooms = new LinkedHashSet<>();
             if (interview.getVideosdkRoomId() != null) rooms.add(interview.getVideosdkRoomId());
             rooms.addAll(eventRepository.findRoomIds(interviewId));
             return new Target(interview.getEmployer().getId(), interview.getCandidate().getId(), rooms);
-        }).orElse(null));
+        }).orElse(null);
         if (target == null || target.roomIds().isEmpty()) return;
         List<VideoSdkSession> sessions = new ArrayList<>();
         try {
@@ -177,22 +164,20 @@ public class InterviewCallServiceImpl implements InterviewCallService {
         Instant now = Instant.now();
         CallIntervals.SessionStats stats = CallIntervals.fromSessions(sessions, target.employerId(),
                 target.candidateId(), now);
-        transaction.executeWithoutResult(status -> {
-            interviewRepository.updateSyncedStats(interviewId, stats.durationSeconds(),
-                    stats.attendance().employerSeconds(), stats.attendance().candidateSeconds(),
-                    stats.attendance().bothSeconds(), now);
-            if (stats.firstStart() != null && stats.lastEnd() != null) {
-                interviewRepository.updateCallWindow(interviewId, stats.firstStart(), stats.lastEnd());
-            }
-        });
+        interviewRepository.updateSyncedStats(interviewId, stats.durationSeconds(),
+                stats.attendance().employerSeconds(), stats.attendance().candidateSeconds(),
+                stats.attendance().bothSeconds(), now);
+        if (stats.firstStart() != null && stats.lastEnd() != null) {
+            interviewRepository.updateCallWindow(interviewId, stats.firstStart(), stats.lastEnd());
+        }
     }
 
     @Override
+    @Transactional
     public void closeExpiredRooms() {
         if (!videoSdkProperties.isConfigured()) return;
         Instant threshold = Instant.now().minus(Duration.ofMinutes(properties.getJoinLateMinutes()));
-        List<Interview> expired = transaction.execute(status -> interviewRepository.findExpiredOpenRooms(threshold));
-        if (expired == null) return;
+        List<Interview> expired = interviewRepository.findExpiredOpenRooms(threshold);
         for (Interview interview : expired) {
             closeRooms(List.of(interview.getVideosdkRoomId()));
             syncCallStats(interview.getId());

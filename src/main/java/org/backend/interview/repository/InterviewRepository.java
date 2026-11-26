@@ -59,6 +59,9 @@ public interface InterviewRepository extends JpaRepository<Interview, Long>, Jpa
 
     Optional<Interview> findByVideosdkRoomId(String roomId);
 
+    @Query("SELECT i.videosdkRoomId FROM Interview i WHERE i.id = :id")
+    String findRoomId(@Param("id") Long id);
+
     /**
      * Buổi đang mở của NTD hoặc ứng viên giao khung [start, end). Tham số null không khớp dòng nào.
      */
