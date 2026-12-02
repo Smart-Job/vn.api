@@ -2,6 +2,8 @@
 
 Backend API cho hệ thống Smart Job, xây dựng bằng Spring Boot, PostgreSQL, Liquibase, Spring Data JPA, Hibernate Validation và Swagger/OpenAPI.
 
+Dữ liệu demo đa tài khoản cho database cách ly: [hướng dẫn seed showcase](docs/showcase-seed.md).
+
 ## Yêu cầu môi trường
 
 - Java 21

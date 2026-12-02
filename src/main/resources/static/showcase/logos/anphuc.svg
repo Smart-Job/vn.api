@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="An Phúc Learning">
+  <rect width="160" height="160" rx="34" fill="#f0edff"/>
+  <circle cx="80" cy="80" r="51" fill="#6957ac"/>
+  <path d="M80 57c-12-8-23-9-34-5v53c11-4 22-3 34 5 12-8 23-9 34-5V52c-11-4-22-3-34 5zm0 0v53" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

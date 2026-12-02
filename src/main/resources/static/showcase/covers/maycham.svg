@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="Mây Chạm Digital">
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#f5b083"/><stop offset="1" stop-color="#d45e68"/></linearGradient></defs>
+  <rect width="1200" height="480" fill="url(#g)"/>
+  <circle cx="1010" cy="80" r="210" fill="#ffe9cd" opacity=".35"/><circle cx="130" cy="420" r="240" fill="#a14365" opacity=".25"/>
+  <rect x="180" y="100" width="440" height="290" rx="24" fill="#fff9f0" opacity=".96" transform="rotate(-8 400 245)"/>
+  <rect x="225" y="150" width="350" height="18" rx="9" fill="#d96c64" opacity=".7" transform="rotate(-8 400 245)"/>
+  <circle cx="330" cy="255" r="65" fill="#f0bd8b"/><path d="M290 280l33-38 29 25 43-55 49 70" fill="none" stroke="#ad5972" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="680" y="165" width="330" height="230" rx="24" fill="#fff4e9" opacity=".83" transform="rotate(8 845 280)"/>
+  <path d="M735 225h205M735 260h160M735 295h185" stroke="#d66d68" stroke-width="15" stroke-linecap="round" opacity=".65"/>
+</svg>

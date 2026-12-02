@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="Bắc Nam Fulfillment">
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#f2bc69"/><stop offset="1" stop-color="#a85e39"/></linearGradient></defs>
+  <rect width="1200" height="480" fill="url(#g)"/><path d="M0 390q300-90 600 10t600-5v85H0z" fill="#7c4c45" opacity=".25"/>
+  <rect x="150" y="150" width="290" height="235" rx="8" fill="#fff0d1"/><path d="M150 235h290M295 150v235" stroke="#d49b5f" stroke-width="11"/>
+  <rect x="470" y="100" width="300" height="285" rx="8" fill="#e7bb7b"/><path d="M470 210h300M620 100v285" stroke="#aa7049" stroke-width="12"/>
+  <path d="M830 170h175l65 70v145H830z" fill="#fff2da"/><path d="M1005 170v70h65" fill="none" stroke="#ba7950" stroke-width="10"/>
+  <circle cx="880" cy="388" r="31" fill="#624c4b"/><circle cx="1015" cy="388" r="31" fill="#624c4b"/>
+</svg>

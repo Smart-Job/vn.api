@@ -36,6 +36,7 @@ class AdminCompanyNameLookupTest {
     @Mock private CompanyRepository companies;
     @Mock private AdminAccessPolicy access;
     @InjectMocks private AdminPaymentService payments;
+    @InjectMocks private AdminPaymentOrderService paymentOrders;
     @InjectMocks private AdminSubscriptionService adminSubscriptions;
 
     @Test
@@ -61,7 +62,7 @@ class AdminCompanyNameLookupTest {
         when(companies.findAllById(anyList())).thenReturn(List.of(Company.builder().id(10L).build()));
         when(gatewayLogs.findByOrderCodeOrderByCreatedAtAscIdAsc("ORDER-1")).thenReturn(List.of());
 
-        PaymentOrderResponse response = payments.getOrder("ORDER-1");
+        PaymentOrderResponse response = paymentOrders.getOrder("ORDER-1");
 
         assertEquals(10L, response.getCompanyId());
         assertNull(response.getCompanyName());

@@ -71,6 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/files/*/download",
                                 "/api/v1/webhooks/vnpay/ipn",
                                 "/api/v1/payments/vnpay/return",
+                                "/showcase/**",
                                 "/resume-template-previews/**",
                                 "/resume-test/**").permitAll()
                         .requestMatchers(

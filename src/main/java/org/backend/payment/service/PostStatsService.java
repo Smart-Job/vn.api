@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,47 +78,93 @@ public class PostStatsService {
     @Transactional(readOnly = true)
     public PostStatsResponse compute(EmployerPost post) {
         Long postId = post.getId();
-        Map<LocalDate, PostStatsResponse.Day> days = new LinkedHashMap<>();
+        Map<LocalDate, PostStatsResponse.Day> dailyStats = new LinkedHashMap<>();
+
         for (PostDailyStat stat : statRepository.findByPostIdOrderByStatDateAsc(postId)) {
-            days.put(stat.getStatDate(), new PostStatsResponse.Day(stat.getStatDate(), stat.getFeaturedImpressions(),
-                    stat.getDetailViews(), 0, false));
+            PostStatsResponse.Day day = new PostStatsResponse.Day(
+                    stat.getStatDate(), stat.getFeaturedImpressions(), stat.getDetailViews(), 0, false);
+            dailyStats.put(stat.getStatDate(), day);
         }
+
         for (ApplicationRepository.DailyApplications row : applicationRepository.countDailyByPost(postId)) {
             LocalDate date = LocalDate.parse(row.getDay());
-            PostStatsResponse.Day day = days.getOrDefault(date, new PostStatsResponse.Day(date, 0, 0, 0, false));
-            days.put(date, new PostStatsResponse.Day(date, day.featuredImpressions(), day.detailViews(), row.getApplications(), false));
+            PostStatsResponse.Day existingDay = dailyStats.get(date);
+            long featuredImpressions = 0;
+            long detailViews = 0;
+            if (existingDay != null) {
+                featuredImpressions = existingDay.featuredImpressions();
+                detailViews = existingDay.detailViews();
+            }
+
+            PostStatsResponse.Day day = new PostStatsResponse.Day(
+                    date, featuredImpressions, detailViews, row.getApplications(), false);
+            dailyStats.put(date, day);
         }
-        List<PostFeaturedPeriod> periods = featuredRepository.findByPostIdOrderByStartsAtAsc(postId);
-        List<PostStatsResponse.Day> result = new ArrayList<>();
-        double[] featured = new double[3];
-        double[] normal = new double[3];
-        int featuredDays = 0;
-        int normalDays = 0;
-        for (PostStatsResponse.Day day : days.values().stream().sorted((a, b) -> a.date().compareTo(b.date())).toList()) {
-            boolean inFeatured = periods.stream().anyMatch(period -> {
-                LocalDate start = period.getStartsAt().atZone(PaymentClockConfig.VIETNAM).toLocalDate();
-                LocalDate end = period.getEndsAt().atZone(PaymentClockConfig.VIETNAM).toLocalDate();
-                return !day.date().isBefore(start) && !day.date().isAfter(end);
-            });
-            double[] bucket = inFeatured ? featured : normal;
-            bucket[0] += day.featuredImpressions();
-            bucket[1] += day.detailViews();
-            bucket[2] += day.applications();
-            if (inFeatured) featuredDays++;
-            else normalDays++;
-            result.add(new PostStatsResponse.Day(day.date(), day.featuredImpressions(), day.detailViews(), day.applications(), inFeatured));
+
+        List<PostFeaturedPeriod> featuredPeriods = featuredRepository.findByPostIdOrderByStartsAtAsc(postId);
+        List<PostStatsResponse.Day> sortedDays = new ArrayList<>(dailyStats.values());
+        sortedDays.sort(Comparator.comparing(PostStatsResponse.Day::date));
+
+        List<PostStatsResponse.Day> result = new ArrayList<>(sortedDays.size());
+        List<PostStatsResponse.Day> featuredDays = new ArrayList<>();
+        List<PostStatsResponse.Day> normalDays = new ArrayList<>();
+        for (PostStatsResponse.Day day : sortedDays) {
+            boolean featured = isFeaturedDay(day.date(), featuredPeriods);
+            PostStatsResponse.Day classifiedDay = new PostStatsResponse.Day(
+                    day.date(), day.featuredImpressions(), day.detailViews(), day.applications(), featured);
+            result.add(classifiedDay);
+
+            if (featured) {
+                featuredDays.add(classifiedDay);
+            } else {
+                normalDays.add(classifiedDay);
+            }
         }
-        return PostStatsResponse.builder().postId(postId).featuredUntil(post.getFeaturedUntil()).days(result)
-                .featuredAverage(average(featured, featuredDays)).normalAverage(average(normal, normalDays)).build();
+
+        PostStatsResponse.Average featuredAverage = average(featuredDays);
+        PostStatsResponse.Average normalAverage = average(normalDays);
+        return PostStatsResponse.builder()
+                .postId(postId)
+                .featuredUntil(post.getFeaturedUntil())
+                .days(result)
+                .featuredAverage(featuredAverage)
+                .normalAverage(normalAverage)
+                .build();
     }
 
     private LocalDate today() {
         return LocalDate.now(clock.withZone(PaymentClockConfig.VIETNAM));
     }
 
-    private static PostStatsResponse.Average average(double[] totals, int days) {
-        if (days == 0) return null;
-        return new PostStatsResponse.Average(days, round(totals[0] / days), round(totals[1] / days), round(totals[2] / days));
+    private static boolean isFeaturedDay(LocalDate date, List<PostFeaturedPeriod> periods) {
+        for (PostFeaturedPeriod period : periods) {
+            LocalDate startDate = period.getStartsAt().atZone(PaymentClockConfig.VIETNAM).toLocalDate();
+            LocalDate endDate = period.getEndsAt().atZone(PaymentClockConfig.VIETNAM).toLocalDate();
+            if (!date.isBefore(startDate) && !date.isAfter(endDate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static PostStatsResponse.Average average(List<PostStatsResponse.Day> days) {
+        if (days.isEmpty()) return null;
+
+        double totalFeaturedImpressions = 0;
+        double totalDetailViews = 0;
+        double totalApplications = 0;
+        for (PostStatsResponse.Day day : days) {
+            totalFeaturedImpressions += day.featuredImpressions();
+            totalDetailViews += day.detailViews();
+            totalApplications += day.applications();
+        }
+
+        int dayCount = days.size();
+        return new PostStatsResponse.Average(
+                dayCount,
+                round(totalFeaturedImpressions / dayCount),
+                round(totalDetailViews / dayCount),
+                round(totalApplications / dayCount));
     }
 
     private static double round(double value) {

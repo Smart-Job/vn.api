@@ -14,8 +14,6 @@ import org.backend.payment.gateway.vnpay.VnPayClient;
 import org.backend.payment.repository.PaymentOrderRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -32,28 +30,27 @@ import java.util.Map;
 @Service
 public class PaymentReconcileService {
     private static final int BATCH = 50;
-    private static final int MAX_ATTEMPTS_BEFORE_ALERT = 12;
     private static final String SERVER_IP = "127.0.0.1";
 
     private final PaymentOrderRepository orderRepository;
     private final PaymentResultProcessor resultProcessor;
     private final GatewayLogService gatewayLogService;
+    private final PaymentReconcileOrderService reconcileOrderService;
     private final PaymentProperties properties;
     private final Clock clock;
-    private final TransactionTemplate transaction;
     private final String expectedVnPayMerchant;
     private final Map<PaymentGatewayType, PaymentGatewayClient> gateways = new EnumMap<>(PaymentGatewayType.class);
 
     public PaymentReconcileService(PaymentOrderRepository orderRepository, PaymentResultProcessor resultProcessor,
-                                   GatewayLogService gatewayLogService, PaymentProperties properties, Clock clock,
-                                   PlatformTransactionManager transactionManager, VnPayClient vnPayClient,
+                                   GatewayLogService gatewayLogService, PaymentReconcileOrderService reconcileOrderService,
+                                   PaymentProperties properties, Clock clock, VnPayClient vnPayClient,
                                    List<PaymentGatewayClient> clients) {
         this.orderRepository = orderRepository;
         this.resultProcessor = resultProcessor;
         this.gatewayLogService = gatewayLogService;
+        this.reconcileOrderService = reconcileOrderService;
         this.properties = properties;
         this.clock = clock;
-        this.transaction = new TransactionTemplate(transactionManager);
         this.expectedVnPayMerchant = vnPayClient.expectedTmnCode();
         clients.forEach(client -> gateways.put(client.type(), client));
     }
@@ -93,35 +90,12 @@ public class PaymentReconcileService {
                     result.type() != GatewayResultType.QUERY_ERROR);
         }
         Instant now = clock.instant();
-        transaction.executeWithoutResult(status -> markQueried(code, result.type(), now));
+        reconcileOrderService.markQueried(code, result.type(), now);
         if (result.type() == GatewayResultType.SUCCESS || result.type() == GatewayResultType.FAILED
                 || result.type() == GatewayResultType.REVIEW_REQUIRED) {
             resultProcessor.apply(result, PaymentCompletionSource.QUERYDR, snapshot.getGateway(),
                     snapshot.getGateway() == PaymentGatewayType.VNPAY ? expectedVnPayMerchant : null);
         }
         return result.type();
-    }
-
-    private void markQueried(String code, GatewayResultType type, Instant now) {
-        PaymentOrder order = orderRepository.findByCodeForUpdate(code).orElse(null);
-        if (order == null || order.getStatus() != PaymentOrderStatus.PENDING) return;
-        order.setLastQueriedAt(now);
-        order.setQueryAttempts(order.getQueryAttempts() + 1);
-        boolean pastGrace = now.isAfter(order.getExpiresAt().plus(properties.getExpiryGraceMinutes(), ChronoUnit.MINUTES));
-        if (type == GatewayResultType.NOT_FOUND && pastGrace) {
-            order.setNotFoundCount(order.getNotFoundCount() + 1);
-            if (order.getNotFoundCount() >= properties.getNotFoundConfirmations()) {
-                order.setStatus(PaymentOrderStatus.EXPIRED);
-                order.setFinishedAt(now);
-                order.setCompletedBy(PaymentCompletionSource.SYSTEM);
-            }
-        }
-        if (type == GatewayResultType.QUERY_ERROR && pastGrace
-                && order.getQueryAttempts() >= MAX_ATTEMPTS_BEFORE_ALERT && order.getReviewRequiredAt() == null) {
-            // Giữ PENDING (không suy ra thất bại), chỉ đưa vào danh sách admin cần kiểm tra.
-            order.setReviewRequiredAt(now);
-            order.setReviewReason("QueryDR unreachable after " + order.getQueryAttempts() + " attempts");
-        }
-        orderRepository.saveAndFlush(order);
     }
 }

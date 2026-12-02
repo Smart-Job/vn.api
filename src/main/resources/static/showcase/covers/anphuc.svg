@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="An Phúc Learning">
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#b8ace3"/><stop offset="1" stop-color="#5d4c9a"/></linearGradient></defs>
+  <rect width="1200" height="480" fill="url(#g)"/><circle cx="1050" cy="40" r="240" fill="#e9ddfa" opacity=".18"/>
+  <path d="M600 370c-170-95-290-100-430-47V120c145-47 265-41 430 52 165-93 285-99 430-52v203c-140-53-260-48-430 47z" fill="#fff9eb"/>
+  <path d="M600 172v198M210 170c125-25 240-8 345 50M645 220c105-58 220-75 345-50M210 230c125-25 240-8 345 50M645 280c105-58 220-75 345-50" fill="none" stroke="#a697ca" stroke-width="12" stroke-linecap="round"/>
+</svg>

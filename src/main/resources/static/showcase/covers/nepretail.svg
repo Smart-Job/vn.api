@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="Nếp Retail">
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#b7d4a4"/><stop offset="1" stop-color="#367b6a"/></linearGradient></defs>
+  <rect width="1200" height="480" fill="url(#g)"/><circle cx="250" cy="-30" r="270" fill="#f5efd5" opacity=".23"/>
+  <path d="M180 190h260l-20 205H200z" fill="#fff7e6"/><path d="M250 190v-35c0-72 120-72 120 0v35" fill="none" stroke="#fff7e6" stroke-width="24"/>
+  <path d="M515 140h285l-24 255H539z" fill="#ecb874"/><path d="M590 140v-35c0-68 135-68 135 0v35" fill="none" stroke="#ecb874" stroke-width="24"/>
+  <path d="M865 215h180l-17 180H882z" fill="#dff0d8"/><path d="M910 215v-28c0-50 85-50 85 0v28" fill="none" stroke="#dff0d8" stroke-width="18"/>
+</svg>

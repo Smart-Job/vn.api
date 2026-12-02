@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Mây Chạm Digital">
+  <rect width="160" height="160" rx="34" fill="#fff0e8"/>
+  <circle cx="80" cy="80" r="51" fill="#e7795a"/>
+  <path d="M42 92c9-24 21-32 38-13 16-21 30-12 39 13" fill="none" stroke="#fff9f3" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="112" cy="48" r="8" fill="#ffe4b5"/>
+</svg>

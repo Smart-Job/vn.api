@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Nếp Retail">
+  <rect width="160" height="160" rx="34" fill="#edf5e9"/>
+  <rect x="31" y="31" width="98" height="98" rx="25" fill="#458461"/>
+  <path d="M52 108V52l56 56V52" fill="none" stroke="#fff9e9" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

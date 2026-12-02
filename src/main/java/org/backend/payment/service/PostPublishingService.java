@@ -104,30 +104,60 @@ public class PostPublishingService {
     public PostPaymentResultResponse feature(Long postId) {
         PaymentAccess.Actor actor = access.currentVerifiedEmployer();
         EmployerPost post = ownedPost(postId, actor);
-        EffectivePlan plan = subscriptionService.lockEffective(actor.companyId());
+        Long companyId = actor.companyId();
+        EffectivePlan plan = subscriptionService.lockEffective(companyId);
         LockedState state = lockPost(post);
         Instant now = clock.instant();
-        if (!isOpen(post, state, now)) throw new BadRequestException(ErrorMessage.FEATURED_POST_NOT_OPEN);
-        Instant start = state.featuredUntil() != null && state.featuredUntil().isAfter(now) ? state.featuredUntil() : now;
-        Instant end = start.plus(plan.featuredDays(), ChronoUnit.DAYS);
-        if (end.isAfter(state.paidUntil())) {
-            long remaining = remainingDays(state.paidUntil(), now);
-            throw new BadRequestException(ErrorMessage.FEATURED_EXCEEDS_PUBLICATION, String.valueOf(remaining),
-                    String.valueOf(plan.featuredDays()))
-                    .withData(Map.of("remainingPublicationDays", remaining, "featuredDays", plan.featuredDays()));
+        if (!isOpen(post, state, now)) {
+            throw new BadRequestException(ErrorMessage.FEATURED_POST_NOT_OPEN);
         }
-        PostFeaturedPeriod period = featuredRepository.saveAndFlush(PostFeaturedPeriod.builder()
-                .postId(postId).companyId(actor.companyId()).subscriptionId(plan.subscriptionId())
-                .planCode(plan.planCode()).durationDays(plan.featuredDays()).startsAt(start).endsAt(end)
-                .createdByUserId(actor.user().getId()).build());
-        subscriptionService.consume(plan, actor.companyId(), SubscriptionFeature.FEATURED, 1, UsageRefType.FEATURED_PERIOD,
-                period.getId(), actor.user().getId());
-        postRepository.startFeatured(postId, end);
-        post.setFeaturedUntil(end);
-        Integer limit = plan.featuredQuota();
-        return PostPaymentResultResponse.builder().postId(postId).planCode(plan.planCode()).startsAt(start).endsAt(end)
-                .paidUntil(state.paidUntil()).featuredUntil(end).featuredLimit(limit)
-                .featuredUsed(subscriptionService.used(actor.companyId(), plan, SubscriptionFeature.FEATURED))
+
+        Instant featuredStart = now;
+        Instant previousFeaturedUntil = state.featuredUntil();
+        if (previousFeaturedUntil != null && previousFeaturedUntil.isAfter(now)) {
+            featuredStart = previousFeaturedUntil;
+        }
+
+        int featuredDays = plan.featuredDays();
+        Instant featuredEnd = featuredStart.plus(featuredDays, ChronoUnit.DAYS);
+        Instant paidUntil = state.paidUntil();
+        if (featuredEnd.isAfter(paidUntil)) {
+            long remainingPublicationDays = remainingDays(paidUntil, now);
+            Map<String, Object> errorData = Map.of(
+                    "remainingPublicationDays", remainingPublicationDays,
+                    "featuredDays", featuredDays);
+            throw new BadRequestException(ErrorMessage.FEATURED_EXCEEDS_PUBLICATION,
+                    String.valueOf(remainingPublicationDays), String.valueOf(featuredDays))
+                    .withData(errorData);
+        }
+
+        PostFeaturedPeriod newPeriod = PostFeaturedPeriod.builder()
+                .postId(postId)
+                .companyId(companyId)
+                .subscriptionId(plan.subscriptionId())
+                .planCode(plan.planCode())
+                .durationDays(featuredDays)
+                .startsAt(featuredStart)
+                .endsAt(featuredEnd)
+                .createdByUserId(actor.user().getId())
+                .build();
+        PostFeaturedPeriod savedPeriod = featuredRepository.saveAndFlush(newPeriod);
+
+        subscriptionService.consume(plan, companyId, SubscriptionFeature.FEATURED, 1,
+                UsageRefType.FEATURED_PERIOD, savedPeriod.getId(), actor.user().getId());
+        postRepository.startFeatured(postId, featuredEnd);
+        post.setFeaturedUntil(featuredEnd);
+
+        long featuredUsed = subscriptionService.used(companyId, plan, SubscriptionFeature.FEATURED);
+        return PostPaymentResultResponse.builder()
+                .postId(postId)
+                .planCode(plan.planCode())
+                .startsAt(featuredStart)
+                .endsAt(featuredEnd)
+                .paidUntil(paidUntil)
+                .featuredUntil(featuredEnd)
+                .featuredLimit(plan.featuredQuota())
+                .featuredUsed(featuredUsed)
                 .resetAt(plan.cycle().end())
                 .build();
     }

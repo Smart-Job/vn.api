@@ -1,8 +1,10 @@
 package org.backend.payment.service;
 
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.backend.common.cache.CacheConfig;
+import org.backend.common.dto.BaseFilter;
 import org.backend.common.exception.BadRequestException;
 import org.backend.common.exception.ErrorMessage;
 import org.backend.common.exception.ResourceNotFoundException;
@@ -30,6 +32,8 @@ import org.backend.post.repository.EmployerPostRepository;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -39,6 +43,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -155,19 +160,38 @@ public class SubscriptionService {
     @Transactional(readOnly = true)
     public SubscriptionOverviewResponse overview(Long companyId, String companyName) {
         EffectivePlan plan = effective(companyId);
-        long reserved = billingRepository.sumReserved(companyId);
-        return SubscriptionOverviewResponse.builder().companyId(companyId).companyName(companyName)
-                .subscriptionId(plan.subscriptionId()).planCode(plan.planCode()).planName(plan.planName())
-                .free(plan.free()).badgeLabel(plan.badgeLabel()).listingPriority(plan.listingPriority())
-                .postVisibleDays(plan.postVisibleDays()).featuredDays(plan.featuredDays())
-                .startsAt(plan.startsAt()).endsAt(plan.endsAt())
-                .cycleStart(plan.cycle().start()).cycleEnd(plan.cycle().end())
-                .posts(SubscriptionOverviewResponse.Quota.of(plan.postQuota(),
-                        used(companyId, plan, SubscriptionFeature.POST_PUBLISH), 0))
-                .featured(SubscriptionOverviewResponse.Quota.of(plan.featuredQuota(),
-                        used(companyId, plan, SubscriptionFeature.FEATURED), 0))
-                .interviewMinutes(SubscriptionOverviewResponse.Quota.of(plan.interviewMinutes(),
-                        used(companyId, plan, SubscriptionFeature.INTERVIEW_MINUTES), reserved))
+        SubscriptionMath.Cycle cycle = plan.cycle();
+
+        long reservedInterviewMinutes = billingRepository.sumReserved(companyId);
+        long usedPosts = used(companyId, plan, SubscriptionFeature.POST_PUBLISH);
+        long usedFeatured = used(companyId, plan, SubscriptionFeature.FEATURED);
+        long usedInterviewMinutes = used(companyId, plan, SubscriptionFeature.INTERVIEW_MINUTES);
+
+        SubscriptionOverviewResponse.Quota posts = SubscriptionOverviewResponse.Quota.of(
+                plan.postQuota(), usedPosts, 0);
+        SubscriptionOverviewResponse.Quota featured = SubscriptionOverviewResponse.Quota.of(
+                plan.featuredQuota(), usedFeatured, 0);
+        SubscriptionOverviewResponse.Quota interviewMinutes = SubscriptionOverviewResponse.Quota.of(
+                plan.interviewMinutes(), usedInterviewMinutes, reservedInterviewMinutes);
+
+        return SubscriptionOverviewResponse.builder()
+                .companyId(companyId)
+                .companyName(companyName)
+                .subscriptionId(plan.subscriptionId())
+                .planCode(plan.planCode())
+                .planName(plan.planName())
+                .free(plan.free())
+                .badgeLabel(plan.badgeLabel())
+                .listingPriority(plan.listingPriority())
+                .postVisibleDays(plan.postVisibleDays())
+                .featuredDays(plan.featuredDays())
+                .startsAt(plan.startsAt())
+                .endsAt(plan.endsAt())
+                .cycleStart(cycle.start())
+                .cycleEnd(cycle.end())
+                .posts(posts)
+                .featured(featured)
+                .interviewMinutes(interviewMinutes)
                 .build();
     }
 
@@ -177,14 +201,32 @@ public class SubscriptionService {
         PaymentAccess.Actor actor = access.currentEmployer();
         EffectivePlan current = effective(actor.companyId());
         List<BillingPeriod> periods = periodRepository.findAllByActiveTrueOrderByMonthsAsc();
-        return planRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc().stream()
-                .map(plan -> SubscriptionPlanResponse.base(plan)
-                        .current(Objects.equals(plan.getCode(), current.planCode()))
-                        .purchaseType(plan.isFree() ? null : purchaseType(plan, current))
-                        .prices(plan.isFree() ? List.of()
-                                : periods.stream().map(period -> SubscriptionPlanResponse.Price.of(plan, period)).toList())
-                        .build())
-                .toList();
+        List<SubscriptionPlan> availablePlans = planRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc();
+        List<SubscriptionPlanResponse> responses = new ArrayList<>(availablePlans.size());
+
+        for (SubscriptionPlan plan : availablePlans) {
+            boolean isCurrent = Objects.equals(plan.getCode(), current.planCode());
+            PurchaseType type = null;
+            List<SubscriptionPlanResponse.Price> prices = List.of();
+
+            if (!plan.isFree()) {
+                type = purchaseType(plan, current);
+                List<SubscriptionPlanResponse.Price> periodPrices = new ArrayList<>(periods.size());
+                for (BillingPeriod period : periods) {
+                    periodPrices.add(SubscriptionPlanResponse.Price.of(plan, period));
+                }
+                prices = List.copyOf(periodPrices);
+            }
+
+            SubscriptionPlanResponse response = SubscriptionPlanResponse.base(plan)
+                    .current(isCurrent)
+                    .purchaseType(type)
+                    .prices(prices)
+                    .build();
+            responses.add(response);
+        }
+
+        return List.copyOf(responses);
     }
 
     @Transactional(readOnly = true)
@@ -227,19 +269,35 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public List<CompanySubscriptionResponse> history(Instant createdFrom, Instant createdTo) {
-        org.backend.common.dto.BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
+        BaseFilter.validateRange(createdFrom, createdTo, "createdFrom/createdTo");
         PaymentAccess.Actor actor = access.currentEmployer();
-        var subscriptions = createdFrom == null && createdTo == null
-                ? subscriptionRepository.findAllByCompanyIdOrderByStartsAtDescIdDesc(actor.companyId())
-                : subscriptionRepository.findAll((root, query, cb) -> {
-                    var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
-                    predicates.add(cb.equal(root.get("companyId"), actor.companyId()));
-                    if (createdFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
-                    if (createdTo != null) predicates.add(cb.lessThan(root.get("createdAt"), createdTo));
-                    return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
-                }, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "startsAt", "id"));
-        return subscriptions.stream()
-                .map(CompanySubscriptionResponse::from).toList();
+        Long companyId = actor.companyId();
+        List<CompanySubscription> subscriptions;
+
+        if (createdFrom == null && createdTo == null) {
+            subscriptions = subscriptionRepository.findAllByCompanyIdOrderByStartsAtDescIdDesc(companyId);
+        } else {
+            Specification<CompanySubscription> filter = (root, query, cb) -> {
+                Predicate conditions = cb.equal(root.get("companyId"), companyId);
+
+                if (createdFrom != null) {
+                    conditions = cb.and(conditions, cb.greaterThanOrEqualTo(root.get("createdAt"), createdFrom));
+                }
+                if (createdTo != null) {
+                    conditions = cb.and(conditions, cb.lessThan(root.get("createdAt"), createdTo));
+                }
+
+                return conditions;
+            };
+            Sort newestFirst = Sort.by(Sort.Direction.DESC, "startsAt", "id");
+            subscriptions = subscriptionRepository.findAll(filter, newestFirst);
+        }
+
+        List<CompanySubscriptionResponse> history = new ArrayList<>(subscriptions.size());
+        for (CompanySubscription subscription : subscriptions) {
+            history.add(CompanySubscriptionResponse.from(subscription));
+        }
+        return List.copyOf(history);
     }
 
     public List<CompanySubscriptionResponse> history() {

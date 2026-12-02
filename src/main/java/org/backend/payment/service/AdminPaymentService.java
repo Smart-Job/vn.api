@@ -14,7 +14,6 @@ import org.backend.dashboard.DashboardPeriod;
 import org.backend.dashboard.DashboardResponse;
 import org.backend.payment.repository.SubscriptionPlanRepository;
 import org.backend.payment.dto.response.CallBillingResponse;
-import org.backend.payment.dto.response.GatewayLogResponse;
 import org.backend.payment.dto.response.PaymentOrderResponse;
 import org.backend.payment.dto.response.PaymentReconciliationResponse;
 import org.backend.payment.dto.response.PaymentStatsResponse;
@@ -26,7 +25,6 @@ import org.backend.payment.enums.SubscriptionStatus;
 import org.backend.payment.permissions.PaymentPermission;
 import org.backend.payment.repository.CompanySubscriptionRepository;
 import org.backend.payment.repository.InterviewCallBillingRepository;
-import org.backend.payment.repository.PaymentGatewayLogRepository;
 import org.backend.payment.repository.PaymentOrderRepository;
 import org.backend.payment.repository.PostFeaturedPeriodRepository;
 import org.backend.payment.repository.PostPublicationRepository;
@@ -60,7 +58,6 @@ public class AdminPaymentService {
 
     private final PaymentOrderRepository orderRepository;
     private final SubscriptionPlanRepository planRepository;
-    private final PaymentGatewayLogRepository logRepository;
     private final InterviewCallBillingRepository billingRepository;
     private final CompanySubscriptionRepository subscriptionRepository;
     private final SubscriptionUsageRepository usageRepository;
@@ -69,6 +66,7 @@ public class AdminPaymentService {
     private final EmployerPostRepository postRepository;
     private final CompanyRepository companyRepository;
     private final PaymentReconcileService reconcileService;
+    private final AdminPaymentOrderService paymentOrderService;
     private final CallMinuteBillingService billingService;
     private final AdminAccessPolicy access;
     private final AdminAuditService auditService;
@@ -85,32 +83,16 @@ public class AdminPaymentService {
                 .companyName(names.get(order.getCompanyId())).build()));
     }
 
-    @Transactional(readOnly = true)
     public PaymentOrderResponse getOrder(String code) {
-        access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_READ);
-        PaymentOrder order = orderRepository.findByCode(code)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.PAYMENT_ORDER_NOT_FOUND));
-        return PaymentOrderResponse.forAdmin(order)
-                .companyName(companyNames(List.of(order.getCompanyId())).get(order.getCompanyId()))
-                .gatewayLogs(logRepository.findByOrderCodeOrderByCreatedAtAscIdAsc(code).stream().map(GatewayLogResponse::from).toList())
-                .build();
+        return paymentOrderService.getOrder(code);
     }
 
     /** "Kiểm tra lại với VNPay": QueryDR ngay, gọi cổng ngoài transaction. */
     public PaymentOrderResponse requery(String code) {
-        User actor = inTransaction(() -> {
-            User admin = access.requireAdmin(PaymentPermission.PAYMENT_ADMIN_WALLET_ADJUST);
-            orderRepository.findByCode(code).orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.PAYMENT_ORDER_NOT_FOUND));
-            return admin;
-        });
+        User actor = paymentOrderService.requireRequeryAccess(code);
         GatewayResultType result = reconcileService.reconcile(code);
-        inTransaction(() -> {
-            auditService.record(actor, "PAYMENT_ORDER_REQUERY", "PAYMENT_ORDER",
-                    orderRepository.findByCode(code).map(PaymentOrder::getId).orElse(null), Map.of(),
-                    Map.of("result", result == null ? "NOT_PENDING" : result.name()));
-            return null;
-        });
-        return inTransaction(() -> getOrder(code));
+        paymentOrderService.recordRequery(actor, code, result);
+        return paymentOrderService.getOrder(code);
     }
 
     @Transactional(readOnly = true)

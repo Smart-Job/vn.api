@@ -376,7 +376,7 @@ Giới hạn 3 PENDING phải kiểm dưới khóa Company. Dựa vào `count` t
 - Sau khi luồng tiền xanh mới thêm CRUD gói nạp, gói đăng tin (giá gốc, giá ưu đãi, thời hạn ưu đãi, giới hạn lượt) và thống kê. Khi đổi default phải còn đúng một gói mặc định active cho `POST_PUBLISH`. Sửa gói không ảnh hưởng usage/order cũ (snapshot).
 - Dashboard gắn nhãn **doanh thu sandbox mô phỏng**, không trình bày là tiền thật. Doanh thu = tổng `amount_vnd` order `SUCCESS`; hiển thị riêng tiền khuyến mãi đã phát (`TOPUP_BONUS`), tiền đã tiêu cho đăng tin (`SPEND`) theo gói, số lượt Dùng thử đã dùng, tổng số dư đang lưu hành. Đối soát hiển thị ba kiểm tra: balance↔ledger, SUCCESS↔TOPUP/TOPUP_BONUS, usage↔SPEND.
 - Email sau commit, lỗi gửi không rollback thanh toán. Viết `docs/payment-api.md`, Postman và kịch bản FE; cập nhật `.env.example`/README, không commit secret.
-- E2E với DB sạch và DB có dữ liệu cũ; test quyền 403/200, audit, email, các luồng hồi phục. Seed cho E2E thanh toán dùng `tools/seed_mock_employer.sql` (tài khoản giả `mock.employer@smartjob.local`). **Không** dùng `scripts/seed-employer-demo.sql` — script đó seed vào tài khoản của một người thật; nếu cần dữ liệu ví/đơn mẫu thì viết script seed riêng cho thanh toán, chạy trên DB cách ly.
+- E2E với DB sạch và DB có dữ liệu cũ; test quyền 403/200, audit, email, các luồng hồi phục. Seed cho E2E thanh toán dùng `tools/seed_mock_employer.sql` (tài khoản giả `mock.employer@smartjob.local`). Script showcase riêng nằm ở `scripts/seed-showcase.sql` và chỉ chạy trên DB cách ly; nếu cần dữ liệu ví/đơn mẫu thì viết script seed riêng cho thanh toán.
 
 **Qua cổng F khi:** demo trọn luồng HR + admin; số dư và cả ba query đối soát đúng; admin không có quyền bị 403; log không chứa secret.
 

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="Sông Xanh Tech">
+  <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#124b74"/><stop offset="1" stop-color="#17a8aa"/></linearGradient></defs>
+  <rect width="1200" height="480" fill="url(#g)"/><circle cx="1080" cy="-20" r="280" fill="#75d9d2" opacity=".18"/>
+  <rect x="120" y="75" width="660" height="330" rx="27" fill="#dff9f6" opacity=".92"/><rect x="120" y="75" width="660" height="55" rx="27" fill="#88d8d7"/>
+  <circle cx="162" cy="102" r="8" fill="#f6f3da"/><circle cx="190" cy="102" r="8" fill="#f6f3da"/>
+  <path d="M250 190l-70 55 70 55M490 190l70 55-70 55M410 170l-80 160" fill="none" stroke="#18879b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="850" y="175" width="200" height="180" rx="25" fill="#e9faf4" opacity=".78"/><path d="M885 235h130M885 275h95" stroke="#219fa8" stroke-width="18" stroke-linecap="round"/>
+</svg>
