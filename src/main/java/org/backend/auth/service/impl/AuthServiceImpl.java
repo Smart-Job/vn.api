@@ -152,14 +152,15 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse refreshToken(RefreshTokenRequest request) {
-        Long userId = jwtService.getRefreshTokenUserId(request.getRefreshToken());
+        JwtService.TokenIdentity identity = jwtService.getRefreshTokenIdentity(request.getRefreshToken());
         RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(hashToken(request.getRefreshToken()))
                 .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_REFRESH_TOKEN_EXPIRED));
 
         if (!refreshToken.isActive()
                 || !refreshToken.getUser().isActive()
                 || !refreshToken.getUser().isEmailVerified()
-                || !refreshToken.getUser().getId().equals(userId)) {
+                || !refreshToken.getUser().getId().equals(identity.userId())
+                || refreshToken.getUser().getTokenVersion() != identity.version()) {
             throw new UnauthorizedException(ErrorMessage.AUTH_REFRESH_TOKEN_EXPIRED);
         }
 
@@ -178,7 +179,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void logout() {
-        refreshTokenRepository.deleteByUser(userService.getCurrentUserLogin());
+        User user = userService.getCurrentUserLogin();
+        refreshTokenRepository.deleteByUser(user);
+        userRepository.incrementTokenVersion(user.getId());
     }
 
     @Override

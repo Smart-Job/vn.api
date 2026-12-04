@@ -91,9 +91,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            Long userId = jwtService.getUserId(token);
-            User user = userRepository.findByIdWithRolesAndPermissions(userId)
+            JwtService.TokenIdentity identity = jwtService.getAccessTokenIdentity(token);
+            User user = userRepository.findByIdWithRolesAndPermissions(identity.userId())
                     .orElseThrow(() -> new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN));
+
+            if (user.getTokenVersion() != identity.version()) {
+                throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
+            }
 
             if (!user.isActive()) {
                 throw new UnauthorizedException(ErrorMessage.AUTH_ACCOUNT_INACTIVE);

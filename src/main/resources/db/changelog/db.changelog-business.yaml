@@ -100,3 +100,5 @@ databaseChangeLog:
       file: db/changelog/changes/0052-resume-content-company-images-json.yaml
   - include:
       file: db/changelog/changes/0053-compact-unused-tables.yaml
+  - include:
+      file: db/changelog/changes/0054-user-token-version.yaml

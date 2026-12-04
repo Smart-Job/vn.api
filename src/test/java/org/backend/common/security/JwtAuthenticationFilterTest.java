@@ -81,6 +81,10 @@ class JwtAuthenticationFilterTest {
             storedTokens.values().removeIf(token -> token.getUser().getId().equals(admin.getId()));
             return null;
         }).when(refreshTokens).deleteByUser(admin);
+        when(users.incrementTokenVersion(admin.getId())).thenAnswer(invocation -> {
+            admin.setTokenVersion(admin.getTokenVersion() + 1);
+            return 1;
+        });
     }
 
     @AfterEach
@@ -126,6 +130,18 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void oldTokenVersionIsRejectedEvenIfRefreshTokenRowStillExists() throws Exception {
+        AuthResponse loggedIn = auth.loginAdmin(LoginRequest.builder()
+                .email(admin.getEmail()).password("test-password").build());
+        admin.setTokenVersion(admin.getTokenVersion() + 1);
+
+        assertApiRejects(loggedIn.getAccessToken());
+        assertThrows(UnauthorizedException.class,
+                () -> auth.refreshToken(refreshRequest(loggedIn.getRefreshToken())));
+        assertFalse(storedTokens.isEmpty());
+    }
+
+    @Test
     void loginRotationAndLogoutKeepTokenPurposesSeparate() throws Exception {
         AuthResponse loggedIn = auth.loginAdmin(LoginRequest.builder()
                 .email(admin.getEmail()).password("test-password").build());
@@ -142,8 +158,17 @@ class JwtAuthenticationFilterTest {
 
         assertTrue(storedTokens.isEmpty());
         assertThrows(UnauthorizedException.class, () -> auth.refreshToken(refreshRequest(rotated.getRefreshToken())));
+        assertApiRejects(loggedIn.getAccessToken());
+        assertApiRejects(rotated.getAccessToken());
         assertApiRejects(rotated.getRefreshToken());
         assertThrows(UnauthorizedException.class, () -> auth.refreshToken(refreshRequest(rotated.getAccessToken())));
+
+        AuthResponse loggedInAgain = auth.loginAdmin(LoginRequest.builder()
+                .email(admin.getEmail()).password("test-password").build());
+        assertEquals(admin.getId(), jwt.getUserId(loggedInAgain.getAccessToken()));
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(apiRequest(loggedInAgain.getAccessToken()), new MockHttpServletResponse(), chain);
+        assertNotNull(chain.getRequest());
     }
 
     private RefreshTokenRequest refreshRequest(String token) {

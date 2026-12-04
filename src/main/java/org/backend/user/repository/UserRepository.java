@@ -7,12 +7,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
+    @Modifying
+    @Query("UPDATE User user SET user.tokenVersion = user.tokenVersion + 1 WHERE user.id = :userId")
+    int incrementTokenVersion(Long userId);
+
     @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.roles WHERE u.id IN :ids")
     List<User> findAdminPageUsersWithRoles(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

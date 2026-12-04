@@ -36,14 +36,24 @@ class JwtServiceTest {
     @ParameterizedTest
     @EnumSource(UserRole.class)
     void acceptsEachTokenOnlyForItsIntendedPurpose(UserRole role) {
-        User user = User.builder().id(7L).email("test@example.com").role(role).build();
+        User user = User.builder().id(7L).email("test@example.com").role(role)
+                .tokenVersion(3).build();
         String accessToken = service.generateAccessToken(user);
         String refreshToken = service.generateRefreshToken(user);
 
         assertEquals(user.getId(), service.getUserId(accessToken));
         assertEquals(user.getId(), service.getRefreshTokenUserId(refreshToken));
+        assertEquals(3, service.getAccessTokenIdentity(accessToken).version());
+        assertEquals(3, service.getRefreshTokenIdentity(refreshToken).version());
         assertInvalid(() -> service.getUserId(refreshToken));
         assertInvalid(() -> service.getRefreshTokenUserId(accessToken));
+    }
+
+    @Test
+    void tokensIssuedBeforeVersionClaimBelongToVersionZero() {
+        String token = signedToken("7", "access", Instant.now().plusSeconds(60), TEST_SECRET);
+
+        assertEquals(0, service.getAccessTokenIdentity(token).version());
     }
 
     @ParameterizedTest

@@ -69,6 +69,10 @@ public class User extends SoftDeleteEntity {
     private Instant lastLoginAt;
 
     @Builder.Default
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0;
+
+    @Builder.Default
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "users_roles",

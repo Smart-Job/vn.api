@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0054-user-token-version
+      author: smart-job
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column:
+                  name: token_version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false

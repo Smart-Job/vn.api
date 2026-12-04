@@ -19,6 +19,7 @@ import java.util.UUID;
 public class JwtService {
 
     private static final String TOKEN_TYPE_CLAIM = "token_type";
+    private static final String TOKEN_VERSION_CLAIM = "token_version";
     private static final String ACCESS_TOKEN_TYPE = "access";
     private static final String REFRESH_TOKEN_TYPE = "refresh";
 
@@ -36,6 +37,7 @@ public class JwtService {
                 .subject(String.valueOf(user.getId()))
                 .claims(Map.of(
                         TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE,
+                        TOKEN_VERSION_CLAIM, user.getTokenVersion(),
                         "email", user.getEmail(),
                         "role", user.getRole().name()))
                 .id(UUID.randomUUID().toString())
@@ -51,7 +53,8 @@ public class JwtService {
 
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
-                .claims(Map.of(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE))
+                .claims(Map.of(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE,
+                        TOKEN_VERSION_CLAIM, user.getTokenVersion()))
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
@@ -60,23 +63,44 @@ public class JwtService {
     }
 
     public Long getUserId(String token) {
-        return getUserId(token, ACCESS_TOKEN_TYPE);
+        return getAccessTokenIdentity(token).userId();
     }
 
     public Long getRefreshTokenUserId(String token) {
-        return getUserId(token, REFRESH_TOKEN_TYPE);
+        return getRefreshTokenIdentity(token).userId();
     }
 
-    private Long getUserId(String token, String expectedTokenType) {
+    public TokenIdentity getAccessTokenIdentity(String token) {
+        return getTokenIdentity(token, ACCESS_TOKEN_TYPE);
+    }
+
+    public TokenIdentity getRefreshTokenIdentity(String token) {
+        return getTokenIdentity(token, REFRESH_TOKEN_TYPE);
+    }
+
+    private TokenIdentity getTokenIdentity(String token, String expectedTokenType) {
         Claims claims = parseClaims(token);
         if (!expectedTokenType.equals(claims.get(TOKEN_TYPE_CLAIM))) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
         }
         try {
-            return Long.valueOf(claims.getSubject());
+            Long userId = Long.valueOf(claims.getSubject());
+            Object versionClaim = claims.get(TOKEN_VERSION_CLAIM);
+            // Tokens issued before this claim was introduced belong to version zero.
+            if (versionClaim != null && !(versionClaim instanceof Integer || versionClaim instanceof Long)) {
+                throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
+            }
+            long version = versionClaim == null ? 0 : ((Number) versionClaim).longValue();
+            if (version < 0) {
+                throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
+            }
+            return new TokenIdentity(userId, version);
         } catch (NumberFormatException exception) {
             throw new UnauthorizedException(ErrorMessage.AUTH_INVALID_TOKEN);
         }
+    }
+
+    public record TokenIdentity(Long userId, long version) {
     }
 
     public Instant getRefreshTokenExpiresAt() {
