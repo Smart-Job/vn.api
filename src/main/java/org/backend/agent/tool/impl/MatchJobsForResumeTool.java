@@ -7,6 +7,7 @@ import org.backend.agent.llm.dto.GenerateContentRequest.FunctionDeclaration;
 import org.backend.agent.tool.AgentContext;
 import org.backend.agent.tool.AgentTool;
 import org.backend.home.dto.response.HomeFeaturedJobsResponse;
+import org.backend.home.service.AiRankOptions;
 import org.backend.home.service.HomeService;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +16,7 @@ import java.util.Map;
 
 /**
  * Việc phù hợp nhất với CV đính kèm, chấm điểm giống khối "việc làm nổi bật" ở trang chủ nhưng AI chấm bằng
- * model riêng ({@code app.agent.match-model}); trang chủ và các luồng chấm khác không đổi.
+ * model riêng, ít tin hơn và mô tả ngắn hơn ({@code app.agent.match-*}) cho nhanh; trang chủ và các luồng chấm khác không đổi.
  * Không có tham số resume_id: CV lấy từ request của FE, model không chọn được CV của người khác.
  */
 @Component
@@ -46,7 +47,8 @@ public class MatchJobsForResumeTool implements AgentTool {
     @Override
     public Object execute(Map<String, Object> args, AgentContext context) {
         HomeFeaturedJobsResponse result = homeService.getFeaturedJobs(RESULT_LIMIT, context.resume().id(),
-                agentProperties.getMatchModel());
+                new AiRankOptions(agentProperties.getMatchModel(), agentProperties.getMatchPoolSize(),
+                        agentProperties.getMatchDescriptionMaxChars()));
         // Không personalized nghĩa là không việc nào đủ điểm; danh sách chung không phải "phù hợp với CV".
         if (!result.personalized()) {
             return Map.of("total", 0, "jobs", List.of(),

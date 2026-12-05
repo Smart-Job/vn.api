@@ -93,6 +93,34 @@ class LlmDtoContractTest {
     }
 
     @Test
+    void wrapperErrorInsideHttp200IsReadWithItsReason() throws Exception {
+        // Response thật của wrapper khi Gemini từ chối tham số: HTTP 200, không có candidates.
+        GenerateContentResponse response = JSON.readValue("""
+                {"error":{"code":400,"message":"Thinking level MINIMAL is not supported for this model.",
+                 "status":"INVALID_ARGUMENT"}}
+                """, GenerateContentResponse.class);
+
+        assertNull(response.firstCandidate());
+        assertEquals("LLM error 400 INVALID_ARGUMENT: Thinking level MINIMAL is not supported for this model.",
+                response.failureReason());
+
+        GenerateContentResponse blocked = JSON.readValue("""
+                {"promptFeedback":{"blockReason":"SAFETY"}}
+                """, GenerateContentResponse.class);
+        assertEquals("LLM blocked the prompt: SAFETY", blocked.failureReason());
+    }
+
+    @Test
+    void modelIsSentOnlyWhenSet() {
+        GenerateContentRequest request = GenerateContentRequest.builder()
+                .contents(List.of(LlmContent.userText("hi"))).build();
+        assertFalse(JSON.valueToTree(request).has("model"));
+        GenerateContentRequest withModel = GenerateContentRequest.builder().model("gemini-3.5-flash-lite")
+                .contents(List.of(LlmContent.userText("hi"))).build();
+        assertEquals("gemini-3.5-flash-lite", JSON.valueToTree(withModel).path("model").asText());
+    }
+
+    @Test
     void textSkipsThoughtParts() {
         LlmContent content = new LlmContent(LlmContent.ROLE_MODEL, List.of(
                 new LlmContent.Part("thinking...", true, null, null, null),

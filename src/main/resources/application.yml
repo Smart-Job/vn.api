@@ -148,8 +148,12 @@ app:
     thinking-level: ${AGENT_THINKING_LEVEL:low}
     max-history-messages: ${AGENT_MAX_HISTORY_MESSAGES:10}
     answer-max-tokens: ${AGENT_ANSWER_MAX_TOKENS:1500}
+    # Model viết câu trả lời qua llm/generate; trống = dùng wrapper chat/text như cũ. Bước chọn tool vẫn dùng model mặc định
+    answer-model: ${AGENT_ANSWER_MODEL:gemini-3.5-flash-lite}
     # Model chấm điểm CV-việc làm chỉ cho tool match_jobs_for_resume của chatbot; trống = model mặc định của wrapper
     match-model: ${AGENT_MATCH_MODEL:gemini-3.5-flash-lite}
+    match-pool-size: ${AGENT_MATCH_POOL_SIZE:10}
+    match-description-max-chars: ${AGENT_MATCH_DESCRIPTION_MAX_CHARS:600}
   resume:
     parse:
       # POST /resumes/import: text (PDF: PDFBox trong backend; DOCX: core-ai file/read cùng host app.llm.base-url) -> Gemini -> tạo CV + lưu file gốc

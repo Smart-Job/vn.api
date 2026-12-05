@@ -24,10 +24,22 @@ public class AgentProperties {
     private int answerMaxTokens = 1500;
 
     /**
+     * Model viết câu trả lời (bước 2) qua llm/generate; nhanh hơn chat/text nhiều (~1s so với ~10s).
+     * Để trống thì quay về wrapper chat/text như trước. Bước chọn tool không dùng giá trị này.
+     */
+    private String answerModel = "gemini-3.5-flash-lite";
+
+    /**
      * Model chấm điểm CV với việc làm khi chatbot gọi match_jobs_for_resume; chỉ luồng này dùng.
      * Để trống thì dùng model mặc định của wrapper như trang chủ.
      */
     private String matchModel = "gemini-3.5-flash-lite";
+
+    /** Số tin gửi cho model chấm ở luồng chatbot (trang chủ dùng app.home.ai.pool-size); chatbot chỉ hiện 10 tin. */
+    private Integer matchPoolSize = 10;
+
+    /** Mô tả tin gửi cho model chấm ở luồng chatbot được cắt còn chừng này ký tự. */
+    private Integer matchDescriptionMaxChars = 600;
 
     /** Bước 1 (llm/generate): chỉ để chọn và gọi hàm, văn bản model trả ở bước này không dùng. */
     private String toolSystemInstruction = """

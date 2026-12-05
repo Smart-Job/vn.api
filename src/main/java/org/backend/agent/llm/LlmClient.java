@@ -48,13 +48,17 @@ public class LlmClient {
         } catch (RestClientException exception) {
             throw new LlmException("LLM generate failed: " + exception.getMessage(), exception);
         }
-        if (response == null || response.firstCandidate() == null) {
-            throw new LlmException("LLM returned no candidate");
+        if (response == null) {
+            throw new LlmException("LLM returned an empty body");
+        }
+        // Lỗi của Gemini đến dưới dạng HTTP 200 + "error"; ghi rõ lý do thay vì "no candidate".
+        if (response.error() != null || response.firstCandidate() == null) {
+            throw new LlmException(response.failureReason());
         }
         if (log.isDebugEnabled() && response.usageMetadata() != null) {
             var usage = response.usageMetadata();
-            log.debug("LLM {} took {}ms, tokens prompt={} thoughts={} output={}", response.modelVersion(),
-                    System.currentTimeMillis() - startedAt, usage.promptTokenCount(), usage.thoughtsTokenCount(),
+            log.debug("LLM {} (requested {}) took {}ms, tokens prompt={} thoughts={} output={}", response.modelVersion(),
+                    request.model() == null ? "default" : request.model(), System.currentTimeMillis() - startedAt, usage.promptTokenCount(), usage.thoughtsTokenCount(),
                     usage.candidatesTokenCount());
         }
         return response;

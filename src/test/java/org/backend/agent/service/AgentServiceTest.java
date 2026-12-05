@@ -76,6 +76,48 @@ class AgentServiceTest {
     void setUp() {
         when(userService.getCurrentUserLogin()).thenReturn(User.builder().id(7L).build());
         when(llmClient.chatText(any())).thenReturn("Có 1 việc phù hợp.");
+        // Các test bên dưới kiểm tra đường chat/text (answerModel trống); đường llm/generate có test riêng.
+        properties.setAnswerModel("");
+    }
+
+    @Test
+    void answerModelWritesAnswerThroughGenerateWithHistoryAndKeepsToolStepOnDefaultModel() {
+        properties.setAnswerModel("gemini-3.5-flash-lite");
+        AgentService service = service(tool("search_jobs", (args, context) -> {
+            context.addJobs(List.of(card(101L, "Java Backend")));
+            return Map.of("total", 1);
+        }));
+        when(llmClient.generate(any())).thenReturn(
+                call("c1", "search_jobs", Map.of("skills", List.of("Java")), "sig-1"), text("  Có 1 việc Java.  "));
+        AgentChatRequest chat = request("Tìm việc Java", null);
+        chat.setHistory(List.of(new ChatMessage("user", "trước"), new ChatMessage("assistant", "đáp")));
+
+        AgentChatResponse response = service.chat(chat);
+
+        assertEquals("Có 1 việc Java.", response.reply());
+        verify(llmClient, never()).chatText(any());
+        ArgumentCaptor<GenerateContentRequest> captor = ArgumentCaptor.forClass(GenerateContentRequest.class);
+        verify(llmClient, times(2)).generate(captor.capture());
+        GenerateContentRequest toolStep = captor.getAllValues().get(0);
+        GenerateContentRequest answerStep = captor.getAllValues().get(1);
+        assertEquals(null, toolStep.model());
+        assertEquals("gemini-3.5-flash-lite", answerStep.model());
+        assertEquals(null, answerStep.tools());
+        assertEquals(properties.getAnswerSystemPrompt(), answerStep.systemInstruction().text());
+        assertEquals(properties.getAnswerMaxTokens(), answerStep.generationConfig().maxOutputTokens());
+        List<LlmContent> contents = answerStep.contents();
+        assertEquals(List.of("user", "model", "user"), contents.stream().map(LlmContent::role).toList());
+        assertTrue(contents.get(2).text().contains("\"title\":\"Java Backend\""));
+    }
+
+    @Test
+    void emptyGeneratedAnswerBecomesServiceUnavailable() {
+        properties.setAnswerModel("gemini-3.5-flash-lite");
+        AgentService service = service(tool("search_jobs", (args, context) -> Map.of()));
+        when(llmClient.generate(any())).thenReturn(text("ok"), text("   "));
+
+        assertThrows(org.backend.common.exception.ServiceUnavailableException.class,
+                () -> service.chat(request("Xin chào", null)));
     }
 
     @Test

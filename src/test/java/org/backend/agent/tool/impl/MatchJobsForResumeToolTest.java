@@ -5,6 +5,7 @@ import org.backend.agent.dto.AgentResumeSummary;
 import org.backend.agent.tool.AgentContext;
 import org.backend.home.dto.response.HomeFeaturedJobsResponse;
 import org.backend.home.dto.response.HomeJobResponse;
+import org.backend.home.service.AiRankOptions;
 import org.backend.home.service.HomeService;
 import org.backend.post.dto.response.EmployerPostResponse;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class MatchJobsForResumeToolTest {
     void usesAttachedResumeNotModelArgs() {
         HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).title("Java").build(),
                 false, 82, List.of("Java"));
-        when(homeService.getFeaturedJobs(10, 3L, "gemini-3.5-flash-lite")).thenReturn(new HomeFeaturedJobsResponse(true, 3L, "CV", List.of(card)));
+        when(homeService.getFeaturedJobs(10, 3L, new AiRankOptions("gemini-3.5-flash-lite", 10, 600))).thenReturn(new HomeFeaturedJobsResponse(true, 3L, "CV", List.of(card)));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of("resume_id", 999), withResume);
@@ -49,7 +50,7 @@ class MatchJobsForResumeToolTest {
     void generalListIsNotPresentedAsMatches() {
         HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).build(), true, null,
                 List.of());
-        when(homeService.getFeaturedJobs(10, 3L, "gemini-3.5-flash-lite")).thenReturn(new HomeFeaturedJobsResponse(false, null, null, List.of(card)));
+        when(homeService.getFeaturedJobs(10, 3L, new AiRankOptions("gemini-3.5-flash-lite", 10, 600))).thenReturn(new HomeFeaturedJobsResponse(false, null, null, List.of(card)));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of(), withResume);

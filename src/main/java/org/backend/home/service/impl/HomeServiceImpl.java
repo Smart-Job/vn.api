@@ -17,6 +17,7 @@ import org.backend.home.dto.response.HomeResponse;
 import org.backend.home.repository.HomeQueryRepository;
 import org.backend.home.repository.HomeQueryRepository.RankedPost;
 import org.backend.home.service.CandidateProfileResolver;
+import org.backend.home.service.AiRankOptions;
 import org.backend.home.service.HomeService;
 import org.backend.home.service.JobMatchScorer;
 import org.backend.home.service.ai.AiJobMatch;
@@ -122,22 +123,24 @@ public class HomeServiceImpl implements HomeService {
     }
 
     @Override
-    public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, String aiModel) {
-        return featuredJobs(limit, resumeId, true, aiModel);
+    public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, AiRankOptions aiOptions) {
+        return featuredJobs(limit, resumeId, true, aiOptions);
     }
 
-    private HomeFeaturedJobsResponse featuredJobs(Integer limit, Long resumeId, boolean aiRanked, String aiModel) {
+    /** {@code aiOptions} null: the {@code app.home.ai} settings, as on the home page. */
+    private HomeFeaturedJobsResponse featuredJobs(Integer limit, Long resumeId, boolean aiRanked, AiRankOptions aiOptions) {
         int size = limit == null || limit < 1 ? DEFAULT_FEATURED_LIMIT : Math.min(limit, MAX_FEATURED_LIMIT);
         boolean useAi = aiRanked && aiJobMatcher.isAvailable();
         // With the model, more and weaker rule matches go in: it may lift posts that fit only by description.
-        int poolLimit = useAi ? Math.max(size, aiProperties.getPoolSize()) : size;
+        int poolSize = aiOptions != null && aiOptions.poolSize() != null ? aiOptions.poolSize() : aiProperties.getPoolSize();
+        int poolLimit = useAi ? Math.max(size, poolSize) : size;
         int minRuleScore = useAi ? Math.min(aiProperties.getMinRuleScore(), MIN_MATCH_SCORE) : MIN_MATCH_SCORE;
         Personalized ranked = readOnly(() -> personalized(resumeId, poolLimit, minRuleScore, useAi));
         if (ranked == null) {
             return readOnly(() -> generalFeaturedJobs(size));
         }
         if (useAi) {
-            Optional<HomeFeaturedJobsResponse> reranked = aiRanked(ranked, size, aiModel);
+            Optional<HomeFeaturedJobsResponse> reranked = aiRanked(ranked, size, aiOptions);
             if (reranked.isPresent()) {
                 return reranked.get();
             }
@@ -214,14 +217,17 @@ public class HomeServiceImpl implements HomeService {
      * Blends the model's score into each rule match and re-sorts, highest first; a post the model skipped keeps
      * its rule score. Empty when the model could not be used or nothing scores high enough.
      */
-    private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size, String aiModel) {
+    private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size, AiRankOptions aiOptions) {
         if (ranked.jobs().isEmpty()) {
             return Optional.empty();
         }
+        int descriptionMaxChars = aiOptions != null && aiOptions.descriptionMaxChars() != null
+                ? aiOptions.descriptionMaxChars() : aiProperties.getDescriptionMaxChars();
         List<JobMatchDocuments.PostDoc> documents = ranked.jobs().stream()
-                .map(scored -> JobMatchDocuments.post(scored.job(), aiProperties.getDescriptionMaxChars()))
+                .map(scored -> JobMatchDocuments.post(scored.job(), descriptionMaxChars))
                 .toList();
-        Optional<Map<Long, AiJobMatch>> verdicts = aiJobMatcher.rank(ranked.candidateDocument(), documents, aiModel);
+        Optional<Map<Long, AiJobMatch>> verdicts = aiJobMatcher.rank(ranked.candidateDocument(), documents,
+                aiOptions == null ? null : aiOptions.model());
         if (verdicts.isEmpty()) {
             return Optional.empty();
         }

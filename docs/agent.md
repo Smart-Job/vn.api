@@ -155,7 +155,8 @@ POST /api/v1/agent/chat
      2. Bước chọn tool  ── LlmClient.generate ──► wrapper /api/core-ai/llm/generate (Gemini function calling)
           model trả functionCall → AgentToolRegistry → tool.execute(args, AgentContext)
           lặp tối đa max-steps, dừng sớm khi đã có việc
-     3. Bước viết câu trả lời ── LlmClient.chatText ──► wrapper /api/core-ai/chat/text
+     3. Bước viết câu trả lời ── LlmClient.generate (model AGENT_ANSWER_MODEL) ──► wrapper /api/core-ai/llm/generate
+        (AGENT_ANSWER_MODEL trống: LlmClient.chatText ──► wrapper /api/core-ai/chat/text như trước)
           prompt = câu hỏi + CV (nếu có) + danh sách việc (AgentJobSummary, JSON)
      4. Đã đăng nhập mà chưa có conversationId → ConversationService.start (tạo đoạn chat sau khi trả lời thành công)
         publishEvent(ConversationExchangedEvent) ──► ConversationMessageListener (@Async) lưu 2 tin nhắn
@@ -176,7 +177,7 @@ POST /api/v1/agent/chat
 
 Một số quyết định:
 
-- **Hai bước, hai API**: `llm/generate` chỉ để chọn/gọi tool (văn bản model trả ở bước này bị bỏ), `chat/text` viết câu trả lời. Lịch sử giữa các lượt là văn bản thuần, nên không phải lưu `thoughtSignature` của Gemini qua các request.
+- **Hai bước**: `llm/generate` với model mặc định chọn/gọi tool (văn bản model trả ở bước này bị bỏ); câu trả lời viết bằng `llm/generate` với model nhẹ `AGENT_ANSWER_MODEL` (để trống thì dùng `chat/text`). Lịch sử giữa các lượt là văn bản thuần, nên không phải lưu `thoughtSignature` của Gemini qua các request.
 - **Trong một request**, lượt `model` có `functionCall` được gửi lại nguyên vẹn kèm `thoughtSignature` (Gemini 3 trả 400 nếu thiếu).
 - **Tool chạy trong thread của request**, gọi service có sẵn nên quyền của người đang đăng nhập vẫn giữ nguyên.
 - **Công khai nhưng CV cần đăng nhập**: `/agent/chat` nằm trong `permitAll` của `SecurityConfig`; `JwtAuthenticationFilter` vẫn chạy nên có token thì người gọi được nhận diện. Có `resumeId` thì `UserService.getCurrentUserLogin()` bắt buộc đăng nhập (401) rồi mới kiểm tra quyền sở hữu CV.
@@ -264,7 +265,7 @@ Tool ghi kết quả vào `context.resumeStatus(...)`; có giá trị này thì 
 | `POST /api/core-ai/llm/generate` | Bước chọn tool | `x-goog-api-key` | Đúng định dạng `generateContent` của Gemini (`systemInstruction`, `contents`, `tools`, `toolConfig`, `generationConfig`). Mode `AUTO`, `thinkingLevel` theo cấu hình |
 | `POST /api/core-ai/chat/text` | Bước viết câu trả lời | `Authorization: Bearer` (hiện để trống được) | `user_prompt`, `system_prompt`, `max_token`, `chat_history[{role, content}]` → `{response_code, message, data}`; thành công khi `response_code = 0`, câu trả lời ở `data` |
 
-Đo thực tế (gemini-3.8-flash): `chat/text` ~5 giây; `llm/generate` không giới hạn suy nghĩ ~40 giây cho một lần chọn hàm (4.600 token suy nghĩ), nên `thinking-level` mặc định là `low`.
+Đo ngày 05/12/2026: chọn tool (3.8-flash, low) ~2,5 giây; chấm 20 tin 3.8-flash ~12 giây, flash-lite ~3,7 giây, flash-lite 10 tin/600 ký tự ~2 giây; viết trả lời qua `chat/text` ~10,5 giây, qua `llm/generate` flash-lite ~1,2 giây. Wrapper trả lỗi Gemini dưới dạng HTTP 200 + `{"error":...}` (vd 3.8-flash không nhận `thinkingLevel: minimal`); `LlmClient` ghi rõ lỗi này. Trước đó (gemini-3.8-flash): `chat/text` ~5 giây; `llm/generate` không giới hạn suy nghĩ ~40 giây cho một lần chọn hàm (4.600 token suy nghĩ), nên `thinking-level` mặc định là `low`.
 
 ---
 
@@ -283,8 +284,11 @@ Tool ghi kết quả vào `context.resumeStatus(...)`; có giá trị này thì 
 | `AGENT_MAX_STEPS` | `4` | Số lần gọi `llm/generate` tối đa trong một lượt chat |
 | `AGENT_THINKING_LEVEL` | `low` | `minimal` / `low` / `medium` / `high`; trống = mặc định của model |
 | `AGENT_MATCH_MODEL` | `gemini-3.5-flash-lite` | Model AI chấm điểm CV–việc làm khi chatbot gọi `match_jobs_for_resume` (gửi qua trường `model` của `llm/generate`). Chỉ luồng này dùng; trang chủ `featured-jobs?ai=true` và các luồng chấm khác vẫn dùng model mặc định của wrapper. Trống = model mặc định |
+| `AGENT_MATCH_POOL_SIZE` | `10` | Số tin gửi cho model chấm ở luồng chatbot (trang chủ dùng `HOME_AI_POOL_SIZE`) |
+| `AGENT_MATCH_DESCRIPTION_MAX_CHARS` | `600` | Mô tả tin gửi cho model chấm ở luồng chatbot được cắt còn chừng này ký tự |
 | `AGENT_MAX_HISTORY_MESSAGES` | `10` | Số tin lịch sử gần nhất gửi cho LLM |
-| `AGENT_ANSWER_MAX_TOKENS` | `1500` | `max_token` cho `chat/text` |
+| `AGENT_ANSWER_MAX_TOKENS` | `1500` | Giới hạn token câu trả lời (`maxOutputTokens` của `llm/generate`, hoặc `max_token` của `chat/text`) |
+| `AGENT_ANSWER_MODEL` | `gemini-3.5-flash-lite` | Model viết câu trả lời qua `llm/generate`. Trống = dùng `chat/text` như trước. Bước chọn tool không dùng biến này (giữ model mặc định) |
 
 Hai system prompt (`tool-system-instruction`, `answer-system-prompt`) có giá trị mặc định trong `AgentProperties`, có thể ghi đè bằng `app.agent.*`.
 

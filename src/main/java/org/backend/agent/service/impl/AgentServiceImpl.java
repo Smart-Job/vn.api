@@ -48,7 +48,8 @@ import java.util.Map;
 
 /**
  * Hai bước: (1) llm/generate với function calling để chọn và chạy tool tìm việc,
- * (2) chat/text viết câu trả lời chỉ từ các việc tool tìm được.
+ * (2) viết câu trả lời chỉ từ các việc tool tìm được: llm/generate với model nhẹ (app.agent.answer-model),
+ * hoặc chat/text khi không đặt model đó.
  * Không @Transactional: một lượt chat gồm nhiều lần gọi LLM, không giữ kết nối DB suốt thời gian đó.
  */
 @Slf4j
@@ -89,8 +90,7 @@ public class AgentServiceImpl implements AgentService {
             if (context.creatingResume() && context.resumeStatus() == null) {
                 context.resumeStatus("Not created: the CV could not be built. Ask the user to try again.");
             }
-            reply = llmClient.chatText(new ChatTextRequest(answerPrompt(request.getMessage(), context),
-                    properties.getAnswerSystemPrompt(), properties.getAnswerMaxTokens(), history));
+            reply = answer(request.getMessage(), history, context);
         } catch (LlmException exception) {
             log.warn("Agent chat failed: {}", exception.getMessage());
             throw new ServiceUnavailableException(ErrorMessage.AGENT_UNAVAILABLE);
@@ -145,6 +145,32 @@ public class AgentServiceImpl implements AgentService {
                 return;
             }
         }
+    }
+
+    /**
+     * Bước 2: có answerModel thì gọi llm/generate với model đó (nhanh hơn chat/text nhiều), không có thì dùng
+     * chat/text như trước. Cùng system prompt, prompt và lịch sử ở cả hai đường.
+     */
+    private String answer(String message, List<ChatMessage> history, AgentContext context) {
+        String prompt = answerPrompt(message, context);
+        String model = properties.getAnswerModel();
+        if (!StringUtils.hasText(model)) {
+            return llmClient.chatText(new ChatTextRequest(prompt, properties.getAnswerSystemPrompt(),
+                    properties.getAnswerMaxTokens(), history));
+        }
+        List<LlmContent> contents = new ArrayList<>(history.stream().map(ChatMessage::toLlmContent).toList());
+        contents.add(LlmContent.userText(prompt));
+        GenerateContentRequest request = GenerateContentRequest.builder()
+                .model(model.trim())
+                .systemInstruction(LlmContent.systemText(properties.getAnswerSystemPrompt()))
+                .contents(contents)
+                .generationConfig(GenerationConfig.builder().maxOutputTokens(properties.getAnswerMaxTokens()).build())
+                .build();
+        String text = llmClient.generate(request).firstCandidate().content().text();
+        if (!StringUtils.hasText(text)) {
+            throw new LlmException("LLM answer is empty");
+        }
+        return text.trim();
     }
 
     /** Người dùng đã chọn template thì bắt buộc gọi hàm: để AUTO model có thể chỉ đáp "đã nhận" mà không tạo CV. */
