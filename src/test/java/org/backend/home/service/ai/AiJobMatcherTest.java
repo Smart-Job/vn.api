@@ -3,6 +3,7 @@ package org.backend.home.service.ai;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.backend.agent.config.LlmProperties;
 import org.backend.agent.llm.LlmClient;
+import org.backend.agent.llm.dto.GenerateContentRequest;
 import org.backend.agent.llm.LlmException;
 import org.backend.agent.llm.dto.GenerateContentResponse;
 import org.backend.agent.llm.dto.LlmContent;
@@ -73,6 +74,21 @@ class AiJobMatcherTest {
         assertThat(first.get().get(2L).score()).isEqualTo(88);
         assertThat(second.get()).isEqualTo(first.get());
         verify(llmClient, times(1)).generate(any());
+    }
+
+    @Test
+    void chosenModelIsSentAndCachedSeparately() {
+        when(llmClient.generate(any())).thenReturn(answer("""
+                {"results":[{"postId":2,"score":88}]}"""));
+        var requests = org.mockito.ArgumentCaptor.forClass(GenerateContentRequest.class);
+
+        matcher.rank(CANDIDATE, POSTS);
+        matcher.rank(CANDIDATE, POSTS, "gemini-3.5-flash-lite");
+        matcher.rank(CANDIDATE, POSTS, "gemini-3.5-flash-lite");
+
+        verify(llmClient, times(2)).generate(requests.capture());
+        assertThat(requests.getAllValues().get(0).model()).isNull();
+        assertThat(requests.getAllValues().get(1).model()).isEqualTo("gemini-3.5-flash-lite");
     }
 
     @Test

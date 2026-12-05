@@ -1,6 +1,7 @@
 package org.backend.agent.tool.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.backend.agent.config.AgentProperties;
 import org.backend.agent.dto.AgentJobSummary;
 import org.backend.agent.llm.dto.GenerateContentRequest.FunctionDeclaration;
 import org.backend.agent.tool.AgentContext;
@@ -13,7 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Việc phù hợp nhất với CV đính kèm, chấm điểm giống khối "việc làm nổi bật" ở trang chủ.
+ * Việc phù hợp nhất với CV đính kèm, chấm điểm giống khối "việc làm nổi bật" ở trang chủ nhưng AI chấm bằng
+ * model riêng ({@code app.agent.match-model}); trang chủ và các luồng chấm khác không đổi.
  * Không có tham số resume_id: CV lấy từ request của FE, model không chọn được CV của người khác.
  */
 @Component
@@ -29,6 +31,7 @@ public class MatchJobsForResumeTool implements AgentTool {
             null);
 
     private final HomeService homeService;
+    private final AgentProperties agentProperties;
 
     @Override
     public FunctionDeclaration declaration() {
@@ -42,7 +45,8 @@ public class MatchJobsForResumeTool implements AgentTool {
 
     @Override
     public Object execute(Map<String, Object> args, AgentContext context) {
-        HomeFeaturedJobsResponse result = homeService.getFeaturedJobs(RESULT_LIMIT, context.resume().id());
+        HomeFeaturedJobsResponse result = homeService.getFeaturedJobs(RESULT_LIMIT, context.resume().id(),
+                agentProperties.getMatchModel());
         // Không personalized nghĩa là không việc nào đủ điểm; danh sách chung không phải "phù hợp với CV".
         if (!result.personalized()) {
             return Map.of("total", 0, "jobs", List.of(),

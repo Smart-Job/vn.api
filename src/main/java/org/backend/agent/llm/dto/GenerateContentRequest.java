@@ -6,10 +6,13 @@ import lombok.Builder;
 import java.util.List;
 import java.util.Map;
 
-/** Body generateContent của Gemini; wrapper nhận đúng định dạng này. */
+/**
+ * Body generateContent của Gemini; wrapper nhận đúng định dạng này.
+ * model: wrapper đổi model theo trường này; null thì không gửi và wrapper dùng model mặc định.
+ */
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record GenerateContentRequest(LlmContent systemInstruction, List<LlmContent> contents, List<Tool> tools,
+public record GenerateContentRequest(String model, LlmContent systemInstruction, List<LlmContent> contents, List<Tool> tools,
                                      ToolConfig toolConfig, GenerationConfig generationConfig) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

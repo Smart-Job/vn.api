@@ -282,6 +282,7 @@ Tool ghi kết quả vào `context.resumeStatus(...)`; có giá trị này thì 
 | `LLM_TIMEOUT` | `90s` | Timeout mỗi lần gọi wrapper |
 | `AGENT_MAX_STEPS` | `4` | Số lần gọi `llm/generate` tối đa trong một lượt chat |
 | `AGENT_THINKING_LEVEL` | `low` | `minimal` / `low` / `medium` / `high`; trống = mặc định của model |
+| `AGENT_MATCH_MODEL` | `gemini-3.5-flash-lite` | Model AI chấm điểm CV–việc làm khi chatbot gọi `match_jobs_for_resume` (gửi qua trường `model` của `llm/generate`). Chỉ luồng này dùng; trang chủ `featured-jobs?ai=true` và các luồng chấm khác vẫn dùng model mặc định của wrapper. Trống = model mặc định |
 | `AGENT_MAX_HISTORY_MESSAGES` | `10` | Số tin lịch sử gần nhất gửi cho LLM |
 | `AGENT_ANSWER_MAX_TOKENS` | `1500` | `max_token` cho `chat/text` |
 

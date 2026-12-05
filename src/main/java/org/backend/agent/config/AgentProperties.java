@@ -23,6 +23,12 @@ public class AgentProperties {
 
     private int answerMaxTokens = 1500;
 
+    /**
+     * Model chấm điểm CV với việc làm khi chatbot gọi match_jobs_for_resume; chỉ luồng này dùng.
+     * Để trống thì dùng model mặc định của wrapper như trang chủ.
+     */
+    private String matchModel = "gemini-3.5-flash-lite";
+
     /** Bước 1 (llm/generate): chỉ để chọn và gọi hàm, văn bản model trả ở bước này không dùng. */
     private String toolSystemInstruction = """
             You are the job-search coordinator of the Smart Job recruitment platform.

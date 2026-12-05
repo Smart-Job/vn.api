@@ -1,5 +1,6 @@
 package org.backend.agent.tool.impl;
 
+import org.backend.agent.config.AgentProperties;
 import org.backend.agent.dto.AgentResumeSummary;
 import org.backend.agent.tool.AgentContext;
 import org.backend.home.dto.response.HomeFeaturedJobsResponse;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.when;
 class MatchJobsForResumeToolTest {
 
     private final HomeService homeService = mock(HomeService.class);
-    private final MatchJobsForResumeTool tool = new MatchJobsForResumeTool(homeService);
+    private final AgentProperties agentProperties = new AgentProperties();
+    private final MatchJobsForResumeTool tool = new MatchJobsForResumeTool(homeService, agentProperties);
     private final AgentContext withResume = new AgentContext(
             new AgentResumeSummary(3L, "CV", null, List.of(), List.of("Java"), null, 1.0));
 
@@ -34,7 +36,7 @@ class MatchJobsForResumeToolTest {
     void usesAttachedResumeNotModelArgs() {
         HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).title("Java").build(),
                 false, 82, List.of("Java"));
-        when(homeService.getFeaturedJobs(10, 3L)).thenReturn(new HomeFeaturedJobsResponse(true, 3L, "CV", List.of(card)));
+        when(homeService.getFeaturedJobs(10, 3L, "gemini-3.5-flash-lite")).thenReturn(new HomeFeaturedJobsResponse(true, 3L, "CV", List.of(card)));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of("resume_id", 999), withResume);
@@ -47,7 +49,7 @@ class MatchJobsForResumeToolTest {
     void generalListIsNotPresentedAsMatches() {
         HomeJobResponse card = new HomeJobResponse(EmployerPostResponse.builder().id(8L).build(), true, null,
                 List.of());
-        when(homeService.getFeaturedJobs(10, 3L)).thenReturn(new HomeFeaturedJobsResponse(false, null, null, List.of(card)));
+        when(homeService.getFeaturedJobs(10, 3L, "gemini-3.5-flash-lite")).thenReturn(new HomeFeaturedJobsResponse(false, null, null, List.of(card)));
 
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) tool.execute(Map.of(), withResume);

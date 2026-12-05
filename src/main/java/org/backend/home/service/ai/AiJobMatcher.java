@@ -66,6 +66,13 @@ public class AiJobMatcher {
     /** Verdicts by post id, only for posts that were sent; empty when the model could not be used. */
     public Optional<Map<Long, AiJobMatch>> rank(JobMatchDocuments.CandidateDoc candidate,
                                                 List<JobMatchDocuments.PostDoc> posts) {
+        return rank(candidate, posts, null);
+    }
+
+    /** {@code model}: model the wrapper should use; blank means its default (the home page path). */
+    public Optional<Map<Long, AiJobMatch>> rank(JobMatchDocuments.CandidateDoc candidate,
+                                                List<JobMatchDocuments.PostDoc> posts, String model) {
+        String chosenModel = StringUtils.hasText(model) ? model.trim() : null;
         if (!isAvailable() || candidate == null || posts.isEmpty()) {
             return Optional.empty();
         }
@@ -80,7 +87,9 @@ public class AiJobMatcher {
             return Optional.empty();
         }
 
-        String key = sha256(properties.getSystemInstruction() + "\n" + input);
+        // Different models score differently, so a verdict is cached per model.
+        String key = sha256((chosenModel == null ? "" : chosenModel + "\n")
+                + properties.getSystemInstruction() + "\n" + input);
         Cache cache = cacheManager.getCache(CacheConfig.HOME_AI_MATCH);
         AiJobMatch.Ranking cached = cache == null ? null : cache.get(key, AiJobMatch.Ranking.class);
         if (cached != null) {
@@ -90,7 +99,7 @@ public class AiJobMatcher {
         Set<Long> sent = posts.stream().map(JobMatchDocuments.PostDoc::postId).collect(Collectors.toSet());
         long startedAt = System.currentTimeMillis();
         try {
-            String answer = CompletableFuture.supplyAsync(() -> call(input), executor)
+            String answer = CompletableFuture.supplyAsync(() -> call(input, chosenModel), executor)
                     .get(properties.getTimeout().toMillis(), TimeUnit.MILLISECONDS);
             AiJobMatch.Ranking ranking = parse(answer, sent);
             if (cache != null) {
@@ -111,9 +120,10 @@ public class AiJobMatcher {
         return Optional.empty();
     }
 
-    private String call(String input) {
+    private String call(String input, String model) {
         String level = properties.getThinkingLevel();
         GenerateContentRequest request = GenerateContentRequest.builder()
+                .model(model)
                 .systemInstruction(LlmContent.systemText(properties.getSystemInstruction()))
                 .contents(List.of(LlmContent.userText(input)))
                 .generationConfig(GenerateContentRequest.GenerationConfig.builder()

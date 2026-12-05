@@ -118,6 +118,15 @@ public class HomeServiceImpl implements HomeService {
      */
     @Override
     public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, boolean aiRanked) {
+        return featuredJobs(limit, resumeId, aiRanked, null);
+    }
+
+    @Override
+    public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, String aiModel) {
+        return featuredJobs(limit, resumeId, true, aiModel);
+    }
+
+    private HomeFeaturedJobsResponse featuredJobs(Integer limit, Long resumeId, boolean aiRanked, String aiModel) {
         int size = limit == null || limit < 1 ? DEFAULT_FEATURED_LIMIT : Math.min(limit, MAX_FEATURED_LIMIT);
         boolean useAi = aiRanked && aiJobMatcher.isAvailable();
         // With the model, more and weaker rule matches go in: it may lift posts that fit only by description.
@@ -128,7 +137,7 @@ public class HomeServiceImpl implements HomeService {
             return readOnly(() -> generalFeaturedJobs(size));
         }
         if (useAi) {
-            Optional<HomeFeaturedJobsResponse> reranked = aiRanked(ranked, size);
+            Optional<HomeFeaturedJobsResponse> reranked = aiRanked(ranked, size, aiModel);
             if (reranked.isPresent()) {
                 return reranked.get();
             }
@@ -205,14 +214,14 @@ public class HomeServiceImpl implements HomeService {
      * Blends the model's score into each rule match and re-sorts, highest first; a post the model skipped keeps
      * its rule score. Empty when the model could not be used or nothing scores high enough.
      */
-    private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size) {
+    private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size, String aiModel) {
         if (ranked.jobs().isEmpty()) {
             return Optional.empty();
         }
         List<JobMatchDocuments.PostDoc> documents = ranked.jobs().stream()
                 .map(scored -> JobMatchDocuments.post(scored.job(), aiProperties.getDescriptionMaxChars()))
                 .toList();
-        Optional<Map<Long, AiJobMatch>> verdicts = aiJobMatcher.rank(ranked.candidateDocument(), documents);
+        Optional<Map<Long, AiJobMatch>> verdicts = aiJobMatcher.rank(ranked.candidateDocument(), documents, aiModel);
         if (verdicts.isEmpty()) {
             return Optional.empty();
         }
