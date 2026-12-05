@@ -138,6 +138,7 @@ public class AgentServiceImpl implements AgentService {
             if (calls.isEmpty()) {
                 return;
             }
+            context.markToolsCalled();
             // Gửi lại nguyên lượt model (kèm thoughtSignature), không dựng lại từ functionCall.
             contents.add(reply);
             contents.add(LlmContent.functionResponses(calls.stream().map(call -> execute(call, context)).toList()));
@@ -226,8 +227,14 @@ public class AgentServiceImpl implements AgentService {
         if (context.resume() != null) {
             prompt.append("\n\nAttached CV:\n").append(json(context.resume()));
         }
-        prompt.append("\n\nJob search results (JSON):\n")
-                .append(json(context.jobs().stream().map(AgentJobSummary::from).toList()));
+        if (context.toolsCalled()) {
+            prompt.append("\n\nJob search results (JSON):\n")
+                    .append(json(context.jobs().stream().map(AgentJobSummary::from).toList()));
+        } else {
+            // Không gửi "[]": model nhẹ đọc là "không tìm thấy việc" kể cả khi người dùng chỉ chào.
+            prompt.append("\n\nNo job search was run for this message: answer it directly, do not say that no jobs "
+                    + "were found, and offer to search jobs if it fits.");
+        }
         if (context.resumeStatus() != null) {
             prompt.append("\n\nCV creation status:\n").append(context.resumeStatus());
         }

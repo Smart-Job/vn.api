@@ -22,6 +22,8 @@ public class AgentContext {
     private final Map<Long, HomeJobResponse> jobs = new LinkedHashMap<>();
     private AgentAction action;
     private String resumeStatus;
+    /** Model đã gọi ít nhất một hàm trong lượt này; không gọi thì không có "kết quả tìm việc" nào để nói. */
+    private boolean toolsCalled;
 
     public AgentContext(AgentResumeSummary resume) {
         this(resume, null);
@@ -30,6 +32,14 @@ public class AgentContext {
     public AgentContext(AgentResumeSummary resume, Long templateRevisionId) {
         this.resume = resume;
         this.templateRevisionId = templateRevisionId;
+    }
+
+    public boolean toolsCalled() {
+        return toolsCalled;
+    }
+
+    public void markToolsCalled() {
+        this.toolsCalled = true;
     }
 
     public AgentResumeSummary resume() {

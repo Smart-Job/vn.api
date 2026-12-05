@@ -50,6 +50,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -169,7 +170,9 @@ class AgentServiceTest {
         AgentChatResponse response = service.chat(request("Xin chào", null));
 
         assertTrue(response.jobs().isEmpty());
-        assertTrue(captureAnswer().userPrompt().contains("[]"));
+        String prompt = captureAnswer().userPrompt();
+        assertFalse(prompt.contains("Job search results"));
+        assertTrue(prompt.contains("No job search was run"));
     }
 
     @Test
