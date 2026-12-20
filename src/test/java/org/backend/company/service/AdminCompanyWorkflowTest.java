@@ -17,12 +17,18 @@ import org.backend.company.service.impl.CompanyServiceImpl;
 import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
+import org.backend.lookup.constant.LookupTypes;
+import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.role.service.AdminAccessPolicy;
 import org.backend.user.entity.User;
 import org.backend.user.enums.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
+
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -71,10 +77,44 @@ class AdminCompanyWorkflowTest {
     private Company company;
     private CompanyVerificationRequest dossier;
     private CompanyService service;
+    private final LookupValueRepository lookups = mock(LookupValueRepository.class);
+
+    @Test void adminDetailsLocalizeCompanyCodesWithoutChangingStoredValues() {
+        when(companies.findWithOwnerAndAddressById(3L)).thenReturn(Optional.of(company));
+        company.setMarket("DOMESTIC");
+        company.setTargetCustomers("B2C");
+        when(lookups.findByTypeAndCodeIn(LookupTypes.COMPANY_MARKET, List.of("DOMESTIC")))
+                .thenReturn(List.of(LookupValue.builder().name("Trong nước").nameEn("Domestic").build()));
+        when(lookups.findByTypeAndCodeIn(LookupTypes.COMPANY_TARGET_CUSTOMER, List.of("B2C")))
+                .thenReturn(List.of(LookupValue.builder().name("Người tiêu dùng").nameEn("Consumers").build()));
+        var previous = LocaleContextHolder.getLocaleContext();
+        try {
+            LocaleContextHolder.setLocale(Locale.forLanguageTag("vi"));
+            var detail = service.getAdminCompanyById(3L);
+            assertEquals("Trong nước", detail.getMarket());
+            assertEquals("Người tiêu dùng", detail.getTargetCustomers());
+            LocaleContextHolder.setLocale(Locale.ENGLISH);
+            var english = service.getAdminCompanyOverview(3L).getCompany();
+            assertEquals("Domestic", english.getMarket());
+            assertEquals("Consumers", english.getTargetCustomers());
+            assertEquals("DOMESTIC", company.getMarket());
+            assertEquals("B2C", company.getTargetCustomers());
+        } finally {
+            LocaleContextHolder.setLocaleContext(previous);
+        }
+    }
+
+    @Test void missingLookupPreservesLegacyValueAndNull() {
+        when(companies.findWithOwnerAndAddressById(3L)).thenReturn(Optional.of(company));
+        company.setMarket("LEGACY");
+        var detail = service.getAdminCompanyById(3L);
+        assertEquals("LEGACY", detail.getMarket());
+        assertNull(detail.getTargetCustomers());
+    }
 
     @BeforeEach
     void setup() {
-        service = new CompanyServiceImpl(access, audit, companies, mock(LookupValueRepository.class), requests, histories,
+        service = new CompanyServiceImpl(access, audit, companies, lookups, requests, histories,
                 mock(org.backend.user.service.UserService.class), mock(org.backend.address.service.AddressService.class),
                 files, mock(org.backend.post.repository.EmployerPostRepository.class), mock(org.backend.application.repository.ApplicationRepository.class), projection);
         company = Company.builder().id(3L).owner(owner).verificationStatus(CompanyVerificationStatus.PENDING).build();

@@ -62,6 +62,12 @@ public class AdminCompanyDetailResponse {
 
     public static AdminCompanyDetailResponse from(Company company, CompanyVerificationRequest latestRequest,
                                                    long version, String verificationNote) {
+        return from(company, latestRequest, version, verificationNote, company.getMarket(), company.getTargetCustomers());
+    }
+
+    public static AdminCompanyDetailResponse from(Company company, CompanyVerificationRequest latestRequest,
+                                                   long version, String verificationNote,
+                                                   String market, String targetCustomers) {
         return AdminCompanyDetailResponse.builder()
                 .id(company.getId())
                 .version(version)
@@ -78,8 +84,8 @@ public class AdminCompanyDetailResponse {
                 .noWebsite(company.isNoWebsite())
                 .activityFieldCodes(company.getActivityFieldCodes() == null ? List.of() : List.copyOf(company.getActivityFieldCodes()))
                 .mainActivityCode(company.getMainActivityCode())
-                .market(company.getMarket())
-                .targetCustomers(company.getTargetCustomers())
+                .market(market)
+                .targetCustomers(targetCustomers)
                 .phone(company.getPhone())
                 .address(AddressResponse.from(company.getAddress()))
                 .logoUrl(FileUrlResolver.absolute(company.getLogoUrl()))

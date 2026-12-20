@@ -51,6 +51,7 @@ import org.backend.file.entity.CommonFile;
 import org.backend.file.enums.FileType;
 import org.backend.file.repository.CommonFileRepository;
 import org.backend.lookup.constant.LookupTypes;
+import org.backend.lookup.dto.response.LookupValueResponse;
 import org.backend.lookup.entity.LookupValue;
 import org.backend.lookup.repository.LookupValueRepository;
 import org.backend.post.enums.PostStatus;
@@ -549,7 +550,19 @@ public class CompanyServiceImpl implements CompanyService {
 
     private AdminCompanyDetailResponse adminCompanyResponse(Company company, CompanyVerificationRequest latestRequest) {
         var metadata = adminProjection.company(company.getId());
-        return AdminCompanyDetailResponse.from(company, latestRequest, metadata.version(), metadata.verificationNote());
+        return AdminCompanyDetailResponse.from(company, latestRequest, metadata.version(), metadata.verificationNote(),
+                adminLookupLabel(LookupTypes.COMPANY_MARKET, company.getMarket()),
+                adminLookupLabel(LookupTypes.COMPANY_TARGET_CUSTOMER, company.getTargetCustomers()));
+    }
+
+    private String adminLookupLabel(String type, String code) {
+        if (!StringUtils.hasText(code)) return code;
+        return lookupValueRepository.findByTypeAndCodeIn(type, List.of(code)).stream()
+                .findFirst()
+                .map(LookupValueResponse::from)
+                .map(LookupValueResponse::getName)
+                .filter(StringUtils::hasText)
+                .orElse(code);
     }
 
     private AdminCompanyVerificationRequestResponse adminRequestResponse(CompanyVerificationRequest request) {
