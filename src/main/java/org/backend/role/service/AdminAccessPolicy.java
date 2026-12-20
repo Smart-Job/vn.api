@@ -59,6 +59,23 @@ public class AdminAccessPolicy {
         return requireAdmin(requiredPermission);
     }
 
+    // Serialize with role mutations and reload the actor before deciding scope on the locked target.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public User beginStatusMutation(AppPermission requiredPermission) {
+        mutationLock.acquire();
+        return requireAdmin(requiredPermission);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireStatusTargetScope(User actor, User target) {
+        // Only ordinary accounts without RBAC assignments are independent of the recovery role.
+        if ((target.getRole() != UserRole.JOB_SEEKER && target.getRole() != UserRole.EMPLOYER)
+                || !target.getRoles().isEmpty()) {
+            roleIdentity.requireValidDeployment();
+        }
+        requireTargetScope(actor, target);
+    }
+
     public User requireAdmin(AppPermission requiredPermission) {
         User actor = userService.getCurrentUserLogin();
         if (actor.getRole() != UserRole.ADMIN || !actor.isActive() || !actor.isEmailVerified()

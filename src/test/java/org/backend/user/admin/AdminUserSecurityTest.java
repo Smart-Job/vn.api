@@ -147,6 +147,52 @@ class AdminUserSecurityTest {
         service.updateStatus(2L,status());assertFalse(target.isActive());
         verify(tokens).revokeActiveTokensByUserId(eq(2L),any());
     }
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"JOB_SEEKER", "EMPLOYER"})
+    void ordinaryAccountStatusDoesNotRequireRecoveryRole(UserRole role) {
+        target.setRole(role);
+        when(roleRepository.findByIdWithPermissions(7L)).thenReturn(Optional.empty());
+        service.updateStatus(2L, status());
+        assertFalse(target.isActive());
+        verify(tokens).revokeActiveTokensByUserId(eq(2L), any());
+    }
+
+    @Test void missingRecoverySettingAllowsOnlyOrdinaryAccounts() {
+        var identity = new org.backend.role.service.AdminRoleIdentity(roleRepository, users, "");
+        var policy = new AdminAccessPolicy(lock, currentUser, users, identity);
+        actor.setRoles(Set.of(Role.builder().id(8L).permissions(Set.of(
+                Permission.builder().name("internal_user_status_update").build())).build()));
+        var ordinary = new AdminUserManagementServiceImpl(users, policy,
+                mock(org.backend.audit.AdminAuditService.class), companies, tokens, posts,
+                mock(org.backend.user.admin.service.AdminUserState.class));
+        target.setActive(false);
+        var unlock = status();
+        unlock.setActive(true);
+        unlock.setReasonCode(org.backend.user.admin.dto.request.AccountActionReason.ACCOUNT_RECOVERED);
+        ordinary.updateStatus(2L, unlock);
+        assertTrue(target.isActive());
+        target.setRole(UserRole.ADMIN);
+        assertThrows(ForbiddenException.class, () -> ordinary.updateStatus(2L, status()));
+        verify(users, times(1)).saveAndFlush(any());
+        verifyNoInteractions(tokens);
+    }
+
+    @Test void invalidRecoveryRoleStillBlocksAccountsWithRoleAssignments() {
+        target.getRoles().add(superRole);
+        when(roleRepository.findByIdWithPermissions(7L)).thenReturn(Optional.empty());
+        assertThrows(ForbiddenException.class, () -> service.updateStatus(2L, status()));
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(tokens);
+    }
+
+    @Test void invalidRecoveryRoleStillBlocksAdminStatusChanges() {
+        target.setRole(UserRole.ADMIN);
+        when(roleRepository.findByIdWithPermissions(7L)).thenReturn(Optional.empty());
+        assertThrows(ForbiddenException.class, () -> service.updateStatus(2L, status()));
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(tokens);
+    }
+
     @Test void lastSuperAdminGuardStillApplies() {
         target.setRole(UserRole.ADMIN);target.getRoles().add(superRole);
         assertThrows(ConflictException.class,()->service.updateStatus(2L,status()));
