@@ -208,7 +208,13 @@ public class CompanyServiceImpl implements CompanyService {
         }
         if (company.getVerificationStatus() != CompanyVerificationStatus.VERIFIED
                 || target != CompanyVerificationStatus.REJECTED) {
-            throw new ConflictException("Review a pending dossier or revoke an existing verification");
+            // Reserve version conflicts for stale clients. This choice is invalid even on a fresh page.
+            throw new BadRequestException(switch (company.getVerificationStatus()) {
+                case NOT_SUBMITTED -> ErrorMessage.COMPANY_VERIFICATION_FROM_NOT_SUBMITTED;
+                case REJECTED -> ErrorMessage.COMPANY_VERIFICATION_FROM_REJECTED;
+                case PENDING -> ErrorMessage.COMPANY_VERIFICATION_FROM_PENDING;
+                case VERIFIED -> ErrorMessage.COMPANY_VERIFICATION_FROM_VERIFIED;
+            });
         }
         if (verificationRequestRepository.existsByCompanyIdAndStatus(companyId, CompanyVerificationRequestStatus.PENDING)) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_PENDING);

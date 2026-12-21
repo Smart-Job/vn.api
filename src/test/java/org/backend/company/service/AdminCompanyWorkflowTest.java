@@ -284,12 +284,23 @@ class AdminCompanyWorkflowTest {
         verifyNoInteractions(histories, audit);
     }
 
-    @Test void directVerifiedBypassIsRejected() {
-        company.setVerificationStatus(CompanyVerificationStatus.REJECTED);
-        dossier.setStatus(CompanyVerificationRequestStatus.REJECTED);
-        var request = revoke(); request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
-        assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
-        verifyNoInteractions(audit);
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "NOT_SUBMITTED, PENDING", "NOT_SUBMITTED, VERIFIED", "NOT_SUBMITTED, REJECTED",
+            "REJECTED, PENDING", "REJECTED, VERIFIED", "REJECTED, NOT_SUBMITTED",
+            "VERIFIED, PENDING", "VERIFIED, NOT_SUBMITTED", "PENDING, NOT_SUBMITTED"
+    })
+    void unsupportedTransitionsExplainCurrentStateWithoutWriting(
+            CompanyVerificationStatus from, CompanyVerificationStatus to) {
+        company.setVerificationStatus(from);
+        var request = revoke();
+        request.setVerificationStatus(to);
+        var error = assertThrows(BadRequestException.class,
+                () -> service.updateAdminCompanyVerificationStatus(3L, request));
+        assertEquals("COMPANY_VERIFICATION_FROM_" + from, error.getErrorMessage().name());
+        assertEquals(from, company.getVerificationStatus());
+        verify(companies, never()).saveAndFlush(any());
+        verifyNoInteractions(requests, histories, audit);
     }
 
     @Test void revocationRejectsBlankReasonAndStaleVersion() {
