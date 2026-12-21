@@ -77,6 +77,7 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
     @Schema(description = "Exclusive publication timestamp (ISO-8601 with timezone).")
     private Instant postedTo;
     private Boolean featuredOnly;
+    @Schema(description = "Defaults to active featured posts first, then listing priority and newest publication.")
     private PublicPostSort sort;
 
     @JsonIgnore
@@ -118,7 +119,8 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
                 .and(experienceFits())
                 .and(postedSince(now))
                 .and(postedRange())
-                .and(featured(now));
+                .and(featured(now))
+                .and(defaultOrdering(now));
     }
 
     // skill_codes / benefit_codes are JSON arrays in a TEXT column, so match the quoted code.
@@ -205,13 +207,29 @@ public class PublicPostFilterRequest extends BaseFilter<EmployerPost> {
         return (root, query, cb) -> cb.greaterThan(root.get("featuredUntil"), now);
     }
 
+    private Specification<EmployerPost> defaultOrdering(Instant now) {
+        if (sort != null && sort != PublicPostSort.DEFAULT) {
+            return null;
+        }
+        return (root, query, cb) -> {
+            if (query != null && query.getResultType() != Long.class && query.getResultType() != long.class) {
+                var featuredFirst = cb.<Integer>selectCase()
+                        .when(cb.greaterThan(root.<Instant>get("featuredUntil"), now), 0)
+                        .otherwise(1);
+                query.orderBy(cb.asc(featuredFirst), cb.desc(root.get("listingPriority")),
+                        cb.desc(root.get("activeDate")), cb.desc(root.get(ID)));
+            }
+            return cb.conjunction();
+        };
+    }
+
     @Override
     protected Sort sort() {
         return switch (sort == null ? PublicPostSort.DEFAULT : sort) {
             case NEWEST -> Sort.by(Sort.Direction.DESC, "activeDate", ID);
             case EXPIRING_SOON -> Sort.by(Sort.Order.asc("expireDate"), Sort.Order.desc(ID));
-            // Tin của gói cao hơn lên trước (vip-subscription-design.md §3.6), rồi tin mới nhất.
-            case DEFAULT -> Sort.by(Sort.Direction.DESC, "listingPriority", "activeDate", ID);
+            // The specification applies the time-dependent featured ordering before pagination.
+            case DEFAULT -> Sort.unsorted();
         };
     }
 
