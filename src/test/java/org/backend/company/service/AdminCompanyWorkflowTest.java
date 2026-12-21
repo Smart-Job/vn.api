@@ -284,44 +284,10 @@ class AdminCompanyWorkflowTest {
         verifyNoInteractions(histories, audit);
     }
 
-    @Test void companyPatchReconsidersRejectionAndAppendsNewDecision() {
-        company.setVerificationStatus(CompanyVerificationStatus.REJECTED);
-        dossier.setStatus(CompanyVerificationRequestStatus.REJECTED);
-        dossier.setRejectionReason("Previous reason");
-        var request = revoke();
-        request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
-        request.setNote("ok");
-        var result = service.updateAdminCompanyVerificationStatus(3L, request);
-        assertEquals(CompanyVerificationStatus.VERIFIED, result.getVerificationStatus());
-        assertEquals(CompanyVerificationRequestStatus.APPROVED, result.getLatestVerificationRequestStatus());
-        assertNull(dossier.getRejectionReason());
-        verify(histories).save(argThat(h -> h.getPreviousCompanyStatus() == CompanyVerificationStatus.REJECTED
-                && h.getPreviousRequestStatus() == CompanyVerificationRequestStatus.REJECTED
-                && h.getNewRequestStatus() == CompanyVerificationRequestStatus.APPROVED
-                && h.getNewCompanyStatus() == CompanyVerificationStatus.VERIFIED
-                && "ok".equals(h.getNote()) && h.getReviewer() == actor));
-        verify(audit).record(eq(actor), eq("COMPANY_VERIFICATION_APPROVED"),
-                eq("COMPANY_VERIFICATION_REQUEST"), eq(5L), anyMap(), anyMap());
-    }
-
-    @Test void reconsiderationRequiresLatestRejectedEvidenceAndCompanyEndpoint() {
-        company.setVerificationStatus(CompanyVerificationStatus.REJECTED);
-        dossier.setStatus(CompanyVerificationRequestStatus.REJECTED);
-        assertThrows(ConflictException.class, () -> service.approveCompanyVerificationRequest(5L, approve()));
-        var request = revoke();
-        request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
-        dossier.setBusinessRegistrationDocumentFileId(null);
-        assertThrows(BadRequestException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
-        dossier.setStatus(CompanyVerificationRequestStatus.APPROVED);
-        assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
-        assertEquals(CompanyVerificationStatus.REJECTED, company.getVerificationStatus());
-        verifyNoInteractions(histories, audit);
-    }
-
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({
             "NOT_SUBMITTED, PENDING", "NOT_SUBMITTED, VERIFIED", "NOT_SUBMITTED, REJECTED",
-            "REJECTED, PENDING", "REJECTED, NOT_SUBMITTED",
+            "REJECTED, PENDING", "REJECTED, VERIFIED", "REJECTED, NOT_SUBMITTED",
             "VERIFIED, PENDING", "VERIFIED, NOT_SUBMITTED", "PENDING, NOT_SUBMITTED"
     })
     void unsupportedTransitionsExplainCurrentStateWithoutWriting(
