@@ -195,10 +195,16 @@ public class CompanyServiceImpl implements CompanyService {
         requireVersion(adminProjection.company(companyId).version(), request.getExpectedVersion());
         String note = requiredNote(request.getNote());
         CompanyVerificationStatus target = request.getVerificationStatus();
-        if (company.getVerificationStatus() == CompanyVerificationStatus.PENDING
-                && (target == CompanyVerificationStatus.VERIFIED || target == CompanyVerificationStatus.REJECTED)) {
+        boolean reconsider = company.getVerificationStatus() == CompanyVerificationStatus.REJECTED
+                && target == CompanyVerificationStatus.VERIFIED;
+        if (reconsider || (company.getVerificationStatus() == CompanyVerificationStatus.PENDING
+                && (target == CompanyVerificationStatus.VERIFIED || target == CompanyVerificationStatus.REJECTED))) {
             // The locked company version includes the dossier and its review history.
             CompanyVerificationRequest dossier = lockLatestDossier(companyId);
+            if (reconsider && verificationRequestRepository.existsByCompanyIdAndStatus(
+                    companyId, CompanyVerificationRequestStatus.PENDING)) {
+                throw new BadRequestException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_PENDING);
+            }
             boolean approve = target == CompanyVerificationStatus.VERIFIED;
             CompanyVerificationRequest reviewed = applyReview(actor, company, dossier,
                     adminProjection.request(dossier.getId()).version(),
@@ -448,6 +454,10 @@ public class CompanyServiceImpl implements CompanyService {
         }
         long requestVersion = adminProjection.request(requestId).version();
         requireVersion(requestVersion, expectedVersion);
+        // Queue decisions are single-use. Only the company status endpoint can reconsider a rejection.
+        if (company.getVerificationStatus() != CompanyVerificationStatus.PENDING) {
+            throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
+        }
         return adminRequestResponse(applyReview(reviewer, company, dossier, requestVersion, newRequestStatus,
                 newCompanyStatus, rejectionReason, note));
     }
@@ -467,8 +477,13 @@ public class CompanyServiceImpl implements CompanyService {
             CompanyVerificationStatus newCompanyStatus, String rejectionReason, String note) {
         Long companyId = company.getId();
         Long requestId = verificationRequest.getId();
-        if (verificationRequest.getStatus() != CompanyVerificationRequestStatus.PENDING
-                || company.getVerificationStatus() != CompanyVerificationStatus.PENDING) {
+        boolean pending = company.getVerificationStatus() == CompanyVerificationStatus.PENDING
+                && verificationRequest.getStatus() == CompanyVerificationRequestStatus.PENDING;
+        boolean reconsider = company.getVerificationStatus() == CompanyVerificationStatus.REJECTED
+                && verificationRequest.getStatus() == CompanyVerificationRequestStatus.REJECTED
+                && newRequestStatus == CompanyVerificationRequestStatus.APPROVED
+                && newCompanyStatus == CompanyVerificationStatus.VERIFIED;
+        if (!pending && !reconsider) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
         }
         if (newRequestStatus == CompanyVerificationRequestStatus.APPROVED) {

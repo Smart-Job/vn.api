@@ -183,7 +183,7 @@ Quản trị viên không có chức năng đăng ký. Backend chưa có chức 
 | Xem trạng thái xác minh | Nhà tuyển dụng | `GET /employer/company` |
 | Xem hồ sơ xác minh | Quản trị viên | `GET /admin/company-verification-requests`, `/{requestId}` |
 | Duyệt / Từ chối yêu cầu xác minh | Quản trị viên | `POST .../{requestId}/approve`, `/reject` |
-| Duyệt, từ chối hồ sơ mới nhất hoặc thu hồi xác minh | Quản trị viên | `PATCH /admin/companies/{companyId}/verification-status` (PENDING → VERIFIED hoặc REJECTED, VERIFIED → REJECTED) |
+| Duyệt, từ chối hồ sơ mới nhất hoặc thu hồi xác minh | Quản trị viên | `PATCH /admin/companies/{companyId}/verification-status` (PENDING → VERIFIED hoặc REJECTED, REJECTED → VERIFIED khi duyệt lại hồ sơ bị từ chối, VERIFIED → REJECTED) |
 | Xem lịch sử xác minh | Quản trị viên | `GET .../{requestId}/histories`, `/admin/companies/{companyId}/verification-histories` |
 
 - Không có use case "Tạo công ty" riêng, vì công ty được tạo tự động lúc nhà tuyển dụng đăng ký (`AuthServiceImpl.registerEmployer` → `createCompanyForEmployer`).

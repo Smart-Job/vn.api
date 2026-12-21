@@ -94,7 +94,7 @@ public class AdminCompanyController {
                 "COMPANY_OVERVIEW_SUCCESS"));
     }
 
-    @Operation(summary = "Update company verification status", description = "Review the latest PENDING dossier (VERIFIED or REJECTED) or revoke VERIFIED to REJECTED. Requires the company expectedVersion and a nonblank note, used as the rejection reason when rejecting. Unsupported transitions return 400 with guidance for the current state. A stale version returns 409.")
+    @Operation(summary = "Update company verification status", description = "Review the latest PENDING dossier (VERIFIED or REJECTED), reconsider the latest REJECTED dossier (REJECTED to VERIFIED), or revoke VERIFIED to REJECTED. Requires the company expectedVersion and a nonblank note, used as the rejection reason when rejecting. Unsupported transitions return 400 with guidance for the current state. A stale version returns 409.")
     @PatchMapping("/{companyId}/verification-status")
     @PreAuthorize("hasAuthority('company_verification_review')")
     public ResponseEntity<ApiResponse<AdminCompanyDetailResponse>> updateVerificationStatus(
