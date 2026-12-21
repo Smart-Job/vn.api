@@ -15,7 +15,7 @@ public interface HomeService {
     /** AI ranking by default when available; same as {@code getFeaturedJobs(limit, resumeId, true)}. */
     HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId);
 
-    /** {@code aiRanked}: also let Gemini score the best rule matches; falls back to the rule ranking on failure. */
+    /** {@code aiRanked}: Gemini supplies match scores; failure returns rule-filtered suggestions without scores. */
     HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, boolean aiRanked);
 
     /** AI ranking with per-caller overrides (model, pool, description length); used by the chatbot's match tool. */

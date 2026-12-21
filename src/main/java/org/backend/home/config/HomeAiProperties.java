@@ -9,7 +9,7 @@ import java.time.Duration;
 
 /**
  * Gemini rerank for the personalized featured-jobs block. The rule score picks the candidates, the model
- * reads the full CV and post and scores them again; the two are blended.
+ * reads the full CV and post and supplies the displayed match score.
  */
 @Getter
 @Setter
@@ -17,7 +17,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.home.ai")
 public class HomeAiProperties {
 
-    /** Off: {@code ai=true} requests get the rule ranking. */
+    /** Off: {@code ai=true} requests get rule-filtered suggestions without a match percentage. */
     private boolean enabled = true;
 
     /** Rule-ranked posts sent to the model in one call. */
@@ -26,10 +26,7 @@ public class HomeAiProperties {
     /** Lower than the shown threshold so the model can lift posts that only match in their description. */
     private int minRuleScore = 15;
 
-    /** Share of the model score in the final score (0..1); the rest is the rule score. */
-    private double aiWeight = 0.6;
-
-    /** Longer than this the rule ranking is returned; the call itself still finishes in the background. */
+    /** Longer than this, return rule-filtered suggestions without scores; the call can finish in the background. */
     private Duration timeout = Duration.ofSeconds(25);
 
     /** Post descriptions are sent as plain text cut to this length to keep the prompt small. */

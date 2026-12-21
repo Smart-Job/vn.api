@@ -131,7 +131,7 @@ Gói có giá > số dư → hiện mờ kèm “Thiếu 20.000đ · Nạp thêm
 | | Tin thường | Tin nổi bật |
 |---|---|---|
 | Danh sách tìm kiếm | Xếp theo ngày đăng mới nhất | **Ghim lên khối “Việc làm nổi bật”** ở đầu trang 1 của kết quả tìm kiếm (tối đa 3 tin **khớp bộ lọc ƯV đang chọn**), và vẫn xuất hiện ở vị trí thường trong danh sách |
-| Trang chủ | Không có chỗ riêng | Mục **“Việc làm nổi bật”** (tối đa 8 tin) |
+| Trang chủ | Trong danh sách theo CV, đứng sau tin đang đẩy nổi bật đạt ngưỡng | Tin đang đẩy nổi bật có **AI ≥ 30** đứng đầu danh sách theo CV; trong mỗi nhóm xếp điểm AI giảm dần, giữ nguyên % phù hợp. Không có tin khớp CV thì danh sách chung ưu tiên tin đang đẩy nổi bật, không hiện % phù hợp. Khối quảng bá riêng qua `/posts/featured/search?limit=8` vẫn dùng được |
 | Thẻ tin | Thẻ chuẩn | Nhãn **“Nổi bật”**, viền/nền nhấn (FE), ở mọi nơi tin xuất hiện (tìm kiếm, trang chủ, trang công ty, chi tiết) |
 | Thời gian | Theo gói đăng tin | Theo gói nổi bật (7/14 ngày), nằm **bên trong** thời gian đăng |
 | Hiệu quả | — | NTD xem số lượt hiển thị ở khối nổi bật, lượt xem chi tiết và số hồ sơ **trong** và **ngoài** thời gian nổi bật (§3.6) |

@@ -115,7 +115,7 @@ public class HomeServiceImpl implements HomeService {
 
     /**
      * Database work runs in read-only transactions and the model call between them, so no connection is held
-     * while Gemini answers. Jobs come out highest {@code matchScore} first.
+     * while Gemini answers. Eligible featured posts come first, then highest {@code matchScore} within each group.
      */
     @Override
     public HomeFeaturedJobsResponse getFeaturedJobs(Integer limit, Long resumeId, boolean aiRanked) {
@@ -148,8 +148,7 @@ public class HomeServiceImpl implements HomeService {
         List<HomeJobResponse> jobs = ranked.jobs().stream()
                 .filter(scored -> scored.match().score() >= MIN_MATCH_SCORE)
                 .limit(size)
-                .map(scored -> new HomeJobResponse(scored.job(), scored.rank().featured(),
-                        scored.match().score(), scored.match().matchedSkills()))
+                .map(scored -> matchResponse(scored, null))
                 .toList();
         if (jobs.isEmpty()) {
             // Nothing fits this CV well enough; show the general list rather than an empty block.
@@ -188,17 +187,19 @@ public class HomeServiceImpl implements HomeService {
         Map<String, LookupValue> positions = lookups(LookupTypes.POST_JOB_POSITION,
                 posts.stream().map(EmployerPost::getJobPositionCode).filter(Objects::nonNull).toList());
 
-        // Stable sort keeps the query's relevance order among equal scores.
+        Map<Long, RankedPost> rankById = byId(pool);
+        // Featured posts that pass the rule filter get a place in the AI shortlist first.
+        // Stable sort keeps the query's relevance order among equal featured flags and scores.
         record Scored(EmployerPost post, JobMatchScorer.Result result) {
         }
         List<Scored> best = posts.stream()
                 .map(post -> new Scored(post, JobMatchScorer.score(candidate, matchFacts(post, skills, positions))))
                 .filter(scored -> scored.result().score() >= minScore)
-                .sorted(Comparator.comparingInt((Scored scored) -> scored.result().score()).reversed())
+                .sorted(Comparator.comparing((Scored scored) -> rankById.get(scored.post().getId()).featured())
+                        .reversed().thenComparing(scored -> scored.result().score(), Comparator.reverseOrder()))
                 .limit(limit)
                 .toList();
 
-        Map<Long, RankedPost> rankById = byId(pool);
         List<EmployerPostResponse> responses = employerPostService.toPublicResponses(
                 best.stream().map(Scored::post).toList());
         List<ScoredJob> jobs = new ArrayList<>();
@@ -214,8 +215,8 @@ public class HomeServiceImpl implements HomeService {
     }
 
     /**
-     * Blends the model's score into each rule match and re-sorts, highest first; a post the model skipped keeps
-     * its rule score. Empty when the model could not be used or nothing scores high enough.
+     * Uses the model's score directly, featured posts first and highest score within each group. Posts
+     * without an AI verdict or below the AI threshold are omitted. Empty only when the model could not be used.
      */
     private Optional<HomeFeaturedJobsResponse> aiRanked(Personalized ranked, int size, AiRankOptions aiOptions) {
         if (ranked.jobs().isEmpty()) {
@@ -231,33 +232,33 @@ public class HomeServiceImpl implements HomeService {
         if (verdicts.isEmpty()) {
             return Optional.empty();
         }
-        double weight = Math.max(0, Math.min(1, aiProperties.getAiWeight()));
-        // Stable sort: equal scores keep the rule order.
+        // Promotion only changes placement; the displayed percentage remains the AI score.
         List<HomeJobResponse> jobs = ranked.jobs().stream()
-                .map(scored -> blend(scored, verdicts.get().get(scored.job().getId()), weight))
-                .filter(job -> job.matchScore() >= MIN_MATCH_SCORE)
-                .sorted(Comparator.comparingInt(HomeJobResponse::matchScore).reversed())
+                .map(scored -> matchResponse(scored, verdicts.get().get(scored.job().getId())))
+                .filter(job -> job.matchScore() != null && job.matchScore() >= MIN_MATCH_SCORE)
+                .sorted(Comparator.comparing(HomeJobResponse::featured).reversed()
+                        .thenComparing(HomeJobResponse::matchScore, Comparator.reverseOrder()))
                 .limit(size)
                 .toList();
         if (jobs.isEmpty()) {
-            return Optional.empty();
+            // No AI match: show the general list (active featured posts first), without CV match percentages.
+            return Optional.of(readOnly(() -> generalFeaturedJobs(size)));
         }
         return Optional.of(new HomeFeaturedJobsResponse(true, ranked.profile().resumeId(),
                 ranked.profile().resumeTitle(), jobs, true));
     }
 
-    static HomeJobResponse blend(ScoredJob scored, AiJobMatch verdict, double weight) {
+    static HomeJobResponse matchResponse(ScoredJob scored, AiJobMatch verdict) {
         int ruleScore = scored.match().score();
         if (verdict == null) {
             return new HomeJobResponse(scored.job(), scored.rank().featured(),
-                    ruleScore, scored.match().matchedSkills());
+                    null, scored.match().matchedSkills(), ruleScore, null, null, List.of());
         }
-        int score = (int) Math.round((1 - weight) * ruleScore + weight * verdict.score());
         // Lookup matches first, then skills the model found only in the text; compared case-insensitively.
         Map<String, String> matched = new LinkedHashMap<>();
         Stream.concat(scored.match().matchedSkills().stream(), verdict.matchedSkills().stream())
                 .forEach(skill -> matched.putIfAbsent(skill.toLowerCase(Locale.ROOT), skill));
-        return new HomeJobResponse(scored.job(), scored.rank().featured(), score,
+        return new HomeJobResponse(scored.job(), scored.rank().featured(), verdict.score(),
                 List.copyOf(matched.values()), ruleScore, verdict.score(), verdict.reason(), verdict.missingSkills());
     }
 

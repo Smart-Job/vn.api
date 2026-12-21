@@ -27,8 +27,9 @@ public class MatchJobsForResumeTool implements AgentTool {
     private static final int RESULT_LIMIT = AgentContext.MAX_JOBS;
 
     private static final FunctionDeclaration DECLARATION = new FunctionDeclaration(NAME,
-            "Find the open jobs that best fit the CV the user attached, best fit first (skills, position, "
-                    + "location, experience). Use when the user wants jobs matching their CV without stating other criteria.",
+            "Find open jobs matching the CV the user attached (skills, position, location, experience), "
+                    + "with eligible featured jobs first and best fit within each group. Use when the user wants "
+                    + "jobs matching their CV without stating other criteria.",
             null);
 
     private final HomeService homeService;

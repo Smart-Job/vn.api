@@ -97,7 +97,7 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
 | --- | --- |
 | `limit` | Mặc định 6, tối đa 20 |
 | `resumeId` | Tuỳ chọn. Chọn CV để gợi ý (phải là CV của người đang đăng nhập, sai → 404 `RESUME_NOT_FOUND`). Bỏ trống → CV **chính** (`isPrimary`), không có thì CV sửa gần nhất. Khách gửi kèm thì bị bỏ qua |
-| `ai` | Mặc định `true`: AI chấm lại các tin đã qua bước lọc theo luật khi AI khả dụng. Gửi `false` để chỉ dùng điểm luật. Nếu AI lỗi hoặc quá giờ, trả kết quả theo luật. |
+| `ai` | Mặc định `true`: luật lọc trước, AI cung cấp điểm phù hợp. Gửi `false` hoặc AI lỗi/quá giờ → vẫn có gợi ý theo luật nhưng `matchScore = null`, FE ẩn badge %. |
 
 ```json
 {
@@ -105,6 +105,7 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
     "personalized": true,
     "resumeId": 1,
     "resumeTitle": "My CV",
+    "aiRanked": true,
     "jobs": [
       {
         "job": { "id": 4, "title": "Backend Engineer (Java)", "company": { "name": "...", "logoUrl": "..." },
@@ -113,8 +114,12 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
                  "salary": { "salaryMode": "RANGE", "min": 25000000, "max": 38000000, "currency": "VND" },
                  "workType": "ONSITE", "jobType": "FULL_TIME", "...": "..." },
         "featured": false,
-        "matchScore": 63,
-        "matchedSkills": ["Java", "Spring Boot", "PostgreSQL"]
+        "matchScore": 85,
+        "ruleScore": 63,
+        "aiScore": 85,
+        "matchedSkills": ["Java", "Spring Boot", "PostgreSQL"],
+        "matchReason": "Khớp kỹ năng backend; CV chưa thể hiện Docker.",
+        "missingSkills": ["Docker"]
       }
     ]
   }
@@ -124,16 +129,23 @@ Trả mảng tất cả ngành (hiện 19), cùng cấu trúc phần tử như `
 - `job` có **cùng cấu trúc** với phần tử của `POST /posts/search` (`EmployerPostResponse`), nên FE dùng lại được component thẻ việc làm.
 - `personalized = true` → danh sách lấy theo CV `resumeId` / `resumeTitle`. FE có thể hiện "Gợi ý theo CV: My CV" và cho đổi CV bằng `resumeId`.
 - `personalized = false` → danh sách chung, `matchScore = null` (FE ẩn badge %).
+- **FE chỉ hiện badge khi `matchScore != null`**, kể cả khi `personalized = true`. `personalized` cho biết danh sách lấy theo CV, không đảm bảo đã chấm AI.
+- `matchScore = aiScore`; `ruleScore` chỉ để lọc/chọn tin trước bước AI, không dùng làm phần trăm phù hợp.
+- `aiRanked = true` khi danh sách trả về được chấm AI: tin đang đẩy nổi bật đứng trước, trong mỗi nhóm xếp điểm AI giảm dần. Việc đẩy nổi bật chỉ đổi vị trí, **không cộng điểm**. Nếu AI không dùng được hoặc `ai=false`, `aiRanked = false` và các thẻ có `matchScore = aiScore = null`.
 
 ### 4.1. Khi nào trả gì
 
 | Người xem | Kết quả |
 | --- | --- |
 | Khách / NTD / Admin / ứng viên **chưa có CV** | Danh sách chung: tin đang nổi bật → tin mới nhất |
-| Ứng viên có CV | Chỉ các tin **khớp CV** (`matchScore` ≥ 30), xếp `matchScore` giảm dần. Có thể ít hơn `limit` |
-| Ứng viên có CV nhưng không tin nào đạt 30 | Quay về danh sách chung, `personalized = false` (khối không bao giờ rỗng nếu còn tin mở) |
+| Ứng viên có CV, AI thành công | Chỉ các tin có `aiScore` ≥ 30. Tin đang đẩy nổi bật đứng trước, rồi tin thường; trong mỗi nhóm xếp điểm AI giảm dần, sau đó lấy `limit`. Tin AI bỏ sót không được đưa vào kết quả |
+| AI thành công nhưng không tin nào đạt 30 | Quay về danh sách chung: tin đang đẩy nổi bật → tin mới nhất; `personalized = false`, không có badge % |
+| Không có tin qua bước lọc luật | Cũng quay về danh sách chung: ưu tiên tin đang đẩy nổi bật, không có badge % |
+| Ứng viên có CV, AI tắt/lỗi/quá giờ | Gợi ý từ các tin đạt ít nhất 30 điểm luật, ưu tiên tin đang nổi bật rồi điểm luật trong mỗi nhóm; `personalized = true` nhưng `matchScore = null`. Không có tin qua lọc thì quay về danh sách chung |
 
 - "Đang nổi bật" = `employer_posts.featured_until > now()`, cùng quy tắc với nhãn `featured` trong `EmployerPostResponse`.
+- Ví dụ tin nổi bật AI 60 điểm đứng trước tin thường AI 95 điểm, nhưng vẫn hiển thị **60%**. Tin nổi bật AI 29 điểm không được chen vào danh sách phù hợp nếu vẫn còn tin khác đạt ít nhất 30 điểm. Nếu toàn bộ kết quả không đạt ngưỡng, danh sách chung có thể hiển thị lại tin đó với `personalized = false`, `matchScore = null`.
+- Nếu không có tin nổi bật đang mở, danh sách chung vẫn trả các tin mới nhất. Tin đóng/hết hạn/bị ẩn không được đưa vào chỉ vì còn hạn nổi bật.
 - Lưu ý: gửi token **hết hạn/sai** sẽ nhận 401 như các API khác. FE nên refresh token, hoặc gọi lại không kèm token.
 
 ### 4.2. Lấy tin theo CV (query)
@@ -146,11 +158,14 @@ Không quét toàn bộ tin rồi chấm, mà đọc CV trước rồi query đ�
    - Từ các vị trí trên suy ra **ngành** (ví dụ Công nghệ thông tin), lấy mọi vị trí cùng ngành.
 2. **Query** (`HomeQueryRepository.rankOpenPostsForCandidate`): lấy tối đa 200 tin đang mở có ít nhất một điểm chung với CV, sắp theo mức trùng: mỗi kỹ năng trùng 2 điểm, đúng vị trí 3, cùng ngành 1; bằng nhau thì nổi bật → gấp → mới.
 3. Cộng thêm 50 tin đứng đầu danh sách chung, để tin chỉ khớp theo tiêu đề (không khai kỹ năng/vị trí) vẫn được xét.
-4. **Chấm điểm** từng tin (mục 4.3), bỏ tin dưới 30, lấy `limit` tin cao nhất.
+4. **Lọc theo luật** (mục 4.3): khi AI khả dụng, mặc định lấy tối đa 20 tin có điểm luật ít nhất 15 để gửi AI; ưu tiên tin đang đẩy nổi bật trong nhóm qua lọc, rồi điểm luật giảm dần. Khi AI không khả dụng hoặc `ai=false`, lấy các tin đạt ít nhất 30 điểm luật làm gợi ý không có phần trăm phù hợp.
+5. **AI chấm** toàn bộ CV và từng tin trong nhóm đã lọc. Chỉ giữ tin có điểm AI ít nhất 30, ưu tiên tin đang đẩy nổi bật, xếp điểm AI giảm dần trong mỗi nhóm rồi lấy `limit`. Điểm luật không tham gia điểm cuối và không thay thế kết quả AI thấp/bị bỏ sót.
 
-### 4.3. Cách tính `matchScore`
+### 4.3. Điểm lọc `ruleScore` và điểm hiển thị `matchScore`
 
-Chấm theo luật, giải thích được (không gọi AI ngoài):
+`matchScore` lấy trực tiếp từ `aiScore` (0–100), không trộn trọng số với điểm luật. Ví dụ `ruleScore = 63`, `aiScore = 85` thì badge là **85%**. AI không trả được điểm thì `matchScore = null`.
+
+`ruleScore` chỉ dùng để lọc/chọn nhóm tin trước khi AI chấm, tính như sau:
 
 | Thành phần | Trọng số | Cách tính |
 | --- | --- | --- |
@@ -159,7 +174,7 @@ Chấm theo luật, giải thích được (không gọi AI ngoài):
 | Địa điểm | 15 | Tin `REMOTE` → đủ điểm. Còn lại so tỉnh/thành của tin với `locationText` của CV (hiểu cả "HCM", "Sài Gòn", "HN"). Một bên để trống → nửa điểm |
 | Kinh nghiệm | 10 | Tổng số năm từ mục kinh nghiệm của CV so với `minExperience`–`maxExperience` của tin. Tin không yêu cầu → nửa điểm |
 
-Ví dụ trên dữ liệu test: CV "Java Backend Developer" (Hà Nội) được tin "Backend Engineer (Java)" ở HCM 63 điểm, tin QA cùng ngành IT 38 điểm; tin bán hàng và CSKH bị loại (< 30). Cùng người đó chọn CV "Chăm sóc khách hàng" (HCM) thì được tin bán hàng 83 và tin CSKH 73. Code: `home/service/JobMatchScorer.java`.
+Các trọng số trên chỉ tạo `ruleScore`, không phải điểm hiển thị. Code lọc: `home/service/JobMatchScorer.java`; ghép kết quả AI: `home/service/impl/HomeServiceImpl.java`.
 
 ---
 

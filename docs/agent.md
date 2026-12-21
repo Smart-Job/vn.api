@@ -235,7 +235,9 @@ Kết quả trả cho model: `total`, `appliedFilters`, `unrecognized`, `jobs` (
 
 ### 6.2. `match_jobs_for_resume`
 
-Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId)` — mặc định cho AI chấm lại các tin đã qua bước lọc theo luật (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10); AI không khả dụng hoặc lỗi thì dùng điểm luật. Tin trả về phải đạt ít nhất 30 điểm. Nếu không có việc đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
+Chỉ có khi request có `resumeId`. Gọi `HomeService.getFeaturedJobs(10, resumeId, aiOptions)` — luật lọc trước (kỹ năng 50, vị trí 25, địa điểm 15, kinh nghiệm 10), AI cung cấp trực tiếp `matchScore = aiScore`. Tin AI chấm phải đạt ít nhất 30 điểm; tin bị AI bỏ sót không được dùng điểm luật thay thế. AI không khả dụng hoặc lỗi thì trả gợi ý theo luật nhưng `matchScore = null` (ẩn badge %). Nếu không có việc qua lọc hoặc AI không chấm tin nào đủ điểm (`personalized = false`), tool trả danh sách rỗng kèm gợi ý dùng `search_jobs`, **không** đưa danh sách chung ra như việc phù hợp.
+
+Giống trang chủ: tin đang đẩy nổi bật được ưu tiên trong nhóm qua lọc và đứng trước trong kết quả đạt ngưỡng AI; trong mỗi nhóm xếp điểm AI giảm dần. Việc đẩy nổi bật không đổi điểm phần trăm phù hợp.
 
 ### 6.3. `request_resume_template` và `create_resume` (tạo CV qua chat)
 

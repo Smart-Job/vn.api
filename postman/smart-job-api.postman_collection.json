@@ -1946,7 +1946,7 @@
                 }
               ]
             },
-            "description": "With a job seeker token: jobs that fit the CV (matchScore >= 30), best first. resumeId picks the CV; empty = primary CV, else latest.",
+            "description": "With a job seeker token: rules shortlist jobs, then matchScore equals aiScore (>= 30). Eligible featured posts come first, then highest AI score within each group; promotion never changes the percentage. With no CV matches, return the general list (active featured posts first) without percentages. If AI is disabled or unavailable, CV-based suggestions have matchScore=null; hide the percentage badge. resumeId picks the CV; empty = primary CV, else latest.",
             "auth": {
               "type": "bearer",
               "bearer": [

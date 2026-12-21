@@ -37,7 +37,8 @@ import java.util.stream.Collectors;
 /**
  * Asks Gemini (through the agent's {@link LlmClient}) to score a CV against a few posts in one call.
  * Results are cached by a hash of the exact input, so an edited CV or post is scored again. Never throws:
- * any failure, timeout or unusable answer is an empty result and the caller keeps its rule ranking.
+ * any failure, timeout or unusable answer is an empty result; the caller may keep rule-filtered suggestions
+ * without displaying a match percentage.
  */
 @Slf4j
 @Component
