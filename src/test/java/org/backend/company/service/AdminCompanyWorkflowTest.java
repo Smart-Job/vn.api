@@ -235,7 +235,58 @@ class AdminCompanyWorkflowTest {
         verify(projection).lockContent(company);
     }
 
+    @Test void statusPatchApprovesLatestPendingDossierUsingCompanyVersion() {
+        when(projection.request(5L)).thenReturn(new CompanyAdminProjection.RequestMetadata(42L, null, null, null));
+        var request = revoke();
+        request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
+        request.setNote(" Checked ");
+        var result = service.updateAdminCompanyVerificationStatus(3L, request);
+        assertEquals(CompanyVerificationStatus.VERIFIED, result.getVerificationStatus());
+        assertEquals(CompanyVerificationRequestStatus.APPROVED, result.getLatestVerificationRequestStatus());
+        verify(access).requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
+        verify(histories).save(argThat(h -> h.getReviewer() == actor && "Checked".equals(h.getNote())
+                && h.getPreviousCompanyStatus() == CompanyVerificationStatus.PENDING
+                && h.getNewCompanyStatus() == CompanyVerificationStatus.VERIFIED));
+        verify(audit).record(eq(actor), eq("COMPANY_VERIFICATION_APPROVED"),
+                eq("COMPANY_VERIFICATION_REQUEST"), eq(5L), anyMap(), anyMap());
+    }
+
+    @Test void statusPatchRejectsPendingDossierUsingNoteAsReason() {
+        var result = service.updateAdminCompanyVerificationStatus(3L, revoke());
+        assertEquals(CompanyVerificationStatus.REJECTED, result.getVerificationStatus());
+        assertEquals(CompanyVerificationRequestStatus.REJECTED, result.getLatestVerificationRequestStatus());
+        assertEquals("Registration no longer valid", dossier.getRejectionReason());
+        verify(histories).save(argThat(h -> h.getVerificationRequest() == dossier
+                && dossier.getRejectionReason().equals(h.getRejectionReason())));
+        verify(audit).record(eq(actor), eq("COMPANY_VERIFICATION_REJECTED"),
+                eq("COMPANY_VERIFICATION_REQUEST"), eq(5L), anyMap(), anyMap());
+    }
+
+    @Test void statusPatchRejectsStaleCompanyOrMissingDossier() {
+        var request = revoke();
+        request.setExpectedVersion(1L);
+        assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
+        verify(requests, never()).findForUpdate(anyLong());
+        when(requests.findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(3L)).thenReturn(Optional.empty());
+        assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, revoke()));
+        verifyNoInteractions(histories, audit);
+    }
+
+    @Test void statusPatchCannotApproveForeignDocumentOrReviewedDossier() {
+        var request = revoke();
+        request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
+        when(files.findById(9L)).thenReturn(Optional.of(CommonFile.builder()
+                .id(9L).type(FileType.BUSINESS_REGISTRATION).ownerUserId(99L).build()));
+        assertThrows(BadRequestException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
+        dossier.setStatus(CompanyVerificationRequestStatus.REJECTED);
+        assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
+        assertEquals(CompanyVerificationStatus.PENDING, company.getVerificationStatus());
+        verifyNoInteractions(histories, audit);
+    }
+
     @Test void directVerifiedBypassIsRejected() {
+        company.setVerificationStatus(CompanyVerificationStatus.REJECTED);
+        dossier.setStatus(CompanyVerificationRequestStatus.REJECTED);
         var request = revoke(); request.setVerificationStatus(CompanyVerificationStatus.VERIFIED);
         assertThrows(ConflictException.class, () -> service.updateAdminCompanyVerificationStatus(3L, request));
         verifyNoInteractions(audit);

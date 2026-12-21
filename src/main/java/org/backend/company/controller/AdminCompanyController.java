@@ -94,7 +94,7 @@ public class AdminCompanyController {
                 "COMPANY_OVERVIEW_SUCCESS"));
     }
 
-    @Operation(summary = "Update company verification status", description = "Revoke VERIFIED to REJECTED only; requires expectedVersion and a nonblank note. Approve through a verification request.")
+    @Operation(summary = "Update company verification status", description = "Review the latest PENDING dossier (VERIFIED or REJECTED) or revoke VERIFIED to REJECTED. Requires the company expectedVersion and a nonblank note, used as the rejection reason when rejecting.")
     @PatchMapping("/{companyId}/verification-status")
     @PreAuthorize("hasAuthority('company_verification_review')")
     public ResponseEntity<ApiResponse<AdminCompanyDetailResponse>> updateVerificationStatus(

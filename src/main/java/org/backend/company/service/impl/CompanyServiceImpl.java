@@ -193,11 +193,23 @@ public class CompanyServiceImpl implements CompanyService {
         User actor = access.beginMutation(CompanyPermission.COMPANY_VERIFICATION_REVIEW);
         Company company = lockAdminCompany(companyId);
         requireVersion(adminProjection.company(companyId).version(), request.getExpectedVersion());
-        if (company.getVerificationStatus() != CompanyVerificationStatus.VERIFIED
-                || request.getVerificationStatus() != CompanyVerificationStatus.REJECTED) {
-            throw new ConflictException("Only VERIFIED to REJECTED is allowed; approve or reject a pending dossier instead");
-        }
         String note = requiredNote(request.getNote());
+        CompanyVerificationStatus target = request.getVerificationStatus();
+        if (company.getVerificationStatus() == CompanyVerificationStatus.PENDING
+                && (target == CompanyVerificationStatus.VERIFIED || target == CompanyVerificationStatus.REJECTED)) {
+            // The locked company version includes the dossier and its review history.
+            CompanyVerificationRequest dossier = lockLatestDossier(companyId);
+            boolean approve = target == CompanyVerificationStatus.VERIFIED;
+            CompanyVerificationRequest reviewed = applyReview(actor, company, dossier,
+                    adminProjection.request(dossier.getId()).version(),
+                    approve ? CompanyVerificationRequestStatus.APPROVED : CompanyVerificationRequestStatus.REJECTED,
+                    target, approve ? null : note, approve ? note : null);
+            return adminCompanyResponse(company, reviewed);
+        }
+        if (company.getVerificationStatus() != CompanyVerificationStatus.VERIFIED
+                || target != CompanyVerificationStatus.REJECTED) {
+            throw new ConflictException("Review a pending dossier or revoke an existing verification");
+        }
         if (verificationRequestRepository.existsByCompanyIdAndStatus(companyId, CompanyVerificationRequestStatus.PENDING)) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_PENDING);
         }
@@ -424,20 +436,34 @@ public class CompanyServiceImpl implements CompanyService {
         Long companyId = verificationRequestRepository.findCompanyId(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
         Company company = lockAdminCompany(companyId);
-        CompanyVerificationRequest verificationRequest = verificationRequestRepository.findForUpdate(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_NOT_FOUND));
-        adminProjection.refreshRequest(verificationRequest);
+        CompanyVerificationRequest dossier = lockLatestDossier(companyId);
+        if (!requestId.equals(dossier.getId())) {
+            throw new ConflictException("Only the latest pending dossier can be reviewed");
+        }
         long requestVersion = adminProjection.request(requestId).version();
         requireVersion(requestVersion, expectedVersion);
+        return adminRequestResponse(applyReview(reviewer, company, dossier, requestVersion, newRequestStatus,
+                newCompanyStatus, rejectionReason, note));
+    }
+
+    private CompanyVerificationRequest lockLatestDossier(Long companyId) {
+        CompanyVerificationRequest latest = verificationRequestRepository
+                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(companyId)
+                .orElseThrow(() -> new ConflictException("No current verification dossier"));
+        CompanyVerificationRequest dossier = verificationRequestRepository.findForUpdate(latest.getId())
+                .orElseThrow(() -> new ConflictException("Verification dossier no longer available"));
+        adminProjection.refreshRequest(dossier);
+        return dossier;
+    }
+
+    private CompanyVerificationRequest applyReview(User reviewer, Company company,
+            CompanyVerificationRequest verificationRequest, long requestVersion, CompanyVerificationRequestStatus newRequestStatus,
+            CompanyVerificationStatus newCompanyStatus, String rejectionReason, String note) {
+        Long companyId = company.getId();
+        Long requestId = verificationRequest.getId();
         if (verificationRequest.getStatus() != CompanyVerificationRequestStatus.PENDING
                 || company.getVerificationStatus() != CompanyVerificationStatus.PENDING) {
             throw new ConflictException(ErrorMessage.COMPANY_VERIFICATION_REQUEST_ALREADY_REVIEWED);
-        }
-        CompanyVerificationRequest latestRequest = verificationRequestRepository
-                .findFirstByCompanyIdOrderBySubmittedAtDescIdDesc(companyId)
-                .orElseThrow(() -> new ConflictException("No current verification dossier"));
-        if (!requestId.equals(latestRequest.getId())) {
-            throw new ConflictException("Only the latest pending dossier can be reviewed");
         }
         if (newRequestStatus == CompanyVerificationRequestStatus.APPROVED) {
             access.requireAdmin(CompanyPermission.COMPANY_VERIFICATION_READ);
@@ -494,7 +520,7 @@ public class CompanyServiceImpl implements CompanyService {
         after.put("note", normalizeOptional(note));
         after.put("rejectionReason", rejectionReason);
         audit.record(reviewer, "COMPANY_VERIFICATION_" + newRequestStatus.name(), "COMPANY_VERIFICATION_REQUEST", requestId, before, after);
-        return adminRequestResponse(savedRequest);
+        return savedRequest;
     }
 
     @Override
